@@ -1,0 +1,29 @@
+# Review l0r
+
+Brief [l0](../briefs/l0.md) · Plan [Lean before performance](../docs/plans/2026-11-30-lean-plan.md)
+
+Reviewed code commit `706d418a08e66a335a4ba3449caa2101adca2a9c`, compared with `v3.0.1`
+
+Risk — behavior and fidelity regressions from shrinking the app before 3.1. Revise the gates and budgets before step 1.
+
+Baseline verification — `swift run -c release OceanChecks` on local Apple Swift 6.4 returned 355 passed, 0 failed with Metal enabled. Swift 6.3.3, the universal app build, and live desktop behavior remain unverified in this review.
+
+## Ranked findings
+
+1. **High · Golden frames miss the desktop lifecycle.** `StillRenderer.swift` composes offscreen and waits for GPU completion. `OceanTool/MeadowDesk.swift` models one fixed shared desk. `OceanDirector.swift:104–132` acquires drawables, advances on display-link timestamps and schedules presentation. Even matching held-frame pixels can hide a failed hold, repeated redraws or a missed first presentation after hot-plug. Capture repeatable pixel hashes at pinned OS/GPU/scale, plus state and input traces over time. Cover shared and separate scenes, mixed scale and refresh, display removal and return, pointer crossing and leave/re-entry, and hold/resume under Reduce Motion or Low Power. Keep an authorized live gate for actual presentation, coverage, cadence and app/WindowServer CPU. The counters after `cb.commit()` count submissions, so distinguish them from completed presentations.
+2. **High · Protect failure and migration cases before deleting checks.** Same-baseline passes establish compatibility at the exercised inputs. A check that silently drops assertions passes too. Keep old and replacement checks together for the pilot and demonstrate that replacements catch representative failures. In `WallpaperChecks.swift`, the sole Sharks restore copy, unreadable still folder and hidden Space restores are distinct failure cases. Keep those contracts alongside old-settings decode and round-trip, failed write/retry and rollback, wallpaper read-back, update/test identity and diagnostic redaction. The final live check needs the planned separate account and a real older data fixture. For Meadow, `Fixtures/README.md` documents independent sketch data for unpainted stir values at several event rates, flower geometry and RNG-derived state. Retain a compact representative replay until the new checks cover those behaviors. Current Swift output alone would preserve any existing divergence from the sketch.
+3. **High · Require CI and hardware evidence in addition to blind review.** `.github/workflows/ci.yml` floats to the newest installed Xcode and sets `OCEAN_SKIP_GPU=1`. Record the selected toolchain and prove the release checks and universal build with the board's Swift 6.3.3 gate. Keep explicit SIMD/literal types and named check functions. Run GPU checks separately and keep the warmed allocation assertion in `MeadowFix4Checks.swift`. Compare under the same seeds, desk, frame rate and power conditions. Keep one blind review per step and apply the board's exceptional recheck if a qualifying regression is fixed.
+4. **Medium · Rebase the budgets on physical lines and scoped work.** The table sums to 15,947 → 35,352 → 21,874 (38% off the candidate). All six baseline/current rows reproduce by counting tracked Swift, shell, Python, JavaScript and TypeScript physical lines in those folders, including blank lines and comments. Tools includes `OceanTool` and the Web reference scripts. The 588-line duplicate fixture is byte-identical and falls outside those totals. Track shipped and tooling lines separately so a move appears in both ledgers.
+
+5. **Medium · Keep Swift and move the smallest Meadow pilot forward.** Record the baseline first. Pilot fixed constants and check replacement in a bounded Meadow slice before committing to the 3,500-line rewrite. Then extract the card probe separately from UI changes and leave stateful safety changes until their replacement checks run. Preserve the e1 measurement path for a matched before/after. At 30 fps on two exposed displays, WindowServer was 26–30% CPU versus 7–9% idle, and the app used 11–14%. That favors investigating visibility and pacing, with no measured basis for the language rewrite's claimed one-point ceiling. Keep Swift/AppKit/Metal and profile the hot paths first. [Performance plan](../docs/plans/2026-11-27-performance-plan.md)
+
+## Budget by part
+
+| Part | 3.0.1 → e1 → target | Judgment |
+|---|---:|---|
+| Meadow | 0 → 6,672 → 3,500 | Aggressive. `MeadowTuning.swift` has 42 mutable fields and 513 lines including desk count logic. The sketch has 52 controls. `MeadowSim.tuning` assigns species, count and pointer landing from Settings and forces area scaling. Fixed defaults are a good pilot. The rest needs a file-level design that preserves ordering and behavior. |
+| App | 4,511 → 7,125 → 5,000 | Aggressive. The roughly 390-line card probe move covers under a fifth of the cut. Extract it first, then budget the remaining AppKit hosting, card and welcome flows separately. |
+| Domain | 2,041 → 4,336 → 3,000 | Aggressive for a trim. Updates and WallpaperMemory together grew 942 lines, with durable state and recovery contracts. Budget by remaining responsibility after the checks are mapped. |
+| Checks | 2,848 → 9,247 → 3,500 | Aggressive. Wallpaper, update and settings checks alone use 2,082 lines. Share scenario setup and drop source-spelling assertions when an outcome check exists. Set the target from retained cases. |
+| Tools | 1,563 → 2,898 → 1,800 | Aggressive as scoped. The entire energy script is 1,195 lines against a 1,098-line cut before adding recorder or probe code. Drop unused modes after mapping the session. Keep isolation, rollback/recovery and dry self-checks. |
+| Web + Render | 4,984 → 5,074 → 5,074 | Reasonable. Take proven safe trims and let profiling drive renderer work. |
