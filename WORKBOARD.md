@@ -72,7 +72,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      fixture and an optional move of ~390 card-probe lines out of the app.
    - The director wanted more ("this is now what i was expecting"; "ours has to be a lean mean professionall
      machine"; "think plan and prep properly first"). Plan: `docs/plans/2026-11-30-lean-plan.md` (~35k → ~22k lines,
-     golden frames as proof, Swift stays). Pending: the director's go.
+     golden frames as proof, Swift stays). The director: targets and Meadow first "idk blind review shit"; card
+     measuring code out and `energy.sh` cut "ok". Step 0 (`briefs/l0.md`): l0 budgets (Claude, research) and l0r
+     blind plan review (Codex), running. Then the budgets to the director before step 1.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
