@@ -67,8 +67,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 4a. Distill, debloat, deslop, before the performance work (the director, 2026-11-30: "ok go file by file be thorough
    do this before performance stuff"). Code: perf-e1 @ 706d418.
    - d1, a file-by-file audit (`briefs/d1.md`), three Codex auditors: d1a the Meadow, d1b the engine, Ocean and Web,
-     d1c the app. In review. Then: behaviour-identical cuts to builders, one at a time, proved by identical frames;
-     behaviour-changing cuts and check removals to the director first.
+     d1c the app. Reviewed: review-d1a @ 2d8b339, review-d1b @ 430aa76, review-d1c @ a549d81. Identical cuts total
+     about 525-625 lines of ~40k (each auditor proved a sample byte-identical, 355 checks); plus a duplicate 588-line
+     fixture and an optional move of ~390 card-probe lines out of the app. Pending: the director's go on the safe cuts
+     (three builder passes: Meadow, engine and Web, app) and on the decision items in the three reviews.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
