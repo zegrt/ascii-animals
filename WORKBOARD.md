@@ -63,7 +63,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    and plan and getback to me"). Plan: `docs/plans/2026-11-27-performance-plan.md`. The director, 2026-11-30: "ok
    dbblchek and do only step 1". The double check added a 25 fps launch flag and a quarter-area flag for the test copy.
    - e1, the measuring tools (`briefs/e1.md`): built, perf-e1 @ 706d418 (355 checks, energy selftest 0 failed,
-     rerun by the manager); test copy built, not opened. No review or session until the director says so.
+     rerun by the manager); test copy built, not opened. Paused (the director, 2026-11-30: "ok then pause for now").
 5. Release notes and the 3.1.1 list.
 
 ## With the director
