@@ -71,12 +71,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      about 525-625 lines of ~40k (each auditor proved a sample byte-identical, 355 checks); plus a duplicate 588-line
      fixture and an optional move of ~390 card-probe lines out of the app.
    - The director wanted more ("this is now what i was expecting"; "ours has to be a lean mean professionall
-     machine"; "think plan and prep properly first"). Plan: `docs/plans/2026-11-30-lean-plan.md` (~35k → ~22k lines,
-     golden frames as proof, Swift stays). The director: targets and Meadow first "idk blind review shit"; card
-     measuring code out and `energy.sh` cut "ok". Step 0 (`briefs/l0.md`): l0 budgets (Claude, research) and l0r
-     blind plan review (Codex): l0r done (review-l0r @ 60e2d9b). l0x (`briefs/l0x.md`): another language, measured
-     (the director: "dont just say no about the lauguage i was serius"), running. Then the budgets and the language
-     answer to the director before step 1.
+     machine"; "think plan and prep properly first"). Step 0 done: l0 budgets (lean-l0 @ dc274dd), l0r blind review
+     (review-l0r @ 60e2d9b), l0x language measured (lean-l0x @ 028572f; Swift stays). Revised plan:
+     `docs/plans/2026-11-30-lean-plan.md` (~35.3k → ~27.4k, golden frames + CPU digests + timelines, CI on 6.3.3).
+     Pending: the director's go and calls 1–5 in the plan.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
