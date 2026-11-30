@@ -63,7 +63,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    and plan and getback to me"). Plan: `docs/plans/2026-11-27-performance-plan.md`. The director, 2026-11-30: "ok
    dbblchek and do only step 1". The double check added a 25 fps launch flag and a quarter-area flag for the test copy.
    - e1, the measuring tools (`briefs/e1.md`): built, perf-e1 @ 706d418 (355 checks, energy selftest 0 failed,
-     rerun by the manager); test copy built, not opened. Paused (the director, 2026-11-30: "ok then pause for now").
+     rerun by the manager); test copy built, not opened. Held until the distill (step 4a) is done.
+4a. Distill, debloat, deslop, before the performance work (the director, 2026-11-30: "ok go file by file be thorough
+   do this before performance stuff"). Code: perf-e1 @ 706d418.
+   - d1, a file-by-file audit (`briefs/d1.md`), three Codex auditors: d1a the Meadow, d1b the engine, Ocean and Web,
+     d1c the app. In review. Then: behaviour-identical cuts to builders, one at a time, proved by identical frames;
+     behaviour-changing cuts and check removals to the director first.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
