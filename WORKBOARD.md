@@ -74,7 +74,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      machine"; "think plan and prep properly first"). Plan: `docs/plans/2026-11-30-lean-plan.md` (~35k → ~22k lines,
      golden frames as proof, Swift stays). The director: targets and Meadow first "idk blind review shit"; card
      measuring code out and `energy.sh` cut "ok". Step 0 (`briefs/l0.md`): l0 budgets (Claude, research) and l0r
-     blind plan review (Codex), running. Then the budgets to the director before step 1.
+     blind plan review (Codex): l0r done (review-l0r @ 60e2d9b). l0x (`briefs/l0x.md`): another language, measured
+     (the director: "dont just say no about the lauguage i was serius"), running. Then the budgets and the language
+     answer to the director before step 1.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
