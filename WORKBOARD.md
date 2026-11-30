@@ -60,8 +60,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    "ok", 2026-11-27); 354 checks, selftest 0 failed; draft PR #10.
 4. Performance before 3.1 ships (the director, 2026-11-27: "before we push 3.1 we need to massively improve
    performance and reduce cost without sacrificing the motion and quality and fidelity"; then "research and think
-   and plan and getback to me"). Plan: `docs/plans/2026-11-27-performance-plan.md`, with the director for approval.
-   Nothing is built before that.
+   and plan and getback to me"). Plan: `docs/plans/2026-11-27-performance-plan.md`. The director, 2026-11-30: "ok
+   dbblchek and do only step 1". The double check added a 25 fps launch flag and a quarter-area flag for the test copy.
+   - e1, the measuring tools (`briefs/e1.md`): building, branch perf-e1 from 0dfbb9a. No review or session until the
+     director says so.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
