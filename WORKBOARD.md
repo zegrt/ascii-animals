@@ -74,7 +74,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      machine"; "think plan and prep properly first"). Step 0 done: l0 budgets (lean-l0 @ dc274dd), l0r blind review
      (review-l0r @ 60e2d9b), l0x language measured (lean-l0x @ 028572f; Swift stays). Revised plan:
      `docs/plans/2026-11-30-lean-plan.md` (~35.3k → ~27.4k, golden frames + CPU digests + timelines, CI on 6.3.3).
-     Pending: the director's go and calls 1–5 in the plan.
+     The director, 2026-11-30: calls 1–5 "ok", and "just build the detailed plan and sprints for now not go for
+     editing and working". Sprints: `docs/plans/2026-11-30-lean-sprints.md`, briefs `briefs/l1.md`–`l6.md`
+     (golden frames; Meadow pilot; card and welcome; engine, Ocean, Web; updates, wallpaper, settings; the rest and
+     the ledger). Ready, not dispatched. Pending: the director's go for sprint 1.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
