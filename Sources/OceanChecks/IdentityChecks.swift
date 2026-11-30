@@ -94,18 +94,18 @@ func identityChecks() {
         // energy.sh's selftest parses these exact lines; a change here must change it too.
         let quiet = LaunchPlan(bundleID: test, environment: [LaunchPlan.quietFlag: "1", LaunchPlan.previewFlag: "0", LaunchPlan.builtInOnlyFlag: "0",
                                                              LaunchPlan.launchFlag: "0a1b2c3d4e5f6789"])
-        try expect(EnergyLog.plan(pid: 501, quiet) == "energy-plan: pid=501 launch=0a1b2c3d4e5f6789 greeting=quiet builtInOnly=0", EnergyLog.plan(pid: 501, quiet))
+        try expect(EnergyLog.plan(pid: 501, quiet) == "energy-plan: pid=501 launch=0a1b2c3d4e5f6789 greeting=quiet builtInOnly=0 fps=setting area=full", EnergyLog.plan(pid: 501, quiet))
         let noID = LaunchPlan(bundleID: test, environment: [LaunchPlan.quietFlag: "1"])
-        try expect(EnergyLog.plan(pid: 501, noID) == "energy-plan: pid=501 launch=none greeting=quiet builtInOnly=0", EnergyLog.plan(pid: 501, noID))
+        try expect(EnergyLog.plan(pid: 501, noID) == "energy-plan: pid=501 launch=none greeting=quiet builtInOnly=0 fps=setting area=full", EnergyLog.plan(pid: 501, noID))
         var inputs = PowerInputs()
         inputs.lowPowerMode = false
         inputs.onBattery = false
-        let displays: [EnergyLog.Display] = [EnergyLog.Display(id: 1, builtIn: true, fps: 29.84),
-                                             EnergyLog.Display(id: 2, builtIn: false, fps: 29.6)]
+        let displays: [EnergyLog.Display] = [EnergyLog.Display(id: 1, builtIn: true, fps: 29.84, hz: 120),
+                                             EnergyLog.Display(id: 2, builtIn: false, fps: 29.6, hz: 100)]
         let line: String = EnergyLog.reading(pid: 501, launch: "0a1b2c3d4e5f6789", mode: .live(fps: 30), setting: 30, habitat: "meadow", count: 7,
                                              attached: 2, displays: displays, inputs: inputs)
         let want: String = "energy: pid=501 launch=0a1b2c3d4e5f6789 mode=live30 setting=30 habitat=meadow count=7 attached=2 drawn=2 "
-            + "displays=1:b:29.8,2:e:29.6 lowPower=false battery=false thermal=nominal"
+            + "displays=1:b:29.8:120,2:e:29.6:100 lowPower=false battery=false thermal=nominal"
         try expect(line == want, line)
         let none: String = EnergyLog.reading(pid: 501, launch: nil, mode: .still, setting: 30, habitat: "meadow", count: 7,
                                              attached: 2, displays: [], inputs: inputs)
@@ -114,11 +114,37 @@ func identityChecks() {
         try expect(EnergyLog.cardShown(pid: 501, launch: nil) == "energy-card: pid=501 launch=none shown", "a card with no launch id")
         let root: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let energy: String = (try? String(contentsOf: root.appendingPathComponent("Tools/energy.sh"), encoding: .utf8)) ?? ""
-        try expect(energy.contains("displays=1:b:29.8,2:e:29.6 lowPower=false battery=false thermal=nominal"),
+        try expect(energy.contains("displays=1:b:29.8:120,2:e:29.6:100 lowPower=false battery=false thermal=nominal"),
                    "energy.sh's selftest uses the same reading shape")
         try expect(energy.contains("energy-plan: pid=") && energy.contains("energy-card: pid="), "energy.sh reads the plan and card lines")
         try expect(energy.contains("energy: pid=$pid launch=$launch mode=") && energy.contains("--env \"\(LaunchPlan.launchFlag)=$LAUNCH_ID\""),
                    "energy.sh passes a launch id and its selftest reads it back")
+    }
+
+    check("identityEnergyFPSAndArea") {
+        // The two measuring flags: the energy-test copy takes them; the app people install (and a bare binary) never.
+        let flags: [String: String] = [LaunchPlan.fpsFlag: "25", LaunchPlan.areaFlag: "quarter"]
+        let screen: CGRect = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let others: [String?] = [real, nil]
+        for other in others {
+            let p = LaunchPlan(bundleID: other, environment: flags)
+            let name: String = other ?? "a bare binary"
+            try expect(p.energyFPS == nil && !p.quarterArea, "\(name) ignores both flags")
+            try expect(p.fps(setting: 30) == 30 && p.desktopFrame(screen) == screen, "\(name): the setting, the whole display")
+        }
+        let t = LaunchPlan(bundleID: test, environment: flags)
+        try expect(t.energyFPS == 25 && t.fps(setting: 30) == 25 && t.quarterArea, "the test copy takes both")
+        let quarter: CGRect = t.desktopFrame(screen)
+        try expect(quarter == CGRect(x: 378, y: 246, width: 756, height: 491), "centred, half width and height: \(quarter)")
+        let off = LaunchPlan(bundleID: test, environment: [LaunchPlan.fpsFlag: "0", LaunchPlan.areaFlag: "full"])
+        try expect(off.energyFPS == nil && !off.quarterArea && off.fps(setting: 15) == 15, "0 and full: the setting, full screen")
+        let bad: [String] = ["", "121", "+25", "25.0", " 25", "x", "1000"]
+        for b in bad { try expect(LaunchPlan.validFPS(b) == nil, "refused fps '\(b)'") }
+        try expect(LaunchPlan.validFPS("1") == 1 && LaunchPlan.validFPS("120") == 120, "1 to 120")
+        var env: [String: String] = flags
+        env[LaunchPlan.launchFlag] = "0a1b2c3d4e5f6789"
+        let line: String = EnergyLog.plan(pid: 501, LaunchPlan(bundleID: test, environment: env))
+        try expect(line == "energy-plan: pid=501 launch=0a1b2c3d4e5f6789 greeting=quiet builtInOnly=0 fps=25 area=quarter", line)
     }
 
     check("identityLaunchID") {

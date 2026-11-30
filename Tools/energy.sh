@@ -5,9 +5,15 @@
 # marker and everything this script makes live in one folder, build/energy-test.
 #
 #   Tools/energy.sh baseline [seconds=60]                        WindowServer with no wallpaper app running
-#   Tools/energy.sh <ocean|web|meadow> <15|30|60> [seconds=60] [count]
+#   Tools/energy.sh <ocean|web|meadow> <15|25|30|60> [seconds=60] [count] [--area quarter]
 #                                                                one habitat; count = the Meadow's butterflies
-#                                                                (1-12; default: the app's default)
+#                                                                (1-12; default: the app's default); the test copy
+#                                                                asks each display for exactly that rate (25: Settings
+#                                                                shows 30); --area quarter: its windows are centred,
+#                                                                half width and half height
+#   Tools/energy.sh covered <ocean|web|meadow> <15|25|30|60> [seconds=60] [count] [--area quarter]
+#                                                                the same, while the director covers the desktop: no
+#                                                                rate check, so the readings show whether frames stop
 #   Tools/energy.sh preview                                      the what's-new card once, on the live desktop;
 #                                                                fails before asking if the card's drawn check
 #                                                                (its own window's pixels) finds it empty; done
@@ -17,7 +23,9 @@
 #   Tools/energy.sh status                                       what is running, the lock, leftovers (no change)
 #   Tools/energy.sh recover                                      after a killed run: quit this checkout's test
 #                                                                copy, delete the test domain, clear a dead lock
-# "WindowServer added" = (with the app) - (baseline). Run with the desktop UNCOVERED (a covered desktop pauses).
+# "WindowServer added" = (with the app) - (baseline). Run with the desktop UNCOVERED (a covered desktop pauses), except
+# a covered run. A display passes the rate check at the asked rate, or at the nearest rate its panel can show (a
+# 100 Hz panel shows 30 as 33.3, 60 as 50; a 120 Hz panel shows 25 as 24 or 30).
 #
 # THE DIRECTOR'S OWN APPS ARE NEVER TOUCHED. This script never quits, signals or opens ASCII Animals or ASCII Sharks;
 # a live mode refuses to start (and a run is invalid) while either is running: the director quits them from their
@@ -60,7 +68,8 @@ PLKEY="settings\.v2"   # plutil key path: the dot must be escaped
 SETTLE=10
 QUIT_MSG="Quit ASCII Animals and ASCII Sharks from their menus first"
 # Nothing inherited may change a mode: each launch sets every flag itself.
-unset ASCII_ANIMALS_QUIET_LAUNCH ASCII_ANIMALS_PREVIEW_WHATSNEW ASCII_ANIMALS_BUILTIN_DISPLAY_ONLY ASCII_ANIMALS_SNAPSHOT_LIGHT
+unset ASCII_ANIMALS_QUIET_LAUNCH ASCII_ANIMALS_PREVIEW_WHATSNEW ASCII_ANIMALS_BUILTIN_DISPLAY_ONLY ASCII_ANIMALS_SNAPSHOT_LIGHT \
+  ASCII_ANIMALS_ENERGY_FPS ASCII_ANIMALS_ENERGY_AREA
 CONFIRM_FIXTURE=""   # set by the selftest only (it answers at once instead of waiting a second per look)
 LAUNCH_ID=""         # this launch's id, made in launch_test
 
@@ -103,23 +112,38 @@ for tool in jq xxd plutil base64 defaults top ps open lsof lsappinfo pgrep pmset
 done
 
 usage() {
-  echo "usage: $0 baseline [s] | $0 <ocean|web|meadow> <15|30|60> [s] [count] | $0 preview | $0 calibrate [count] | $0 status | $0 recover" >&2
+  echo "usage: $0 baseline [s] | $0 [covered] <ocean|web|meadow> <15|25|30|60> [s] [count] [--area quarter] | $0 preview | $0 calibrate [count] | $0 status | $0 recover" >&2
   exit 2
 }
+# --area quarter (a habitat or covered run): taken out of the arguments wherever it is.
+AREA=""; ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --area) [ $# -ge 2 ] && [ "$2" = quarter ] || usage; AREA=quarter; shift 2 ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 [ $# -ge 1 ] || usage
-MODE="$1"; HABITAT=""; FPS=""; SECS=60; COUNT=""
+MODE="$1"; HABITAT=""; FPS=""; SECS=60; COUNT=""; KIND=measure
+# FPS: the rate the test copy asks of each display (ASCII_ANIMALS_ENERGY_FPS; 0 = the setting); SETTING: the Settings
+# choice written to the test domain (Settings has 15, 30 and 60; 25 is written as 30).
+SETTING=""; LAUNCH_FPS=0
+if [ "$MODE" = covered ]; then KIND=covered; shift; [ $# -ge 1 ] || usage; MODE="$1"; case "$MODE" in ocean|web|meadow) ;; *) usage ;; esac; fi
 case "$MODE" in
   baseline) [ $# -le 2 ] || usage; SECS="${2:-60}" ;;
   ocean|web|meadow)
     [ $# -ge 2 ] && [ $# -le 4 ] || usage
     HABITAT="$MODE"; FPS="$2"; SECS="${3:-60}"; COUNT="${4:-}"
-    case "$FPS" in 15|30|60) ;; *) usage ;; esac
+    case "$FPS" in 15|30|60) SETTING="$FPS" ;; 25) SETTING=30 ;; *) usage ;; esac
+    LAUNCH_FPS="$FPS"
     MODE=measure ;;
   preview) [ $# = 1 ] || usage ;;
-  calibrate) [ $# -le 2 ] || usage; HABITAT=meadow; FPS=30; COUNT="${2:-}" ;;
+  calibrate) [ $# -le 2 ] || usage; HABITAT=meadow; FPS=30; SETTING=30; COUNT="${2:-}" ;;
   status|recover|selftest) [ $# = 1 ] || usage ;;
   *) usage ;;
 esac
+[ -z "$AREA" ] || [ "$MODE" = measure ] || die "--area quarter is for a habitat or covered run"
 case "$SECS" in ''|*[!0-9]*) usage ;; esac
 if [ "$MODE" = measure ] || [ "$MODE" = baseline ]; then
   [ "$SECS" -ge 20 ] && [ "$SECS" -le 600 ] || die "seconds must be 20-600 (a reading comes every 5 s)"
@@ -216,7 +240,7 @@ settings_hex() { # hex of the stored settings, "ABSENT", or "ERROR"; checks the 
 }
 write_settings() {
   local json hex
-  json="$(jq -cn --arg h "$HABITAT" --argjson f "$FPS" --arg c "$COUNT" \
+  json="$(jq -cn --arg h "$HABITAT" --argjson f "$SETTING" --arg c "$COUNT" \
     '{habitat: $h, fps: $f, paused: false, matchSystemWallpaper: false, checkForUpdates: false, autoInstallUpdates: false}
      + (if $c == "" then {} else {meadowCount: ($c | tonumber)} end)')"
   hex="$(printf '%s' "$json" | xxd -p | tr -d '\n')"
@@ -350,14 +374,23 @@ check_power() { # $1 trace, $2 from (UTC), $3 to (UTC), $4 seconds sampled
 
 # The test copy's readings (EnergyLog.reading in OceanKit) between two UTC stamps for one pid. Strict: each line
 # has exactly the expected fields, once each, well formed; no duplicate stamps; no gap over 7 s; the window covered.
-# Only this launch's readings count (pid and launch id). Kinds: measure (live at the asked rate on every display,
-# displays drawn = attached, the same set of displays throughout, never on battery or in Low Power Mode), calibrate
-# (one display, built-in, drawn), preview (a built-in display drawn).
-check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 fps, $8 habitat, $9 count or ""
+# Only this launch's readings count (pid and launch id). Kinds: measure (live at the asked rate on every display, or
+# the nearest rate its panel can show, displays drawn = attached, the same set of displays throughout, never on battery
+# or in Low Power Mode), covered (measure without the live and rate checks: frames may stop), calibrate (one display,
+# built-in, drawn), preview (a built-in display drawn).
+check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 fps, $8 habitat, $9 count or "", $10 setting (default $7)
   [ -f "$1" ] || return 0   # no log yet (the test copy writes its first line a moment after launch): nothing, never an exit
-  awk -v pid="$2" -v launch="$3" -v from="$4" -v to="$5" -v kind="$6" -v want="$7" -v hab="$8" -v cnt="$9" '
+  awk -v pid="$2" -v launch="$3" -v from="$4" -v to="$5" -v kind="$6" -v want="$7" -v hab="$8" -v cnt="$9" -v setting="${10:-$7}" '
     function t(s) { return (substr(s, 9, 2) + 0) * 86400 + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + substr(s, 18, 2) }
     function fail(why) { if (bad == "") bad = why; done = 1 }
+    function near(x, r, tol) { return x + 0 >= (1 - tol) * r && x + 0 <= (1 + tol) * r }
+    # The asked rate (within 15%), or one of the two rates the panel (hz) can show on either side of it (within 5%).
+    function rate_ok(x, hz,   k) {
+      if (near(x, want, 0.15)) return 1
+      if (hz + 0 <= 0) return 0
+      k = int(hz / want)
+      return (k >= 1 && near(x, hz / k, 0.05)) || near(x, hz / (k + 1), 0.05)
+    }
     done { next }
     $2 != "energy:" || $1 < from || $1 > to { next }
     $3 != "pid=" pid || $4 != "launch=" launch { next }
@@ -384,7 +417,7 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
       if (f["displays"] != "none") {
         nd = split(f["displays"], ds, ",")
         for (i = 1; i <= nd; i++) {
-          if (ds[i] !~ /^[0-9]+:[be]:[0-9]+\.[0-9]$/) { fail("a malformed display entry " ds[i] " at " $1); next }
+          if (ds[i] !~ /^[0-9]+:[be]:[0-9]+\.[0-9]:[0-9]+$/) { fail("a malformed display entry " ds[i] " at " $1); next }
           split(ds[i], d, ":")
           if ((d[1], n) in got) { fail("display " d[1] " twice at " $1); next }
           got[d[1], n] = 1; idsnow[i] = d[1] + 0
@@ -396,9 +429,10 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
       }
       if (nd != f["drawn"] + 0) { fail("drawn=" f["drawn"] " but " nd " displays listed at " $1); next }
       lastcount = f["count"]
-      if (kind == "measure") {
-        if (f["mode"] != "live" want) { fail("mode " f["mode"] " at " $1 ", not live" want); next }
-        if (f["setting"] != want || f["habitat"] != hab) { fail("set to " f["habitat"] " at " f["setting"] " fps at " $1); next }
+      if (kind == "measure" || kind == "covered") {
+        modes[f["mode"]]++
+        if (kind == "measure" && f["mode"] != "live" want) { fail("mode " f["mode"] " at " $1 ", not live" want); next }
+        if (f["setting"] != setting || f["habitat"] != hab) { fail("set to " f["habitat"] " at " f["setting"] " fps at " $1); next }
         if (cnt != "" && f["count"] != cnt) { fail("count " f["count"] " at " $1 ", not " cnt); next }
         if (f["lowPower"] != "false") { fail("Low Power Mode on at " $1); next }
         if (f["battery"] != "false") { fail("on battery at " $1); next }
@@ -408,9 +442,9 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
         for (i = 1; i <= nd; i++) for (j = i + 1; j <= nd; j++) if (idsnow[j] < idsnow[i]) { x = idsnow[i]; idsnow[i] = idsnow[j]; idsnow[j] = x }
         set = ""; for (i = 1; i <= nd; i++) set = set (i > 1 ? "," : "") idsnow[i]
         if (n == 1) firstset = set; else if (set != firstset) { fail("the displays changed during the run at " $1 " (" set ", was " firstset ")"); next }
-        for (i = 1; i <= nd; i++) {
+        for (i = 1; i <= nd && kind == "measure"; i++) {
           split(ds[i], d, ":")
-          if (d[3] + 0 < 0.85 * want || d[3] + 0 > 1.15 * want) { fail("display " d[1] " at " d[3] " fps at " $1 ", asked " want); next }
+          if (!rate_ok(d[3], d[4])) { fail("display " d[1] " at " d[3] " fps at " $1 ", asked " want " (panel " d[4] " Hz)"); next }
         }
       } else if (kind == "calibrate") {
         if (f["habitat"] != "meadow") { fail("not the Meadow at " $1); next }
@@ -423,7 +457,7 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
     END {
       if (bad != "") { print "INVALID " bad; exit }
       if (n == 0) { print "INVALID no readings in the window"; exit }
-      if (kind == "measure") {
+      if (kind == "measure" || kind == "covered") {
         if (first - t(from) > 7 || t(to) - prev > 7) { print "INVALID the readings do not cover the window"; exit }
         if (n < int((t(to) - t(from)) / 5) - 1) { printf "INVALID %d readings for %d s\n", n, t(to) - t(from); exit }
       } else if (!builtin) { print "INVALID no built-in display drew a frame"; exit }
@@ -431,6 +465,7 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
         id = ids[i]
         printf "  display %s (%s): %.1f fps mean, %.1f lowest (%d readings)\n", id, (kindof[id] == "b" ? "built-in" : "external"), sum[id] / cnt_d[id], low[id], cnt_d[id]
       }
+      if (kind == "covered") { ms = ""; for (m in modes) ms = ms " " m "=" modes[m]; print "  modes:" ms }
       printf "OK %d readings, %d displays, count=%s\n", n, nids, lastcount
     }' "$1"
 }
@@ -454,7 +489,7 @@ calibration_after() {
         else if ($i ~ /^displays=/) ds = substr($i, 10)
       }
       if (c == "") next
-      ok = (m ~ /^live[0-9]+$/ && dr == "1" && ds ~ /^[0-9]+:b:[0-9]+\.[0-9]$/ && substr(ds, index(ds, ":b:") + 3) + 0 > 0)
+      ok = (m ~ /^live[0-9]+$/ && dr == "1" && ds ~ /^[0-9]+:b:[0-9]+\.[0-9]:[0-9]+$/ && substr(ds, index(ds, ":b:") + 3) + 0 > 0)
       print c, (ok ? "drew" : "not-drawn"); exit }' "$1"
 }
 
@@ -492,9 +527,9 @@ card_drawn_check() {
     echo "FAIL the card drew $share of its window ($size points): empty"
   fi
 }
-plan_of() { # this launch's logged plan (pid $2, launch id $3): "greeting=<g> builtInOnly=<0|1>"
+plan_of() { # this launch's logged plan (pid $2, launch id $3): "greeting=<g> builtInOnly=<0|1> fps=<n|setting> area=<full|quarter>"
   [ -f "$1" ] || return 0   # no log yet (the test copy writes its first line a moment after launch): nothing, never an exit
-  awk -v pid="$2" -v launch="$3" '$2 == "energy-plan:" && $3 == "pid=" pid && $4 == "launch=" launch { print $5, $6 }' "$1" 2>/dev/null | tail -1
+  awk -v pid="$2" -v launch="$3" '$2 == "energy-plan:" && $3 == "pid=" pid && $4 == "launch=" launch { print $5, $6, $7, $8 }' "$1" 2>/dev/null | tail -1
 }
 
 # Answers typed by the director, from fd 3 (the terminal). End of input is a failure, never a yes.
@@ -642,13 +677,13 @@ if [ "$MODE" = selftest ]; then
   LID=0a1b2c3d4e5f6789
   rd() { # $1 stamp, then field overrides as k=v ...; prints one reading in EnergyLog.reading's shape
     local s="$1"; shift
-    local pid=501 launch=$LID mode=live30 setting=30 habitat=meadow count=7 attached=2 drawn=2 displays=1:b:29.8,2:e:29.6 lowPower=false battery=false thermal=nominal kv
+    local pid=501 launch=$LID mode=live30 setting=30 habitat=meadow count=7 attached=2 drawn=2 displays=1:b:29.8:120,2:e:29.6:100 lowPower=false battery=false thermal=nominal kv
     for kv in "$@"; do eval "${kv%%=*}=\"\${kv#*=}\""; done
     echo "$s energy: pid=$pid launch=$launch mode=$mode setting=$setting habitat=$habitat count=$count attached=$attached drawn=$drawn displays=$displays lowPower=$lowPower battery=$battery thermal=$thermal"
   }
   minute() { local i; for i in $(seq 0 12); do rd "2026-11-21T10:$(printf %02d $((i * 5 / 60))):$(printf %02d $((i * 5 % 60)))Z" "$@"; done; }
   # The exact line OceanChecks pins (identityEnergyLogShapes):
-  expect "the reading shape" "$(rd 2026-11-21T10:00:00Z)" "2026-11-21T10:00:00Z energy: pid=501 launch=0a1b2c3d4e5f6789 mode=live30 setting=30 habitat=meadow count=7 attached=2 drawn=2 displays=1:b:29.8,2:e:29.6 lowPower=false battery=false thermal=nominal"
+  expect "the reading shape" "$(rd 2026-11-21T10:00:00Z)" "2026-11-21T10:00:00Z energy: pid=501 launch=0a1b2c3d4e5f6789 mode=live30 setting=30 habitat=meadow count=7 attached=2 drawn=2 displays=1:b:29.8:120,2:e:29.6:100 lowPower=false battery=false thermal=nominal"
   F=2026-11-21T10:00:00Z; TO=2026-11-21T10:01:00Z
   minute >"$L"
   out="$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)"
@@ -673,17 +708,17 @@ if [ "$MODE" = selftest ]; then
   expect "measure: Low Power Mode" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID Low Power Mode on at*"
   minute mode=live15 >"$L"
   expect "measure: held at 15 (heat)" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID mode live15*"
-  minute drawn=1 displays=1:b:29.8 >"$L"
+  minute drawn=1 displays=1:b:29.8:120 >"$L"
   expect "measure: one of two displays drawn" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID 1 of 2 displays drawn*"
-  minute displays=1:b:29.8 >"$L"
+  minute displays=1:b:29.8:120 >"$L"
   expect "measure: drawn and the list disagree" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID drawn=2 but 1 displays listed*"
-  minute displays=1:b:29.8,2:e:21.0 >"$L"
+  minute displays=1:b:29.8:120,2:e:21.0:100 >"$L"
   expect "measure: one display slow (covered)" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID display 2 at 21.0 fps*"
-  minute displays=1:b:29.8,1:e:29.6 >"$L"
+  minute displays=1:b:29.8:120,1:e:29.6:100 >"$L"
   expect "measure: a display twice" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID display 1 twice*"
-  minute displays=1:b:29.8,2:e:29.6x >"$L"
+  minute displays=1:b:29.8:120,2:e:29.6:100x >"$L"
   expect "measure: a malformed display entry" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID a malformed display entry*"
-  minute >"$L"; sed -i '' '7s/attached=2 drawn=2 displays=1:b:29.8,2:e:29.6/attached=1 drawn=1 displays=1:b:29.8/' "$L"
+  minute >"$L"; sed -i '' '7s/attached=2 drawn=2 displays=1:b:29.8:120,2:e:29.6:100/attached=1 drawn=1 displays=1:b:29.8:120/' "$L"
   expect "measure: a display detached mid-run" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID the displays changed*"
   minute count=5 >"$L"
   expect "measure: another count" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID count 5*"
@@ -693,28 +728,59 @@ if [ "$MODE" = selftest ]; then
   expect "measure: the same pid, another launch's readings" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID no readings in the window"
   minute launch=none >"$L"
   expect "measure: readings with no launch id (a probe, a hand launch)" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID no readings in the window"
-  minute >"$L"; sed -i '' '7s/displays=1:b:29.8,2:e:29.6/displays=1:b:29.8,3:e:29.6/' "$L"
+  minute >"$L"; sed -i '' '7s/displays=1:b:29.8:120,2:e:29.6:100/displays=1:b:29.8:120,3:e:29.6:100/' "$L"
   expect "measure: a display swapped mid-run (same count)" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID the displays changed during the run at*"
-  minute displays=2:e:29.6,1:b:29.8 >"$L"
+  minute displays=2:e:29.6:100,1:b:29.8:120 >"$L"
   expect "measure: the same displays listed in another order" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "*OK 13 readings, 2 displays*"
   minute >"$L"
   expect "measure: web asked, meadow logged" "$(check_readings "$L" 501 $LID $F $TO measure 30 web "")" "INVALID set to meadow at 30 fps*"
-  minute attached=1 drawn=1 displays=1:b:29.9 >"$L"
+  # The panel's rates (e1): a 100 Hz external shows 30 as 33.3 and 60 as 50; 25 asked, Settings at 30.
+  minute displays=1:b:29.8:120,2:e:33.3:100 >"$L"
+  expect "measure: 30 shown as 33.3 on a 100 Hz panel" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "*OK 13 readings, 2 displays*"
+  minute mode=live60 setting=60 displays=1:b:59.9:120,2:e:50.0:100 >"$L"
+  expect "measure: 60 shown as 50 on a 100 Hz panel" "$(check_readings "$L" 501 $LID $F $TO measure 60 meadow 7)" "*OK 13 readings, 2 displays*"
+  minute mode=live60 setting=60 displays=1:b:59.9:120,2:e:50.0:60 >"$L"
+  expect "measure: 50 on a 60 Hz panel is not what it can show" "$(check_readings "$L" 501 $LID $F $TO measure 60 meadow 7)" "INVALID display 2 at 50.0 fps*"
+  minute mode=live25 displays=1:b:24.0:120,2:e:25.0:100 >"$L"
+  expect "measure: 25 (24 on 120 Hz, 25 on 100 Hz)" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "*OK 13 readings, 2 displays*"
+  minute mode=live25 displays=1:b:30.0:120,2:e:25.0:100 >"$L"
+  expect "measure: 25 as 30 on a 120 Hz panel" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "*OK 13 readings, 2 displays*"
+  minute mode=live25 displays=1:b:24.0:120,2:e:33.3:100 >"$L"
+  expect "measure: 25 as 33.3 on a 100 Hz panel fails" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "INVALID display 2 at 33.3 fps*"
+  minute displays=1:b:24.0:120,2:e:25.0:100 >"$L"
+  expect "measure: 25 asked but the copy ran live30" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "INVALID mode live30*"
+  minute mode=live25 setting=25 displays=1:b:24.0:120,2:e:25.0:100 >"$L"
+  expect "measure: 25 asked, Settings must show 30" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "INVALID set to meadow at 25 fps*"
+  minute displays=1:b:29.8,2:e:29.6 >"$L"
+  expect "measure: a display entry with no panel rate" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID a malformed display entry*"
+  # Covered (e1): no live or rate check, the rest as measure.
+  { for i in $(seq 0 12); do
+      if [ "$i" -lt 4 ]; then rd "2026-11-21T10:00:$(printf %02d $((i * 5)))Z"
+      else rd "2026-11-21T10:$(printf %02d $((i * 5 / 60))):$(printf %02d $((i * 5 % 60)))Z" mode=paused displays=1:b:0.0:120,2:e:0.0:100; fi
+    done; } >"$L"
+  out="$(check_readings "$L" 501 $LID $F $TO covered 30 meadow 7)"
+  expect "covered: frames stop" "$out" "*display 2 (external): * 0.0 lowest*modes:*paused=9*OK 13 readings, 2 displays, count=7"
+  expect "covered: the same readings fail a measure run" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "INVALID mode paused*"
+  minute mode=paused displays=1:b:0.0:120,2:e:0.0:100 battery=true >"$L"
+  expect "covered: still never on battery" "$(check_readings "$L" 501 $LID $F $TO covered 30 meadow 7)" "INVALID on battery at*"
+  minute habitat=web >"$L"
+  expect "covered: still the asked habitat" "$(check_readings "$L" 501 $LID $F $TO covered 30 meadow 7)" "INVALID set to web*"
+  minute attached=1 drawn=1 displays=1:b:29.9:120 >"$L"
   expect "calibrate: the built-in alone" "$(check_readings "$L" 501 $LID $F $TO calibrate 30 meadow "")" "*display 1 (built-in)*OK 13 readings, 1 displays, count=7"
-  minute attached=2 drawn=1 displays=2:e:29.9 >"$L"
+  minute attached=2 drawn=1 displays=2:e:29.9:100 >"$L"
   expect "calibrate: an external drawn" "$(check_readings "$L" 501 $LID $F $TO calibrate 30 meadow "")" "INVALID not the built-in display alone*"
   minute attached=1 drawn=0 displays=none >"$L"
   expect "calibrate: nothing drawn (lid closed)" "$(check_readings "$L" 501 $LID $F $TO calibrate 30 meadow "")" "INVALID not the built-in display alone*"
-  minute attached=1 drawn=1 displays=1:b:0.0 mode=paused >"$L"
+  minute attached=1 drawn=1 displays=1:b:0.0:120 mode=paused >"$L"
   expect "calibrate: no frame drawn" "$(check_readings "$L" 501 $LID $F $TO calibrate 30 meadow "")" "INVALID no built-in display drew a frame"
   minute >"$L"
   expect "preview: a built-in display drawn" "$(check_readings "$L" 501 $LID $F $TO preview 30 meadow "")" "*OK 13 readings*"
-  minute displays=1:e:29.8,2:e:29.6 >"$L"
+  minute displays=1:e:29.8:100,2:e:29.6:100 >"$L"
   expect "preview: no built-in display" "$(check_readings "$L" 501 $LID $F $TO preview 30 meadow "")" "INVALID no built-in display drew a frame"
 
   # Typed confirmations, from a file standing in for the terminal (fd 3); the log answers at once.
   CONFIRM_FIXTURE=1
-  rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9 count=9 >"$L"
+  rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9:120 count=9 >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>/dev/null; })"; rc=$?
   expect "calibrate: the count typed is the count shown" "$rc $out" "0 9"
   out="$(printf 'nine\n13\n7\n9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>&1; })"; rc=$?
@@ -727,16 +793,16 @@ if [ "$MODE" = selftest ]; then
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>&1; })"; rc=$?
   expect "calibrate: no reading after the answer fails" "$rc $out" "1 *no reading after*"
   # The re-check's case: it drew at 7, then shows 9 while paused. 9 is never confirmed by a paused reading.
-  { rd 2000-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9 count=7; rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:0.0 mode=paused count=9; } >"$L"
+  { rd 2000-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9:120 count=7; rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:0.0:120 mode=paused count=9; } >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>&1; })"; rc=$?
   expect "calibrate: a fresh but paused reading at the count does not confirm" "$rc $(echo "$out" | grep -c 'did not draw it live')" "1 1"
-  rd 2099-01-01T00:00:00Z attached=2 drawn=1 displays=2:e:29.9 count=9 >"$L"
+  rd 2099-01-01T00:00:00Z attached=2 drawn=1 displays=2:e:29.9:100 count=9 >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>/dev/null; })"; rc=$?
   expect "calibrate: a reading drawn on an external display does not confirm" "$rc" "1"
   rd 2099-01-01T00:00:00Z attached=1 drawn=0 displays=none mode=still count=9 >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>/dev/null; })"; rc=$?
   expect "calibrate: a reading with nothing drawn does not confirm" "$rc" "1"
-  rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9 count=9 launch=ffffffffffffffff >"$L"
+  rd 2099-01-01T00:00:00Z attached=1 drawn=1 displays=1:b:29.9:120 count=9 launch=ffffffffffffffff >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>&1; })"; rc=$?
   expect "calibrate: another launch's reading does not confirm" "$rc $out" "1 *no reading after*"
   out="$(printf 'yes\nseen\n' | { exec 3<&0; confirm_seen 2>/dev/null; })"; rc=$?
@@ -745,11 +811,11 @@ if [ "$MODE" = selftest ]; then
   expect "preview: end of input is not seen" "$rc" "1"
   out="$(printf 'no\n' | { exec 3<&0; confirm_seen 2>/dev/null; })"; rc=$?
   expect "preview: no" "$rc" "1"
-  printf '2026-11-21T10:00:01Z energy-plan: pid=501 launch=%s greeting=quiet builtInOnly=0\n2026-11-21T10:00:02Z energy-card: pid=501 launch=%s shown\n' "$LID" "$LID" >"$L"
-  expect "the plan line" "$(plan_of "$L" 501 $LID)" "greeting=quiet builtInOnly=0"
+  printf '2026-11-21T10:00:01Z energy-plan: pid=501 launch=%s greeting=quiet builtInOnly=0 fps=setting area=full\n2026-11-21T10:00:02Z energy-card: pid=501 launch=%s shown\n' "$LID" "$LID" >"$L"
+  expect "the plan line" "$(plan_of "$L" 501 $LID)" "greeting=quiet builtInOnly=0 fps=setting area=full"
   expect "no plan line for another pid" "$(plan_of "$L" 777 $LID)" ""
   expect "no plan line for another launch (a reused pid)" "$(plan_of "$L" 501 ffffffffffffffff)" ""
-  printf '2026-11-21T10:00:01Z energy-plan: pid=501 launch=none greeting=preview builtInOnly=0\n' >"$L"
+  printf '2026-11-21T10:00:01Z energy-plan: pid=501 launch=none greeting=preview builtInOnly=0 fps=setting area=full\n' >"$L"
   expect "a plan with no launch id never counts for a launch" "$(plan_of "$L" 501 $LID)" ""
   printf '2026-11-21T10:00:02Z energy-card: pid=501 shown\n2026-11-21T10:00:03Z energy-card: pid=501 launch=none shown\n2026-11-21T10:00:04Z energy-card: pid=501 launch=ffffffffffffffff shown\n' >"$L"
   card_shown "$L" 501 $LID; expect "an old, unbound or other launch's card line does not count" "$?" "1"
@@ -773,14 +839,14 @@ if [ "$MODE" = selftest ]; then
   expect "card: the close line" "$(card_closed "$L" 501 $LID)" "timeout 20"
   expect "card: another launch's close line does not count" "$(card_closed "$L" 501 ffffffffffffffff)" ""
   # Calibration's last check covers the readings from the director's answer on (a menu was open before it).
-  { for s in 00 05 10 15 20 34 39 44 49; do rd "2026-11-21T10:00:${s}Z" attached=1 drawn=1 displays=1:b:29.9; done; } >"$L"
+  { for s in 00 05 10 15 20 34 39 44 49; do rd "2026-11-21T10:00:${s}Z" attached=1 drawn=1 displays=1:b:29.9:120; done; } >"$L"
   expect "calibrate: a 14 s gap before the answer passes" "$(calibration_final "$L" 501 $LID 2026-11-21T10:00:36Z 2 2026-11-21T10:00:50Z)" "*OK 3 readings, 1 displays, count=7"
   expect "calibrate: the same gap after the answer fails" "$(calibration_final "$L" 501 $LID 2026-11-21T10:00:12Z 2 2026-11-21T10:00:50Z)" "INVALID no reading for 14 s*"
-  { for s in 00 05 10 15 20 25; do rd "2026-11-21T10:00:${s}Z" attached=1 drawn=1 displays=1:b:29.9; done; rd 2026-11-21T10:00:30Z attached=2 drawn=1 displays=2:e:29.9; } >"$L"
+  { for s in 00 05 10 15 20 25; do rd "2026-11-21T10:00:${s}Z" attached=1 drawn=1 displays=1:b:29.9:120; done; rd 2026-11-21T10:00:30Z attached=2 drawn=1 displays=2:e:29.9:100; } >"$L"
   expect "calibrate: after the answer, an external display drawn fails" "$(calibration_final "$L" 501 $LID 2026-11-21T10:00:22Z 2 2026-11-21T10:00:40Z)" "INVALID not the built-in display alone*"
-  rd 2026-11-21T10:00:40Z attached=1 drawn=1 displays=1:b:29.9 >"$L"
+  rd 2026-11-21T10:00:40Z attached=1 drawn=1 displays=1:b:29.9:120 >"$L"
   expect "calibrate: one reading after the answer is too few" "$(calibration_final "$L" 501 $LID 2026-11-21T10:00:36Z 2 2026-11-21T10:00:50Z)" "INVALID only 1 reading(s) after the answer*"
-  rd 2026-11-21T10:00:40Z attached=1 drawn=1 displays=1:b:29.9 count=9 >"$L"
+  rd 2026-11-21T10:00:40Z attached=1 drawn=1 displays=1:b:29.9:120 count=9 >"$L"
   out="$(printf '9\n' | { exec 3<&0; confirm_count "$L" 501 $LID 2 2>/dev/null; })"
   expect "calibrate: a confirmed answer records its time" "$(cat "$RUN/answered" 2>/dev/null)" "20[0-9][0-9]-*Z"
   sampled_ok "11.00 25.00 60.8 120.0"; expect "a sample line passes" "$?" "0"
@@ -943,12 +1009,13 @@ launch_test() { # $1 quiet, $2 preview, $3 built-in only (each 1 or 0); $4 the g
   # open runs with Ctrl-C ignored, so a launch is never half done; the trap runs once it returns.
   ( trap '' INT TERM
     exec open ${5:+-g} --env ASCII_ANIMALS_NO_HANDOVER=1 --env "ASCII_ANIMALS_ENERGY_LAUNCH=$LAUNCH_ID" --env "ASCII_ANIMALS_QUIET_LAUNCH=$1" \
-      --env "ASCII_ANIMALS_PREVIEW_WHATSNEW=$2" --env "ASCII_ANIMALS_BUILTIN_DISPLAY_ONLY=$3" "$APP" ) \
+      --env "ASCII_ANIMALS_PREVIEW_WHATSNEW=$2" --env "ASCII_ANIMALS_BUILTIN_DISPLAY_ONLY=$3" \
+      --env "ASCII_ANIMALS_ENERGY_FPS=$LAUNCH_FPS" --env "ASCII_ANIMALS_ENERGY_AREA=${AREA:-full}" "$APP" ) \
     || die "could not open the test copy"
   for i in $(seq 1 20); do find_launched && break; sleep 1; done
   [ -n "$TEST_PID" ] || die "the test copy did not start (or more than one is running)"
   echo "test copy running (pid $TEST_PID, launch $LAUNCH_ID, $REAL_TEST_EXEC)"
-  want="greeting=$4 builtInOnly=$3"
+  want="greeting=$4 builtInOnly=$3 fps=$( [ "$LAUNCH_FPS" = 0 ] && echo setting || echo "$LAUNCH_FPS") area=${AREA:-full}"
   for i in $(seq 1 15); do plan="$(plan_of "$APPLOG" "$TEST_PID" "$LAUNCH_ID")"; [ -n "$plan" ] && break; sleep 1; done
   [ "$plan" = "$want" ] || die "the test copy started as '${plan:-no plan logged for launch $LAUNCH_ID}', not '$want' -- stopped"
   echo "test copy plan: $plan"
@@ -1056,6 +1123,7 @@ case "$MODE" in
     launch_test 1 0 0 quiet
     WS="$(window_server)"
     echo "settling ${SETTLE}s, then sampling ${SECS}s"
+    [ "$KIND" = covered ] && echo "covered run: cover the desktop now (a maximized window, then a full-screen app) and keep it covered to the end"
     sleep "$SETTLE"
     FROM="$(utc)"
     S="$(sample "$TEST_PID" "$WS")"
@@ -1064,22 +1132,23 @@ case "$MODE" in
     still_ours
     [ -z "$(real_apps_running)" ] || die "ASCII Animals or ASCII Sharks started during the run -- results invalid"
     sleep 1   # the log is written off the main thread
-    R="$(check_readings "$APPLOG" "$TEST_PID" "$LAUNCH_ID" "$FROM" "$TO" measure "$FPS" "$HABITAT" "$COUNT")"
+    R="$(check_readings "$APPLOG" "$TEST_PID" "$LAUNCH_ID" "$FROM" "$TO" "$KIND" "$FPS" "$HABITAT" "$COUNT" "$SETTING")"
+    RUNLABEL="$( [ "$KIND" = covered ] && echo "covered ")$HABITAT $FPS${AREA:+ quarter}"
     P="$(check_power "$RUN/power.txt" "$FROM" "$TO" "$SECS")"
     read -r APPCPU WSCPU MEM MEMPK <<<"$S"
-    echo "habitat=$HABITAT fps=$FPS seconds=$SECS count=$(printf '%s\n' "$R" | sed -n 's/.*count=\([0-9]*\)$/\1/p')"
+    echo "$( [ "$KIND" = covered ] && echo "covered ")habitat=$HABITAT fps=$FPS area=${AREA:-full} seconds=$SECS count=$(printf '%s\n' "$R" | sed -n 's/.*count=\([0-9]*\)$/\1/p')"
     echo "  test copy CPU (mean):    ${APPCPU}%"
     echo "  WindowServer CPU (mean): ${WSCPU}%   (minus the baseline run = added)"
     echo "  test copy memory:        ${MEM} MB mean, ${MEMPK} MB peak"
-    printf '%s\n' "$R" | grep '^  display' || true
+    printf '%s\n' "$R" | grep '^  display\|^  modes' || true
     echo "  power: $P"
     if ! readings_ok "$R" || ! power_ok "$P"; then
       echo "  INVALID: readings: $(printf '%s' "$R" | tail -1); power: $P"
-      record "$HABITAT $FPS ${SECS}s INVALID: $(printf '%s' "$R" | tail -1); $P"
+      record "$RUNLABEL ${SECS}s INVALID: $(printf '%s' "$R" | tail -1); $P"
       die "results invalid (above); rerun"
     fi
-    awk -v a="$APPCPU" 'BEGIN{exit !(a<0.3)}' && die "app CPU ~ 0: looked paused (desktop covered?) -- results invalid"
-    record "$HABITAT $FPS ${SECS}s $(printf '%s' "$R" | tail -1 | cut -d' ' -f2-): app ${APPCPU}%, WindowServer ${WSCPU}%, memory ${MEM}/${MEMPK} MB; $(printf '%s' "$R" | grep '^  display' | tr -s ' ' | tr '\n' ';')"
+    [ "$KIND" = covered ] || ! awk -v a="$APPCPU" 'BEGIN{exit !(a<0.3)}' || die "app CPU ~ 0: looked paused (desktop covered?) -- results invalid"
+    record "$RUNLABEL ${SECS}s $(printf '%s' "$R" | tail -1 | cut -d' ' -f2-): app ${APPCPU}%, WindowServer ${WSCPU}%, memory ${MEM}/${MEMPK} MB; $(printf '%s' "$R" | grep '^  display\|^  modes' | tr -s ' ' | tr '\n' ';')"
     ;;
   preview)
     launch_test 0 1 0 preview bg

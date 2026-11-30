@@ -120,7 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let id: CGDirectDisplayID = screen.displayID
                 let frames: Int = counts[id, default: 0] - last[id, default: 0]
                 let fps: Double = Double(frames) / elapsed
-                displays.append(EnergyLog.Display(id: id, builtIn: CGDisplayIsBuiltin(id) != 0, fps: fps))
+                let hz: Int = NSScreen.screens.first { (s: NSScreen) -> Bool in s.displayID == id }?.maximumFramesPerSecond ?? 0
+                displays.append(EnergyLog.Display(id: id, builtIn: CGDisplayIsBuiltin(id) != 0, fps: fps, hz: hz))
             }
             last = counts
             lastTime = now

@@ -21,7 +21,8 @@ enum IdentityProbe {
         let domain: String = Bundle.main.bundleIdentifier ?? "named after the executable"
         note("bundle ID \(id), so defaults domain \(domain); executable \(Bundle.main.executableURL?.lastPathComponent ?? "?")")
         note("identity \(plan.identity); greeting \(plan.greeting); transient settings \(plan.transientSettings);"
-             + " built-in display only \(plan.builtInDisplayOnly); frame-rate log \(plan.reportsFrameRate)")
+             + " built-in display only \(plan.builtInDisplayOnly); frame-rate log \(plan.reportsFrameRate);"
+             + " fps \(plan.energyFPS.map { (n: Int) -> String in "\(n)" } ?? "setting"); quarter area \(plan.quarterArea)")
         note("updates \(plan.startsUpdates); hand-over \(plan.runsHandover); uninstall \(plan.offersUninstall);"
              + " system wallpaper \(plan.matchesSystemWallpaper); login item \(plan.changesLoginItem)")
         note("log \(Log.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))")

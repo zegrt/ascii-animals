@@ -49,7 +49,7 @@ final class OceanScreen: NSObject {
         oceanRect = rect
         self.onTick = onTick
         self.onVisibility = onVisibility
-        let frame = screen.frame
+        let frame = Launch.plan.desktopFrame(screen.frame) // the whole display, or the test copy's quarter
         window = OceanWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.setFrame(frame, display: false)
         window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
@@ -92,7 +92,7 @@ final class OceanScreen: NSObject {
     func fit(to screen: NSScreen, scene: HabitatScene, rect: CGRect) throws {
         self.scene = scene
         oceanRect = rect
-        let frame = screen.frame
+        let frame = Launch.plan.desktopFrame(screen.frame) // the whole display, or the test copy's quarter
         window.setFrame(frame, display: true)
         view.metalLayer.contentsScale = screen.backingScaleFactor
         view.metalLayer.drawableSize = CGSize(width: frame.width * screen.backingScaleFactor, height: frame.height * screen.backingScaleFactor)

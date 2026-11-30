@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Which copy of the app this is, decided from its bundle ID alone, and what that copy may do on this Mac.
@@ -63,6 +64,11 @@ public struct LaunchPlan: Equatable, Sendable {
     /// This launch's id, made by Tools/energy.sh for each launch and written in every energy log line, so a plan,
     /// card or reading from another launch (a reused pid, an old log, a probe) never counts.
     public static let launchFlag = "ASCII_ANIMALS_ENERGY_LAUNCH"
+    /// Ask each display for exactly this many frames per second (1-120), whatever Settings says (25, which Settings
+    /// lacks); 0 or anything else: the setting.
+    public static let fpsFlag = "ASCII_ANIMALS_ENERGY_FPS"
+    /// "quarter": the desktop windows are centred, half width and half height; anything else: full screen.
+    public static let areaFlag = "ASCII_ANIMALS_ENERGY_AREA"
 
     public let identity: AppIdentity
     public let greeting: Greeting
@@ -75,6 +81,10 @@ public struct LaunchPlan: Equatable, Sendable {
     /// The id energy.sh gave this launch (`launchFlag`): the energy-test copy only, 8 to 64 letters, digits or
     /// dashes; anything else is no id ("none" in the log, which energy.sh never accepts).
     public let launchID: String?
+    /// The frame rate asked of every display (`fpsFlag`): the energy-test copy only; nil: the Settings choice.
+    public let energyFPS: Int?
+    /// Desktop windows a centred quarter of each display (`areaFlag`): the energy-test copy only.
+    public let quarterArea: Bool
     public let startsUpdates: Bool
     public let runsHandover: Bool
     public let matchesSystemWallpaper: Bool
@@ -99,6 +109,8 @@ public struct LaunchPlan: Equatable, Sendable {
         builtInDisplayOnly = test && environment[LaunchPlan.builtInOnlyFlag] == "1"
         reportsFrameRate = test
         launchID = test ? LaunchPlan.validLaunchID(environment[LaunchPlan.launchFlag]) : nil
+        energyFPS = test ? LaunchPlan.validFPS(environment[LaunchPlan.fpsFlag]) : nil
+        quarterArea = test && environment[LaunchPlan.areaFlag] == "quarter"
         startsUpdates = identity.runsUpdates
         runsHandover = identity.runsHandover && environment["ASCII_ANIMALS_NO_HANDOVER"] == nil
         matchesSystemWallpaper = identity.matchesSystemWallpaper
@@ -108,6 +120,27 @@ public struct LaunchPlan: Equatable, Sendable {
 
     public init(bundleID: String?, environment: [String: String]) {
         self.init(identity: AppIdentity(bundleID: bundleID), environment: environment)
+    }
+
+    /// `value` when it is 1 to 120 in plain digits; else nil.
+    public static func validFPS(_ value: String?) -> Int? {
+        guard let v = value, (1...3).contains(v.utf8.count), v.utf8.allSatisfy({ (c: UInt8) -> Bool in c >= 48 && c <= 57 }),
+              let n = Int(v), (1...120).contains(n) else { return nil }
+        return n
+    }
+
+    /// The frame rate this copy asks for, given the Settings choice.
+    public func fps(setting: Int) -> Int { energyFPS ?? setting }
+
+    /// A desktop window's frame on a display with `screen` (any coordinates): the whole of it, or with `quarterArea`
+    /// the centred half width and half height, in whole points.
+    public func desktopFrame(_ screen: CGRect) -> CGRect {
+        guard quarterArea else { return screen }
+        let w: CGFloat = (screen.width / 2).rounded()
+        let h: CGFloat = (screen.height / 2).rounded()
+        let x: CGFloat = screen.minX + ((screen.width - w) / 2).rounded()
+        let y: CGFloat = screen.minY + ((screen.height - h) / 2).rounded()
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 
     /// `value` when it is 8 to 64 ASCII letters, digits or dashes; else nil.
@@ -164,25 +197,30 @@ public enum EnergyLog {
         public let id: UInt32
         public let builtIn: Bool
         public let fps: Double
-        public init(id: UInt32, builtIn: Bool, fps: Double) {
+        /// The panel's highest refresh rate (`NSScreen.maximumFramesPerSecond`): what rates it can show.
+        public let hz: Int
+        public init(id: UInt32, builtIn: Bool, fps: Double, hz: Int) {
             self.id = id
             self.builtIn = builtIn
             self.fps = fps
+            self.hz = hz
         }
     }
 
     /// The launch id as logged: the id, or "none" (never accepted by energy.sh).
     public static func launchWord(_ id: String?) -> String { id ?? "none" }
 
-    /// `energy-plan: pid=<pid> launch=<id> greeting=<quiet|preview> builtInOnly=<0|1>`
+    /// `energy-plan: pid=<pid> launch=<id> greeting=<quiet|preview> builtInOnly=<0|1> fps=<n|setting> area=<full|quarter>`
     public static func plan(pid: Int32, _ p: LaunchPlan) -> String {
         let only: String = p.builtInDisplayOnly ? "1" : "0"
-        return "energy-plan: pid=\(pid) launch=\(launchWord(p.launchID)) greeting=\(p.greeting.word) builtInOnly=\(only)"
+        let fps: String = p.energyFPS.map { (n: Int) -> String in "\(n)" } ?? "setting"
+        let area: String = p.quarterArea ? "quarter" : "full"
+        return "energy-plan: pid=\(pid) launch=\(launchWord(p.launchID)) greeting=\(p.greeting.word) builtInOnly=\(only) fps=\(fps) area=\(area)"
     }
 
     /// `energy: pid=<pid> launch=<id> mode=<live30|still|paused> setting=<fps> habitat=<h> count=<n> attached=<n> drawn=<n>
-    /// displays=<id>:<b|e>:<fps>,... lowPower=<bool> battery=<bool> thermal=<state>` (`b` built-in, `e` external;
-    /// `displays=none` when nothing is drawn).
+    /// displays=<id>:<b|e>:<fps>:<hz>,... lowPower=<bool> battery=<bool> thermal=<state>` (`b` built-in, `e` external,
+    /// `hz` the panel's refresh rate; `displays=none` when nothing is drawn).
     public static func reading(pid: Int32, launch: String?, mode: RunMode, setting: Int, habitat: String, count: Int, attached: Int,
                                displays: [Display], inputs: PowerInputs) -> String {
         let modeWord: String
@@ -193,7 +231,7 @@ public enum EnergyLog {
         }
         let list: [String] = displays.map { (d: Display) -> String in
             let kind: String = d.builtIn ? "b" : "e"
-            return "\(d.id):\(kind):" + String(format: "%.1f", d.fps)
+            return "\(d.id):\(kind):" + String(format: "%.1f", d.fps) + ":\(max(0, d.hz))"
         }
         let shown: String = list.isEmpty ? "none" : list.joined(separator: ",")
         let fields: [String] = ["pid=\(pid)", "launch=\(launchWord(launch))", "mode=\(modeWord)", "setting=\(setting)", "habitat=\(habitat)",

@@ -33,7 +33,7 @@ final class OceanDirector {
         self.signals = signals
         theme = OceanDirector.currentTheme(store.settings)
         signals.setUserPaused(store.settings.paused)
-        signals.setFPS(store.settings.fps)
+        signals.setFPS(Launch.plan.fps(setting: store.settings.fps))
         signals.setLowPowerAnimates(store.settings.lowPowerAnimates)
     }
 
@@ -151,7 +151,7 @@ final class OceanDirector {
         let current: [NSScreen] = OceanDirector.drawnScreens(NSScreen.screens, builtInOnly: Launch.plan.builtInDisplayOnly)
         if current.isEmpty { Log.write("no built-in display to draw on (built-in display only)") }
         let infos = current.map {
-            ScreenInfo(id: Int($0.displayID), frame: ScreenGeometry.flip($0.frame, primaryHeight: primary.frame.height),
+            ScreenInfo(id: Int($0.displayID), frame: ScreenGeometry.flip(Launch.plan.desktopFrame($0.frame), primaryHeight: primary.frame.height),
                        scale: $0.backingScaleFactor)
         }
         let plans = SceneLayout.plan(infos, shared: store.settings.sharedOcean)
@@ -208,7 +208,7 @@ final class OceanDirector {
     func settingsChanged(old: Settings, new: Settings) {
         // Power inputs first: they settle the mode, which decides how a switch shows.
         if old.paused != new.paused { signals.setUserPaused(new.paused) }
-        if old.fps != new.fps { signals.setFPS(new.fps) }
+        if old.fps != new.fps { signals.setFPS(Launch.plan.fps(setting: new.fps)) }
         if old.lowPowerAnimates != new.lowPowerAnimates { signals.setLowPowerAnimates(new.lowPowerAnimates) }
         if old.sharedOcean != new.sharedOcean {
             dissolve = nil
