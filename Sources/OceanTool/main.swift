@@ -20,9 +20,14 @@
 //     same seed and size, beside the port's air field.
 //   OceanTool bench --digest [--separate] [--laptop WxH] [--frames N]
 //     A fingerprint of every Web canvas over a scripted run on the desk: unchanged digest, unchanged output.
+//   OceanTool golden <dir> [--quick] [--group G] [--keep]
+//     The golden frames' manifests (GoldenFrames.swift; Tools/golden.sh runs it). --keep writes the PNGs too.
+//   OceanTool timelines
+//     The host's decisions over scripted sequences (Golden's GoldenTimelines), a line per step.
 // A Web still is the original's ?still=1 (settled), unless --live: then the live wall after the warm-up.
 import CoreGraphics
 import Foundation
+import Golden
 import ImageIO
 import OceanKit
 
@@ -173,6 +178,17 @@ case "meadow-desk":
     }
     try MeadowDesk.run(out: URL(fileURLWithPath: args[0], isDirectory: true), seed: seed, seconds: seconds, fps: fps,
                        warmup: warmup, scale: scale, light: light)
+
+case "golden":
+    let quick = flag("--quick"), keep = flag("--keep")
+    let groups = option("--group").map { [$0] } ?? GoldenMatrix.groups
+    guard args.count == 1, groups.allSatisfy(GoldenMatrix.groups.contains) else {
+        fail("usage: OceanTool golden <dir> [--quick] [--group \(GoldenMatrix.groups.joined(separator: "|"))] [--keep]")
+    }
+    try GoldenFrames.run(out: URL(fileURLWithPath: args[0], isDirectory: true), groups: groups, quick: quick, keep: keep)
+
+case "timelines":
+    print(GoldenTimelines.text(), terminator: "")
 
 case "iconset":
     guard args.count == 1 else { fail("usage: OceanTool iconset <dir.iconset>") }

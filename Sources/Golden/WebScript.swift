@@ -4,18 +4,18 @@ import OceanKit
 /// The interaction the Task 11 parity recording plays on the Web, step by step (step 1 is the first after the
 /// warm-up). The reference page (Tools/web-reference/parity/page/parity/parity.ts) runs the same script on the
 /// original, from the same state.
-final class WebScript {
+public final class WebScript {
     private let w: WebWorld
     private var s = 0
     private var aim = (x: 0.0, y: 0.0)
-    private(set) var events: [String] = []
+    public private(set) var events: [String] = []
 
-    init(world: WebWorld) { w = world }
+    public init(world: WebWorld) { w = world }
 
     /// engine.ts onPointerMove, by world coordinates.
     private func move(_ x: Double, _ y: Double) { w.pointerMoved(x: x, y: y) }
 
-    func step() {
+    public func step() {
         s += 1
         let W = w.width
         let near = w.weavers.last

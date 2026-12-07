@@ -1,0 +1,93 @@
+## screen-removed-and-returned
+0 start | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=8 2=4
+1 60 ticks | live(fps: 30) ptr on - | 1:R- 60/0 2:R- 60/0 | 1=8 2=4
+2 screens ["2560x1440"] | live(fps: 30) ptr on - | 1:R- 0/0 | 1=12
+3 60 ticks | live(fps: 30) ptr on - | 1:R- 60/0 | 1=12
+4 screens ["2560x1440", "1800x1169"] | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=12 2=0
+5 120 ticks | live(fps: 30) ptr on - | 1:R- 120/0 2:R- 120/0 | 1=8 2=4
+6 user pause | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1=8 2=4
+7 4 ticks | paused ptr off - | 1:-- 0/1 2:-- 0/1 | 1=8 2=4
+8 screens ["2560x1440"] | paused ptr off - | 1:RP 0/0 | 1=12
+9 4 ticks | paused ptr off - | 1:-- 0/1 | 1=12
+10 screens ["2560x1440", "1800x1169"] | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1=12 2=0
+11 4 ticks | paused ptr off - | 1:-- 0/1 2:-- 0/1 | 1=8 2=4
+12 resume | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=8 2=4
+13 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1=8 2=4
+## pause-resume-and-covered
+0 start | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=12
+1 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1+2=12
+2 user pause | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1+2=12
+3 10 ticks | paused ptr off - | 1:-- 0/1 2:-- 0/1 | 1+2=12
+4 line-up while paused | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1+2=12
+5 10 ticks | paused ptr off - | 1:-- 0/1 2:-- 0/1 | 1+2=8
+6 resume | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=8
+7 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1+2=8
+8 screen 1 covered | live(fps: 30) ptr on - | 1:--c 0/0 2:R- 0/0 | 1+2=8
+9 10 ticks | live(fps: 30) ptr on - | 1:--c 0/0 2:R- 10/0 | 1+2=8
+10 screen 2 covered | paused ptr off - | 1:--c 0/0 2:--c 0/0 | 1+2=8
+11 10 ticks | paused ptr off - | 1:--c 0/0 2:--c 0/0 | 1+2=8
+12 lock | paused ptr off - | 1:--c 0/0 2:--c 0/0 | 1+2=8
+13 5 ticks | paused ptr off - | 1:--c 0/0 2:--c 0/0 | 1+2=8
+14 screen 1 uncovered | paused ptr off - | 1:-- 0/0 2:--c 0/0 | 1+2=8
+15 screen 2 uncovered | paused ptr off - | 1:-- 0/0 2:-- 0/0 | 1+2=8
+16 unlock | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=8
+17 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1+2=8
+## low-power-and-reduce-motion
+0 start | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=8 2=4
+1 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1=8 2=4
+2 low power on | still ptr off - | 1:RP 0/0 2:RP 0/0 | 1=8 2=4
+3 10 ticks | still ptr off - | 1:-- 0/1 2:-- 0/1 | 1=8 2=4
+4 line-up in a still | still ptr off - | 1:RP 0/0 2:RP 0/0 | 1=8 2=4
+5 10 ticks | still ptr off - | 1:-- 0/1 2:-- 0/1 | 1=8 2=4
+6 screens ["2560x1440"] | still ptr off - | 1:RP 0/0 | 1=12
+7 10 ticks | still ptr off - | 1:-- 0/1 | 1=12
+8 low power off | live(fps: 30) ptr on - | 1:R- 0/0 | 1=12
+9 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 | 1=12
+10 battery | live(fps: 15) ptr on - | 1:R- 0/0 | 1=12
+11 30 ticks | live(fps: 15) ptr on - | 1:R- 30/0 | 1=12
+12 reduce motion on | still ptr off - | 1:RP 0/0 | 1=12
+13 10 ticks | still ptr off - | 1:-- 0/1 | 1=12
+14 low power animates | still ptr off - | 1:RP 0/0 | 1=12
+15 10 ticks | still ptr off - | 1:-- 0/1 | 1=12
+16 reduce motion off | live(fps: 15) ptr on - | 1:R- 0/0 | 1=12
+17 30 ticks | live(fps: 15) ptr on - | 1:R- 30/0 | 1=12
+18 low power, animating | live(fps: 15) ptr on - | 1:R- 0/0 | 1=12
+19 30 ticks | live(fps: 15) ptr on - | 1:R- 30/0 | 1=12
+## pointer-leaves-and-returns
+0 start | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+1 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1=6 2=6
+2 pointer 900,600 desktop | live(fps: 30) ptr on 1@900,600 | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+3 4 ticks | live(fps: 30) ptr on 1@900,600 | 1:R- 4/0 2:R- 4/0 | 1=6 2=6
+4 pointer 1850,600 desktop | live(fps: 30) ptr on none | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+5 4 ticks | live(fps: 30) ptr on none | 1:R- 4/0 2:R- 4/0 | 1=6 2=6
+6 pointer 2000,600 unknown | live(fps: 30) ptr on 2@100,600 | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+7 click 2100,500 | live(fps: 30) ptr on 2@200,500 | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+8 4 ticks | live(fps: 30) ptr on 2@200,500 | 1:R- 4/0 2:R- 4/0 | 1=6 2=6
+9 pointer 2000,600 window | live(fps: 30) ptr on none | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+10 4 ticks | live(fps: 30) ptr on none | 1:R- 4/0 2:R- 4/0 | 1=6 2=6
+11 pointer off | live(fps: 30) ptr off none | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+12 pointer 500,500 desktop | live(fps: 30) ptr off - | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+13 pointer on | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+14 pointer 500,500 desktop | live(fps: 30) ptr on 1@500,500 | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+15 reduce motion on | still ptr off 1@500,500 | 1:RP 0/0 2:RP 0/0 | 1=6 2=6
+16 pointer 600,500 desktop | still ptr off - | 1:RP 0/0 2:RP 0/0 | 1=6 2=6
+17 reduce motion off | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+18 pointer 600,500 desktop | live(fps: 30) ptr on 1@600,500 | 1:R- 0/0 2:R- 0/0 | 1=6 2=6
+19 4 ticks | live(fps: 30) ptr on 1@600,500 | 1:R- 4/0 2:R- 4/0 | 1=6 2=6
+## habitat-switch
+0 start | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=ocean
+1 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1+2=ocean
+2 to the meadow | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=ocean dissolving
+3 10 ticks | live(fps: 30) ptr on - | 1:R- 10/0 2:R- 10/0 | 1+2=ocean dissolving
+4 to the web mid-switch | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=ocean dissolving
+5 60 ticks | live(fps: 30) ptr on - | 1:R- 60/0 2:R- 60/0 | 1+2=web
+6 to the meadow | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=web dissolving
+7 5 ticks | live(fps: 30) ptr on - | 1:R- 5/0 2:R- 5/0 | 1+2=web dissolving
+8 low power mid-switch | still ptr off - | 1:RP 0/0 2:RP 0/0 | 1+2=12
+9 5 ticks | still ptr off - | 1:-- 0/1 2:-- 0/1 | 1+2=12
+10 user pause | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1+2=12
+11 to the ocean, paused | paused ptr off - | 1:RP 0/0 2:RP 0/0 | 1+2=ocean
+12 5 ticks | paused ptr off - | 1:-- 0/1 2:-- 0/1 | 1+2=ocean
+13 low power off | paused ptr off - | 1:-- 0/0 2:-- 0/0 | 1+2=ocean
+14 resume | live(fps: 30) ptr on - | 1:R- 0/0 2:R- 0/0 | 1+2=ocean
+15 30 ticks | live(fps: 30) ptr on - | 1:R- 30/0 2:R- 30/0 | 1+2=ocean

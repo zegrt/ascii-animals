@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Metal
+import Golden
 import OceanKit
 
 /// `OceanTool bench --desk`: the CPU a habitat costs on the owner's desk, measured the way the app spends it.
@@ -114,18 +115,6 @@ enum Bench {
         }
     }
 
-    /// FNV-1a over everything a canvas hands the GPU.
-    private struct Digest {
-        var h: UInt64 = 0xcbf2_9ce4_8422_2325
-        mutating func add<T>(_ a: [T]) {
-            a.withUnsafeBytes { b in for x in b { h = (h ^ UInt64(x)) &* 0x100_0000_01b3 } }
-        }
-        mutating func add(_ c: CellCanvas) {
-            add(c.block); add(c.ink); add(c.glyph); add(c.overGlyph); add(c.overInk)
-            add([c.background.x, c.background.y, c.background.z, c.gridColor.x, c.gridColor.y, c.gridColor.z, c.gridColor.w])
-        }
-    }
-
     static func digest(_ s: Settings, laptop: CGSize, separate: Bool, frames: Int) {
         let desk = Bench.desk(laptop: laptop)
         var dark = s, light = s
@@ -133,7 +122,7 @@ enum Bench {
         light.appearance = .light
         light.calm = true
         let themes = [ThemeParams.make(dark, systemIsDark: true, accent: .zero), ThemeParams.make(light, systemIsDark: true, accent: .zero)]
-        var total = Digest()
+        var total = GoldenDigest()
         for (n, plan) in SceneLayout.plan(desk, shared: !separate).enumerated() {
             let sim = WebSim(settings: s.sanitized(), seed: UInt64(1 + n))
             sim.layout(terrain: plan.terrain, cell: plan.cell, settings: s)
@@ -142,7 +131,7 @@ enum Bench {
                 let g = GridSpec.make(viewportSize: v.rect.size, cell: plan.cell)
                 return (v.rect, g, CellCanvas(cols: g.cols, rows: g.rows))
             }
-            var d = Digest()
+            var d = GoldenDigest()
             for f in 0..<frames {
                 for _ in 0..<2 {
                     script.step()
