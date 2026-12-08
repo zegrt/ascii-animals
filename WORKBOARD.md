@@ -118,6 +118,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      lean-l2 @ 6b864dc, review-l2 @ 136ebec.
    - l3, the card and the welcome (`briefs/l3.md`, amended: the snapshot group recorded alone at 6b864dc first; the
      rest of the reference fixed): building, one Claude builder on `lean-l3` from lean-l2 @ 6b864dc.
+     Built: lean-l3 @ 1b2f717 (done with concerns: app 7,125 → 6,520, 220 over ~6,300, reasons per file; golden full
+     and the new 34-case snapshot group identical; 326 checks GPU, 303 without; each merged check's break shown;
+     OceanDirector untouched; live-session list in the report). Pushed; CI-only draft PR. In review: one Codex review
+     (`review-l3`).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
