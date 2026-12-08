@@ -76,14 +76,13 @@ public enum MeadowMath {
     /// Smooth value noise in [0, 1].
     public static func vnoise(_ x: Double, _ y: Double, _ s: Double) -> Double {
         let xi = floor(x), yi = floor(y)
-        var xf: Double = x - xi
-        var yf: Double = y - yi
-        xf = xf * xf * (3 - 2 * xf)
-        yf = yf * yf * (3 - 2 * yf)
-        let a = hash3(xi, yi, s)
-        let b = hash3(xi + 1, yi, s)
-        let c = hash3(xi, yi + 1, s)
-        let d = hash3(xi + 1, yi + 1, s)
+        return blend(hash3(xi, yi, s), hash3(xi + 1, yi, s), hash3(xi, yi + 1, s), hash3(xi + 1, yi + 1, s), x - xi, y - yi)
+    }
+
+    /// Value noise between four corners at (xf, yf) in the cell.
+    @inline(__always) static func blend(_ a: Double, _ b: Double, _ c: Double, _ d: Double, _ x: Double, _ y: Double) -> Double {
+        let xf: Double = x * x * (3 - 2 * x)
+        let yf: Double = y * y * (3 - 2 * y)
         let ab: Double = (b - a) * xf
         let ac: Double = (c - a) * yf
         let abcd: Double = (a - b - c + d) * xf * yf

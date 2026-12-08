@@ -1,17 +1,15 @@
 import CoreGraphics
 import Foundation
 
-// The Meadow's painter, ported from the sketch's drawing (`Tools/meadow-sketch/meadow.html` on `meadow-sketch` at
-// 4e1b869; `html:N` is a line of it): the cell writers and the palettes (html:430–713), the flowers (html:980–1281),
-// the ground, grass and motes (html:2518–2592), the shadows, butterflies and rim (ButterflyPainter.swift), pollen,
-// and the blit with Calm (html:2610–2675), onto the family's `CellCanvas` with m3's ground per cell.
+// The sketch's drawing (Tools/meadow-sketch/meadow.html: the cell writers and palettes, `buildGround`, `drawGround`,
+// `drawMotes`, `drawDust`, `render`, `blit`) onto the family's `CellCanvas`. Flowers are FlowerPainter.swift, the
+// butterflies ButterflyPainter.swift.
 //
-// The sketch draws every cell every frame. The port draws the same cells but only touches the ones something is
-// drawn on: the ground and its grass are cached per screen; each flower's cells are recorded and replayed until its
-// head moves a quarter cell (or it grows, fades or its visit dim changes); the air is read on its grid once a frame.
-// Nothing allocates per frame once warm.
+// The sketch draws every cell every frame; the port touches only the cells something is drawn on: the ground and
+// grass are cached per screen, each flower's cells are recorded and replayed until its head moves a quarter cell (or
+// it grows, fades or dims), and the air is read on its grid once a frame. Nothing allocates per frame once warm.
 
-/// The glyphs the sketch uses (`GL`, html:617), as `GlyphAtlas` indices.
+/// The sketch's glyphs (`GL`), as `GlyphAtlas` indices.
 enum MG {
     static let none: UInt8 = 255
     static let colon: UInt8 = 0, semi: UInt8 = 1, t: UInt8 = 2, pct: UInt8 = 3, S: UInt8 = 4, X: UInt8 = 5, eight: UInt8 = 6
@@ -25,7 +23,7 @@ enum MG {
     static let tufts: [UInt8] = [comma, quote, tick, dot, comma, quote, mid]
     static let marks: [UInt8] = [hash, pct, at, eight, hash, pct, X]
 
-    /// `DIM_STEP` (html:987): a visited disc's glyph drops a step.
+    /// A visited disc's glyph drops a step.
     @inline(__always) static func dimStep(_ g: UInt8) -> UInt8 {
         switch g {
         case o: return deg
@@ -39,7 +37,7 @@ enum MG {
     }
 }
 
-/// `lineGlyph` (html:624–631): Web's line glyph for a direction (pt, y down) and where the line runs in its cell.
+/// Web's line glyph for a direction (pt, y down) and where the line runs in its cell.
 @inline(__always) func meadowLine(_ dx: Double, _ dy: Double, _ m: Double = -1) -> UInt8 {
     var phi = atan2(dy, dx)
     if phi > .pi / 2 { phi -= .pi } else if phi <= -.pi / 2 { phi += .pi }
@@ -52,12 +50,11 @@ enum MG {
     return phi > 0 ? MG.back : MG.slash
 }
 
-/// `hash3` and `keyOf` of the sketch.
 @inline(__always) func mhash(_ x: Double, _ y: Double, _ z: Double) -> Double { MeadowMath.hash3(x, y, z) }
 @inline(__always) func keyOf(_ x: Double, _ y: Double, _ s: Double) -> UInt32 { MeadowMath.key(x, y, s) }
 @inline(__always) func lum(_ r: Double, _ g: Double, _ b: Double) -> Double { 0.2126 * r + 0.7152 * g + 0.0722 * b }
 
-/// The meadow's plant colours (`plantInks`, html:480–494) and the paper ones (html:499, 537–549).
+/// The plant colours (`plantInks`) and the paper ones.
 enum PlantInk {
     static let leaf = MeadowRGB(12, 32, 15), leafLit = MeadowRGB(24, 54, 26), rib = MeadowRGB(66, 108, 58), leafEdge = MeadowRGB(40, 78, 42)
     static let grass = MeadowRGB(50, 82, 44), stirred = MeadowRGB(132, 172, 106), ground = MeadowRGB(8, 20, 10)
@@ -76,33 +73,32 @@ enum PlantInk {
                                        MeadowRGB(60, 181, 74), MeadowRGB(49, 80, 232), MeadowRGB(217, 193, 74)]
 }
 
-/// A flower part's paper colours (`PAPER_PLANTS`, html:537–548): pigment, amount, glyph ink, glyph alpha.
+/// A flower part on paper (`PAPER_PLANTS`): pigment, amount, glyph ink, glyph alpha.
 struct PaperPart {
     let pig: MeadowRGB, amount: Double, ink: MeadowRGB, alpha: Double
     init(_ p: MeadowRGB, _ a: Double, _ i: MeadowRGB, _ al: Double) { pig = p; amount = a; ink = i; alpha = al }
 }
 
-/// The parts a flower's sample can hit (the sketch's `FH.part`).
 enum FlowerPart: Int { case disc, petal, floret, tip, cluster, umbel, ray, bud, mflower, mpetal, leaf, thread }
 
-/// What a flower sample hit (the sketch's `FH`, html:983).
+/// What a flower sample hit (the sketch's `FH`).
 struct FlowerHit {
-    var hit = 0
+    var hit = false
     var r = 0.0, g = 0.0, b = 0.0
     var gi: UInt8 = MG.none
     var ir = 0.0, ig = 0.0, ib = 0.0, ia = 1.0
     var solid = true, disc = false, lit = false
     var part = FlowerPart.leaf
     var k = 1.0
-    @inline(__always) mutating func set(_ layer: Int, _ r: Double, _ g: Double, _ b: Double, _ gi: UInt8, _ ir: Double, _ ig: Double, _ ib: Double,
+    @inline(__always) mutating func set(_ r: Double, _ g: Double, _ b: Double, _ gi: UInt8, _ ir: Double, _ ig: Double, _ ib: Double,
                                         _ ia: Double, _ solid: Bool) {
-        hit = layer; self.r = r; self.g = g; self.b = b; self.gi = gi; self.ir = ir; self.ig = ig; self.ib = ib; self.ia = ia
+        hit = true; self.r = r; self.g = g; self.b = b; self.gi = gi; self.ir = ir; self.ig = ig; self.ib = ib; self.ia = ia
         self.solid = solid; disc = false; lit = false
     }
 }
 
-/// One recorded cell write of a flower, replayed every frame until the flower is drawn again. 36 bytes: its last
-/// three words are a shimmer's key, last roll and the tick it was rolled on, or a block's colour pushed back.
+/// One recorded cell write of a flower, replayed until the flower is drawn again. 36 bytes: the last three words are a
+/// shimmer's key, last roll and its tick, or a block's colour pushed back.
 struct FlowerOp {
     enum Kind: UInt8 { case block, glyph, shimmerGlyph, clearGlyph, shade }
     var kind: Kind
@@ -117,7 +113,6 @@ struct FlowerOp {
         w0 = key; w1 = UInt32(bitPattern: Int32.min); w2 = Float(1).bitPattern
     }
 
-    /// A shimmer's key, and its last roll and the tick it was rolled on (it re-rolls 2.4 times a second, html:599).
     var key: UInt32 { w0 }
     var tick: Int32 {
         get { Int32(bitPattern: w1) }
@@ -127,8 +122,7 @@ struct FlowerOp {
         get { Float(bitPattern: w2) }
         set { w2 = newValue.bitPattern }
     }
-    /// A block's colour pushed back with the meadow (`far` of r, g, b, as the block stores it), for the push its
-    /// cache's `farKey` names. In the words a shimmer uses, so the record doesn't grow (a block has no shimmer).
+    /// A block's colour pushed back (`far`), for the push its cache's `farKey` names.
     var fr: Float {
         get { Float(bitPattern: w0) }
         set { w0 = newValue.bitPattern }
@@ -143,16 +137,13 @@ struct FlowerOp {
     }
 }
 
-/// A flower's recorded cells on one screen, with what they were drawn at: a slot, reused for another flower once
-/// this one has gone (its storage kept).
+/// A flower's recorded cells on one screen and what they were drawn at; a slot, reused once the flower has gone.
 final class FlowerCache {
     var ops: [FlowerOp] = []
     var hx = Double.nan, hy = Double.nan
     var grow = -1.0, leafGrow = -1.0, fk = -1.0, vd = -1.0, radius = -1.0
     var used = 0
-    /// The push (`FAR`, `FAR_DIM`, `FAR_SAT`, paper) the blocks' `fr`, `fg`, `fb` were made for; NaN when none.
     var farKey = SIMD4<Double>(.nan, .nan, .nan, .nan)
-    /// Ready for another flower: nothing recorded, drawn next time.
     func reset() {
         ops.removeAll(keepingCapacity: true)
         farKey = SIMD4(.nan, .nan, .nan, .nan)
@@ -161,14 +152,13 @@ final class FlowerCache {
     }
 }
 
-/// Grow-only raw storage: the painter's buffers are read and written through plain pointers in the frame's loops,
-/// so the hot paths carry no runtime exclusivity or uniqueness checks (as Web's painter does).
+/// Grow-only raw storage, read and written through plain pointers, so the hot loops carry no exclusivity or uniqueness
+/// checks.
 struct MBuf<T> {
     private(set) var p: UnsafeMutablePointer<T>
     private(set) var capacity = 0
     private let zero: T
     init(_ zero: T) { self.zero = zero; p = .allocate(capacity: 1); p.initialize(to: zero); capacity = 1 }
-    /// True when it had to grow.
     @discardableResult mutating func ensure(_ n: Int) -> Bool {
         guard n > capacity else { return false }
         p.deallocate()
@@ -180,9 +170,8 @@ struct MBuf<T> {
     func free() { p.deallocate() }
 }
 
-/// One cell's state this frame (the sketch's `BR`, `BG`, `BB`, `HB`, `GI`, `IR`, `IG`, `IB`, `IA`, html:642, and the
-/// frame it was last touched), side by side: a cell's reads and writes land on one or two cache lines instead of one
-/// per array (the painter waits on memory more than it adds).
+/// One cell this frame (the sketch's `BR`…`IA` and the frame it was last touched), side by side so a cell's reads and
+/// writes land on one cache line.
 struct MCell {
     var r: Float = 0, g: Float = 0, b: Float = 0
     var ir: Float = 0, ig: Float = 0, ib: Float = 0, ia: Float = 0
@@ -196,7 +185,7 @@ struct MCell {
     static let hb0 = MemoryLayout<MCell>.offset(of: \MCell.hb)!, gi0 = MemoryLayout<MCell>.offset(of: \MCell.gi)!
 }
 
-/// One field of every record in a buffer of `Record`s, indexed as an array of it (`BR[i]`).
+/// One field of every record in a buffer, indexed as an array (`BR[i]`).
 struct Field<Record, T> {
     let p: UnsafeMutableRawPointer
     init(_ records: UnsafeMutablePointer<Record>, _ offset: Int) { p = UnsafeMutableRawPointer(records) + offset }
@@ -207,8 +196,8 @@ struct Field<Record, T> {
 }
 typealias CellField<T> = Field<MCell, T>
 
-/// A cell's marks while the butterflies are drawn (the wing it was last drawn by, the butterfly that last recorded it,
-/// the rim last laid round it and its weight there), side by side as `MCell` is.
+/// A cell's marks while the butterflies are drawn: the butterfly that recorded it, the rim round it and its weight, the
+/// wing that drew it.
 struct WingMark {
     var rec: UInt32 = 0, rim: UInt32 = 0, wing: UInt32 = 0
     var rimW: Float = 0
@@ -216,7 +205,6 @@ struct WingMark {
     static let wing0 = MemoryLayout<WingMark>.offset(of: \WingMark.wing)!, rimW0 = MemoryLayout<WingMark>.offset(of: \WingMark.rimW)!
 }
 
-/// The cells' fields, made from the painter's cells.
 struct CellFields {
     let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
     let HB: CellField<UInt8>, GI: CellField<UInt8>
@@ -230,10 +218,8 @@ struct CellFields {
     }
 }
 
-/// One grass tuft (`buildGround`): its cell, glyph, ink strength `k`, where its line lies in the cell `m`, its
-/// `hash3(c, r, 13)` (whether it lies over in a gust), and where it reads the air on the breeze's grid: its first
-/// sample `air` (`j`), the others a column on (`dx`, 0 at the last column) and a row on (`dy`, 0 at the last row),
-/// and its weights between them (`fx`, `fy`). Kept together in 32 bytes, so a tuft is read from one place.
+/// One grass tuft: its cell, glyph, ink `k`, line place `m`, `hash3(c, r, 13)` (whether it lies over in a gust), and
+/// where it reads the air: its first sample, the steps to the next column and row (0 at the last), and the weights.
 struct Tuft {
     var cell: Int32
     var k: Float, m: Float, h: Float
@@ -243,45 +229,39 @@ struct Tuft {
     var dx: UInt8 = 0, dy: UInt8 = 0
 }
 
-/// One screen's cached ground (`buildGround`, html:2523–2543) and its flowers' recordings.
+/// One screen's cached ground and its flowers' recordings.
 final class ViewportCache {
     var rect = CGRect.null
     var cols = 0, rows = 0
     var cw = 0.0, ch = 0.0
     var light = false
     var bright = 1.0
-    var green = -1.0, grass = -1.0, unit = -1.0
-    /// The ground's colour per cell (r, g, b; w unused), side by side so a cell's first write reads one place.
+    var unit = -1.0
+    /// The ground's colour per cell (w unused).
     var gRGB = MBuf<SIMD4<Float>>(.zero)
     var packed = MBuf<UInt32>(0)
     var built = false
-    /// The grass tufts, each with where it reads the air (`airKey` says on which grid; made again when the tufts or
-    /// the grid change).
+    /// `airKey`: the grid the tufts' air places are for.
     var tufts: [Tuft] = []
     var airKey = SIMD4<Double>(.nan, .nan, .nan, .nan)
     var airRows = -1
-    /// The flowers' recordings by flower id, in slots that are reused: `slots` holds every slot made, `free` the
-    /// ones not in use. Sized by the world's flower bound (`Flowers.most`) before drawing, so a new flower (a click)
-    /// takes a slot without allocating; slots of flowers not drawn are handed back every `sweepEvery` of this
-    /// screen's own paints, so each screen's recordings stay bounded however the screens' paints interleave.
+    /// The flowers' recordings by id, in reused slots sized by `Flowers.most`, so a click takes one without
+    /// allocating; slots of flowers not drawn go back every `sweepEvery` of this screen's paints.
     var flowers: [Int: FlowerCache] = [:]
     var slots: [FlowerCache] = []
     var free: [FlowerCache] = []
     var sweepIds: [Int] = []
-    /// What a slot's recording is sized for (ops).
     var opsRoom = 0
-    /// This screen's own paints.
     var paints = 0
     var used = 0
     static let sweepEvery = 60
 
-    /// Every slot back to free (a rebuild or a new screen).
     func releaseFlowers() {
         for (_, c) in flowers { c.reset(); free.append(c) }
         flowers.removeAll(keepingCapacity: true)
     }
 
-    /// Enough slots for `count` flowers, each with room for `ops` (allocates only when the bound grows).
+    /// Allocates only when the bound grows.
     func ensureSlots(_ count: Int, ops: Int) {
         if ops > opsRoom {
             opsRoom = ops
@@ -300,7 +280,6 @@ final class ViewportCache {
         }
     }
 
-    /// A slot for flower `id` (its own if it has one).
     func slot(_ id: Int, paint: Int) -> FlowerCache {
         if let c = flowers[id] { return c }
         if free.isEmpty { sweep(paint, keepLast: true) }
@@ -311,7 +290,7 @@ final class ViewportCache {
         return c
     }
 
-    /// Hands back the slots of flowers not drawn this paint (or, with `keepLast`, not drawn this paint or the last).
+    /// Hands back the slots of flowers not drawn this paint (with `keepLast`, nor the last).
     func sweep(_ paint: Int, keepLast: Bool) {
         let oldest = keepLast ? paint - 1 : paint
         for (id, c) in flowers where c.used < oldest { sweepIds.append(id) }
@@ -324,7 +303,7 @@ final class ViewportCache {
     deinit { gRGB.free(); packed.free() }
 }
 
-/// The Meadow's painter: owns the buffers and caches; each frame is drawn by a `MeadowFrame` over them.
+/// Owns the buffers and caches; each frame is drawn by a `MeadowFrame` over them.
 public final class MeadowPainter {
     var n = 0
     var cellBuf = MBuf<MCell>(MCell())
@@ -335,13 +314,11 @@ public final class MeadowPainter {
     var paintCount = 0
     var airX = MBuf<Float>(0), airY = MBuf<Float>(0)
     var airTime = -1.0, airSteps = -1, airCount = -1
-    /// The gust noise's corner hashes over this frame's grid, one table per octave (`GustReader`).
     var lattice1 = MBuf<Double>(0), lattice2 = MBuf<Double>(0)
     var order = MBuf<Int>(0)
     let spans = WingSpans.make()
     var veins = MBuf<VeinSeg>(VeinSeg())
     var edges = MBuf<EdgeSeg>(EdgeSeg()), edgeN = MBuf<Int>(0)
-    /// The grass ink by how hard the air moves it, 65 steps, made each frame.
     var grassInk = MBuf<SIMD3<Float>>(.zero)
 
     public init() { veins.ensure(16); grassInk.ensure(65); edges.ensure(4 * WingSpans.maxPoints); edgeN.ensure(4) }
@@ -374,8 +351,7 @@ public final class MeadowPainter {
         return oldest
     }
 
-    /// Paints the part of `world` inside `viewport` (habitat space) on `grid` into `canvas`, which arrives cleared
-    /// (`render` and `blit`, html:2610–2675).
+    /// Paints the part of `world` inside `viewport` (habitat space) into `canvas`, which arrives cleared.
     public func paint(_ world: MeadowWorld, viewport: CGRect, grid: GridSpec, theme t: ThemeParams, into canvas: CellCanvas) {
         let bg = WebPainter.background(t)
         canvas.background = bg.rgb
@@ -403,9 +379,8 @@ public final class MeadowPainter {
     }
 }
 
-/// This frame's cells as plain pointers, with the cell writers' own arithmetic (html:694–713). A hot loop copies it
-/// into a local, where nothing it stores through the pointers can move them, so they stay in registers (read through
-/// the frame, every store makes the compiler load them again).
+/// This frame's cells as plain pointers, with the cell writers' arithmetic. A hot loop copies it into a local so the
+/// pointers stay in registers.
 struct Cells {
     let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
     let HB: CellField<UInt8>, GI: CellField<UInt8>
@@ -428,7 +403,7 @@ struct Cells {
         }
     }
 
-    /// `put`'s block, the cell touched: colour (pushed back already) at alpha `a` (the ink's fade applied).
+    /// `put`'s block: colour pushed back already, alpha with the ink's fade applied.
     @inline(__always) func block(_ i: Int, _ r: Double, _ g: Double, _ b: Double, _ a: Double) {
         if a >= 1 {
             BR[i] = Float(r); BG[i] = Float(g); BB[i] = Float(b); HB[i] = 1
@@ -438,8 +413,7 @@ struct Cells {
         }
     }
 
-    /// `putGlyph`'s glyph, the cell touched: colour pushed back already when `far`; then flattened toward a block
-    /// under it, or fainter with none (`FAR_FLAT`, `FAR_FAINT`), and faded by `inkK` (`INK_K`).
+    /// `putGlyph`'s glyph: when `far`, flattened toward a block under it or fainter with none; faded by `inkK`.
     @inline(__always) func glyph(_ i: Int, _ gi: UInt8, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double, far: Bool,
                                  flat: Double, faint: Double, inkK: Double) {
         var r = r0, g = g0, b = b0, a = a0
@@ -467,13 +441,13 @@ struct Cells {
     }
 }
 
-/// One frame of one screen: the sketch's cell writers and drawing over the painter's buffers.
+/// One frame of one screen.
 struct MeadowFrame {
     unowned let painter: MeadowPainter
     unowned let world: MeadowWorld
     unowned let v: ViewportCache
     let n: Int
-    // This frame's cells (html:642). HB: 1 the cell has a block; 2 no block but its ground was shaded; 0 neither.
+    // HB: 1 the cell has a block; 2 no block but its ground was shaded; 0 neither.
     let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
     let HB: CellField<UInt8>, GI: CellField<UInt8>
     let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
@@ -482,7 +456,6 @@ struct MeadowFrame {
     let rimMark: Field<WingMark, UInt32>, rimW: Field<WingMark, Float>, rimList: UnsafeMutablePointer<Int32>
     let wingStamp: Field<WingMark, UInt32>
     var ground: UnsafeMutablePointer<SIMD4<Float>>
-    /// The same cells as `Cells` (made again when the ground's buffers move).
     var cells: Cells
     let spans: WingSpans
     let veins: UnsafeMutablePointer<VeinSeg>
@@ -496,8 +469,7 @@ struct MeadowFrame {
     let cols: Int, rows: Int
     let cw: Double, ch: Double, S: Double
     let ox: Double, oy: Double
-    /// The cell offset of this screen in the meadow's own cells, so hashes keyed by cell match the sketch's on one
-    /// screen and stay put across screens.
+    /// This screen's cell offset in the meadow, so hashes keyed by cell stay put across screens.
     let gc0: Double, gr0: Double
     let LIGHT: Bool
     let calm: Bool
@@ -505,14 +477,11 @@ struct MeadowFrame {
     let tuning: MeadowTuning
     let simT: Double
     let sparkleRate: Double
-    let paintCount: Int
-    /// This screen's own paints.
     let viewPaints: Int
-    // Depth (`farPush`, html:675–690) and a fading flower's ink (`INK_K`, html:670).
+    // Depth (`farPush`) and a fading flower's ink.
     var FAR = 0.0, FAR_DIM = 1.0, FAR_SAT = 1.0, FAR_FLAT = 0.0, FAR_FAINT = 1.0
     var INK_K = 1.0
     var fh = FlowerHit()
-    /// Recording a flower.
     var recording: FlowerCache? = nil
 
     init(painter p: MeadowPainter, world: MeadowWorld, view v: ViewportCache, cols: Int, rows: Int, viewport: CGRect, grid: GridSpec,
@@ -549,19 +518,17 @@ struct MeadowFrame {
         bright = Double(t.brightness)
         calm = bright < 1
         tuning = world.tuning
-        sparkleRate = MeadowTuning.sparkle * (calm ? 0.35 : 1)
+        sparkleRate = calm ? 0.35 : 1
         simT = world.time
-        paintCount = p.paintCount
         viewPaints = v.paints
     }
 
-    // ── the cell writers (html:694–713) ──
+    // ── the cell writers ──
 
     @inline(__always) mutating func touch(_ i: Int) {
         cells.touch(i, &touchedN)
     }
 
-    /// `far` (html:684–690).
     @inline(__always) mutating func far(_ r: inout Double, _ g: inout Double, _ b: inout Double) {
         let l = lum(r, g, b)
         r = l + (r - l) * FAR_SAT; g = l + (g - l) * FAR_SAT; b = l + (b - l) * FAR_SAT
@@ -572,7 +539,6 @@ struct MeadowFrame {
         }
     }
 
-    /// `farPush` (html:678–682).
     mutating func farPush(_ p: Double) {
         FAR = p > 0 ? p : 0
         let q: Double = FAR * (LIGHT ? 0.8 : 1) * (calm ? 0.75 : 1)
@@ -583,7 +549,6 @@ struct MeadowFrame {
     }
 
 
-    /// `blockAt` (html:694–700).
     @inline(__always) mutating func blockAt(_ i: Int, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
         if let rc = recording { rc.ops.append(FlowerOp(kind: .block, gi: 0, cell: Int32(i), r: Float(r0), g: Float(g0), b: Float(b0), a: Float(a0), key: 0)); return }
         put(i, r0, g0, b0, a0)
@@ -602,7 +567,6 @@ struct MeadowFrame {
         cells.block(i, r, g, b, a0 * INK_K)
     }
 
-    /// `glyphAt` (html:701–706).
     @inline(__always) mutating func glyphAt(_ i: Int, _ gi: UInt8, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
         if let rc = recording { rc.ops.append(FlowerOp(kind: .glyph, gi: gi, cell: Int32(i), r: Float(r0), g: Float(g0), b: Float(b0), a: Float(a0), key: 0)); return }
         putGlyph(i, gi, r0, g0, b0, a0)
@@ -626,7 +590,7 @@ struct MeadowFrame {
         GI[i] = MG.none
     }
 
-    /// `shade` (html:708–713): a shadow, darker block, fainter glyph.
+    /// A shadow: darker block, fainter glyph.
     @inline(__always) mutating func shade(_ i: Int, _ k: Double) {
         if k <= 0 { return }
         if let rc = recording { rc.ops.append(FlowerOp(kind: .shade, gi: 0, cell: Int32(i), r: 0, g: 0, b: 0, a: Float(k), key: 0)); return }
@@ -638,9 +602,9 @@ struct MeadowFrame {
         if recMark[i] != recStamp { recMark[i] = recStamp; recList[recN] = Int32(i); recN += 1 }
     }
 
-    // ── the palette (html:438–455, 509–512, 566–611) ──
+    // ── the palette ──
 
-    /// `toneP` (html:441–448): Web's tone on paper.
+    /// Web's tone on paper.
     @inline(__always) mutating func toneP(_ r: Double, _ g: Double, _ b: Double, _ lv: Double = -1, _ hs: Double = 0.5) -> (Double, Double, Double) {
         let l = max(1, lum(r, g, b))
         let k: Double = clamp((lv < 0 ? l : lv) / 255, 0, 1)
@@ -650,19 +614,16 @@ struct MeadowFrame {
         return (o0, o1, o2)
     }
 
-    /// `atLevel` (html:450–455).
     @inline(__always) mutating func atLevel(_ c: MeadowRGB, _ level: Double) -> (Double, Double, Double) {
         let l = max(1, lum(c.x, c.y, c.z))
         if LIGHT { return toneP(c.x, c.y, c.z, level) }
         return (min(255, c.x * level / l), min(255, c.y * level / l), min(255, c.z * level / l + 4))
     }
 
-    /// `paperWash` (html:509–512).
     @inline(__always) mutating func paperWash(_ p: MeadowRGB, _ a: Double) -> (Double, Double, Double) {
         (247 * pow(p.x / 255, a), 246 * pow(p.y / 255, a), 243 * pow(p.z / 255, a))
     }
 
-    /// `wBlock`, `wGlyph`, `sBlock`, `sGlyph`, `lGlyph`, `carved`, `edgeGlyph` (html:567–588).
     @inline(__always) mutating func wBlock(_ i: Int, _ r: Double, _ g: Double, _ b: Double, _ a: Double) {
         if LIGHT { let c = toneP(r, g, b); blockAt(i, c.0, c.1, c.2, a) } else { blockAt(i, r, g, b, a) }
     }
@@ -695,17 +656,15 @@ struct MeadowFrame {
         glyphAt(i, gi, o.0, o.1, o.2, 1)
     }
 
-    /// `shimmer` (html:597–602): 1 an accent, 2 a fleck, 0 neither, re-rolled 2.4 times a second on each cell's phase.
+    /// 1 an accent, 2 a fleck, 0 neither, re-rolled 2.4 times a second on each cell's phase.
     @inline(__always) mutating func shimmer(_ key: UInt32, _ acc: Double, _ fleck: Double) -> Int {
         let k = sparkleRate
-        if k <= 0 { return 0 }
         let kd = Double(key)
         let roll = mhash(kd, floor(simT * 2.4 + Double(key % 997) / 97), 7)
         if !LIGHT && roll < acc * k { return 1 }
         return roll < fleck * k ? 2 : 0
     }
 
-    /// `shimmerGlyph` (html:605–610).
     @inline(__always) mutating func shimmerGlyph(_ i: Int, _ gi: UInt8, _ kind: Int, _ key: UInt32, _ darkFleck: Bool) {
         if kind == 1 { let c = PlantInk.accents[Int(key % 7)]; putGlyph(i, gi, c.x, c.y, c.z, 1) }
         else if LIGHT { putGlyph(i, gi, 247, 246, 243, 1) }
@@ -713,17 +672,14 @@ struct MeadowFrame {
         else { putGlyph(i, gi, 255, 255, 255, 1) }
     }
 
-    // ── the ground (html:2522–2592) ──
+    // ── the ground ──
 
-    /// `buildGround` (html:2523–2543), cached per screen; rebuilt when the screen, cell, theme, Calm or the green
-    /// and grass settings change.
+    /// Cached per screen; rebuilt when the screen, cell, theme or Calm change.
     mutating func buildGround() {
-        let green = MeadowTuning.green, grassAmt = MeadowTuning.grass
         if v.built && v.cols == cols && v.rows == rows && v.cw == cw && v.ch == ch && v.light == LIGHT && v.bright == bright
-            && v.green == green && v.grass == grassAmt && v.unit == S { return }
+            && v.unit == S { return }
         v.built = true
-        v.cols = cols; v.rows = rows; v.cw = cw; v.ch = ch; v.light = LIGHT; v.bright = bright; v.green = green; v.grass = grassAmt
-        v.unit = S
+        v.cols = cols; v.rows = rows; v.cw = cw; v.ch = ch; v.light = LIGHT; v.bright = bright; v.unit = S
         let count = cols * rows
         v.gRGB.ensure(count); v.packed.ensure(count)
         ground = v.gRGB.p
@@ -735,7 +691,6 @@ struct MeadowFrame {
         v.releaseFlowers()
         let bgc: MeadowRGB = LIGHT ? PlantInk.paper : MeadowRGB(0, 0, 0)
         let gc: MeadowRGB = LIGHT ? PlantInk.groundPaper : PlantInk.ground
-        let pr: MeadowRGB = LIGHT ? PlantInk.paper : MeadowRGB(0, 0, 0)
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
@@ -744,13 +699,13 @@ struct MeadowFrame {
                 let n1: Double = 0.6 * MeadowMath.vnoise(x / 260, y / 230, 21)
                 let n2: Double = 0.4 * MeadowMath.vnoise(x / 90, y / 80, 22)
                 let patch = MeadowMath.smooth(0.42, 0.82, n1 + n2)
-                let k: Double = clamp(patch * green * 1.15, 0, 2)
+                let k: Double = clamp(patch * 0.69 * 1.15, 0, 2)
                 let gr: Double = clamp(bgc.x + (gc.x - bgc.x) * k, 0, 255)
                 let gg: Double = clamp(bgc.y + (gc.y - bgc.y) * k, 0, 255)
                 let gb: Double = clamp(bgc.z + (gc.z - bgc.z) * k, 0, 255)
                 ground[i] = SIMD4(Float(gr), Float(gg), Float(gb), 0)
-                packed[i] = packRound(gr, gg, gb, pr)
-                let dens: Double = (0.09 + 0.22 * patch + 0.08 * MeadowMath.vnoise(x / 40, y / 40, 23)) * grassAmt
+                packed[i] = packRound(gr, gg, gb, bgc)
+                let dens: Double = 0.09 + 0.22 * patch + 0.08 * MeadowMath.vnoise(x / 40, y / 40, 23)
                 let h = mhash(gcx, gry, 11)
                 if h < dens {
                     let gi = MG.tufts[Int(mhash(gcx, gry, 5) * Double(MG.tufts.count))]
@@ -761,7 +716,7 @@ struct MeadowFrame {
         }
     }
 
-    /// The air on the breeze's grid, once a frame for every screen (the sketch calls `windAt` for every grass cell).
+    /// The air on the breeze's grid, once a frame for every screen.
     func readAir() {
         let b = world.breeze
         let count = b.columns * b.rows
@@ -780,7 +735,7 @@ struct MeadowFrame {
             for c in 0..<b.columns {
                 let x: Double = o.x + Double(c) * b.spacing, y: Double = o.y + Double(r) * b.spacing
                 let g = gust.at(x, y)
-                let m: Double = base * (MeadowTuning.Wind.lull + MeadowTuning.Wind.gustGain * g)
+                let m: Double = base * (0.2 + 1.7 * g)
                 let ps = b.stirSample(c, r), w = b.washSample(c, r)
                 let i = r * b.columns + c
                 ax[i] = Float(dx * m + ps.x + w.x)
@@ -789,21 +744,19 @@ struct MeadowFrame {
         }
     }
 
-    /// `drawGround` (html:2545–2571): the grass marks that ripple and lie over in the gusts, then the motes.
+    /// The grass marks that ripple and lie over in the gusts, then the motes.
     mutating func drawGround() {
         let b = world.breeze
-        let grassAmt = min(1.4, MeadowTuning.grass)
         farPush(MeadowTuning.depth)
-        let ref: Double = max(1, 26 * S * max(0.3, MeadowTuning.breeze))
+        let ref: Double = max(1, 26 * S * MeadowTuning.breeze)
         let gr = PlantInk.grass, st = PlantInk.stirred
         let pg = PlantInk.paperGrass, pz = PlantInk.paperGrassStirred
         let airN = painter.airCount
         let airX = painter.airX.p, airY = painter.airY.p
         let o = b.origin, spacing = b.spacing, bc = b.columns, brows = b.rows
         let gxMax: Double = max(0, Double(bc) - 1.001), gyMax: Double = max(0, Double(brows) - 1.001)
-        // The ink at each of 65 steps of the air's pull `s` (html:2559–2567): the stirred colour by `0.85 s`, pushed
-        // back with the meadow (`far`); a glyph with no block under it is fainter (`FAR_FAINT`), and on black the
-        // silk's alpha (lGlyph) is its own, on paper 0.75 of it.
+        // The ink at 65 steps of the air's pull `s`: the stirred colour by `0.85 s`, pushed back; fainter with no block
+        // under it, and on paper at 0.75.
         let ink = painter.grassInk.p
         for q in 0...64 {
             let kk: Double = Double(q) / 64 * 0.85
@@ -816,8 +769,7 @@ struct MeadowFrame {
             if FAR != 0 { far(&r, &g, &bl) }
             ink[q] = SIMD3(Float(r), Float(g), Float(bl))
         }
-        let alphaK: Double = (LIGHT ? 0.75 : 1) * grassAmt * (FAR != 0 ? FAR_FAINT : 1) * INK_K
-        // Where each tuft reads the air (fixed while the tufts and the grid stay).
+        let alphaK: Double = (LIGHT ? 0.75 : 1) * (FAR != 0 ? FAR_FAINT : 1) * INK_K
         let key = SIMD4<Double>(o.x, o.y, spacing, Double(bc))
         if airN > 0 && (v.airRows != brows || v.airKey != key) {
             v.airKey = key
@@ -855,7 +807,6 @@ struct MeadowFrame {
             let s: Double = clamp((m / ref - 0.35) / 1.3, 0, 1)
             var g = t.glyph
             if s > 0.45 && Double(t.h) < 0.25 + 0.6 * s { g = meadowLine(wx, wy, Double(t.m)) }
-            // lGlyph (or the paper's glyph) with the meadow pushed back: the ink from this frame's table.
             let col = ink[Int(s * 64 + 0.5)]
             C.touch(i, &tn)
             C.GI[i] = g
@@ -868,7 +819,7 @@ struct MeadowFrame {
         drawMotes()
     }
 
-    /// `drawMotes` (html:2576–2592): gold motes where the pointer stirs the air over 60 pt/s.
+    /// Gold motes where the pointer stirs the air over 60 pt/s.
     mutating func drawMotes() {
         let b = world.breeze
         var any = false
@@ -909,7 +860,6 @@ struct MeadowFrame {
         }
     }
 
-    /// `drawDust` (html:2508–2516).
     mutating func drawDust() {
         let g = LIGHT ? PlantInk.goldPaper : PlantInk.gold
         let accent: Double = calm ? 0.35 : 1
@@ -923,7 +873,7 @@ struct MeadowFrame {
         }
     }
 
-    // ── the blit (html:2620–2675) ──
+    // ── the blit ──
 
     @inline(__always) private func packRound(_ r: Double, _ g: Double, _ b: Double, _ pr: MeadowRGB) -> UInt32 {
         var r = r, g = g, b = b
@@ -955,7 +905,6 @@ struct MeadowFrame {
                             if hb == 1 {
                                 block[i] = packTrunc(BR[i], BG[i], BB[i], 1, pr, br)
                             } else if hb == 2 {
-                                // The ground here was shaded (or rimmed): its own colour; elsewhere the cached one.
                                 ground[i] = packTrunc(BR[i], BG[i], BB[i], 1, pr, br)
                             }
                             let gi = GI[i]
@@ -971,10 +920,9 @@ struct MeadowFrame {
     }
 }
 
-/// `Breeze.gust` over the breeze's grid, the same numbers with fewer hashes: `vnoise` hashes the four whole-number
-/// corners round each point, and the grid's points share a few hundred corners a frame (the gust bands are 300 and 520
-/// pt, the grid 48), so each octave's corners are hashed once into a table and read from it. Every sum is the one
-/// `gust` and `vnoise` make, in the same order; a corner outside the table is hashed as `vnoise` hashes it.
+/// `Breeze.gust` over the breeze's grid with fewer hashes: the grid's points share a few hundred noise corners a frame,
+/// so each octave's corners are hashed once into a table. The same sums in the same order; a corner outside the table
+/// is hashed as `vnoise` hashes it.
 struct GustReader {
     /// One octave's table: `hash3(x0 + i, y0 + j, s)` at `p[j * w + i]`; `w == 0` when there is none.
     struct Lattice {
@@ -982,8 +930,8 @@ struct GustReader {
         var x0 = 0, y0 = 0, w = 0, h = 0
         let s: Double
 
-        /// The corners `noise` can meet for a, b in lo…hi (one corner of slack each way, for rounding). `room` is what
-        /// any frame's table can need on this grid (`GustReader.init`), made at once, so no frame allocates.
+        /// The corners `noise` can meet for a, b in lo…hi, with a corner of slack each way. `room` is what any frame's
+        /// table can need on this grid, made at once, so no frame allocates.
         init(_ buf: inout MBuf<Double>, s: Double, loA: Double, hiA: Double, loB: Double, hiB: Double, room: Double) {
             self.s = s
             let most: Double = 65536
@@ -994,7 +942,7 @@ struct GustReader {
             let fa: Double = floor(loA) - 1, ta: Double = floor(hiA) + 2
             let fb: Double = floor(loB) - 1, tb: Double = floor(hiB) + 2
             let cw: Double = ta - fa + 1, chh: Double = tb - fb + 1
-            // Never grown here (a frame allocates nothing): a table that wouldn't fit is not made, and `noise` hashes.
+            // A table that wouldn't fit is not made, and `noise` hashes.
             guard cw * chh <= most, Int(cw) * Int(chh) <= buf.capacity else { return }
             x0 = Int(fa); y0 = Int(fb); w = Int(cw); h = Int(chh)
             for j in 0..<h {
@@ -1005,10 +953,6 @@ struct GustReader {
         /// `MeadowMath.vnoise(x, y, s)`.
         @inline(__always) func noise(_ x: Double, _ y: Double) -> Double {
             let xi = floor(x), yi = floor(y)
-            var xf: Double = x - xi
-            var yf: Double = y - yi
-            xf = xf * xf * (3 - 2 * xf)
-            yf = yf * yf * (3 - 2 * yf)
             let a: Double, b: Double, c: Double, d: Double
             if xi >= Double(x0) && xi < Double(x0 + w - 1) && yi >= Double(y0) && yi < Double(y0 + h - 1) {
                 let k = (Int(yi) - y0) * w + (Int(xi) - x0)
@@ -1019,19 +963,14 @@ struct GustReader {
                 c = MeadowMath.hash3(xi, yi + 1, s)
                 d = MeadowMath.hash3(xi + 1, yi + 1, s)
             }
-            let ab: Double = (b - a) * xf
-            let ac: Double = (c - a) * yf
-            let abcd: Double = (a - b - c + d) * xf * yf
-            return a + ab + ac + abcd
+            return MeadowMath.blend(a, b, c, d, x - xi, y - yi)
         }
     }
 
     let dirX: Double, dirY: Double, unit: Double, time: Double
     let one: Lattice, two: Lattice
 
-    /// For the grid of `breeze` (`columns` x `rows` samples from its origin at its spacing), this step.
     init(_ breeze: Breeze, columns: Int, rows: Int, painter: MeadowPainter) {
-        typealias W = MeadowTuning.Wind
         dirX = breeze.directionX
         dirY = breeze.directionY
         unit = breeze.unit
@@ -1039,44 +978,33 @@ struct GustReader {
         // a and b are linear in the point, so the grid's corners bound them.
         var loA = Double.infinity, hiA = -Double.infinity, loB = Double.infinity, hiB = -Double.infinity
         let o = breeze.origin
-        let lim = MeadowTuning.Unit.coordinateLimit
         let lastC = max(0, columns - 1), lastR = max(0, rows - 1)
         for k in 0..<4 {
             let c = k & 1 == 0 ? 0 : lastC, r = k < 2 ? 0 : lastR
             let x: Double = o.x + Double(c) * breeze.spacing, y: Double = o.y + Double(r) * breeze.spacing
-            let px: Double = clamp(x, -lim, lim), py: Double = clamp(y, -lim, lim)
-            let along: Double = (px * dirX + py * dirY) / (W.bandAlong * unit)
-            let a: Double = along - time * W.bandRoll
-            let b: Double = (-px * dirY + py * dirX) / (W.bandAcross * unit)
+            let (a, b) = Breeze.bands(x, y, dirX, dirY, unit, time)
             loA = min(loA, a); hiA = max(hiA, a); loB = min(loB, b); hiB = max(hiB, b)
         }
-        // Whatever the wind's direction and the time, a and b span at most the grid's diagonal over the band sizes; a
-        // table is that plus its slack (4 corners) and rounding (2 more) each way.
+        // a and b span at most the grid's diagonal over the band sizes; a table is that plus slack and rounding.
         let spanX: Double = Double(max(0, columns - 1)) * breeze.spacing, spanY: Double = Double(max(0, rows - 1)) * breeze.spacing
         let diag: Double = (spanX * spanX + spanY * spanY).squareRoot()
-        let dA: Double = diag / (W.bandAlong * unit), dB: Double = diag / (W.bandAcross * unit)
+        let dA: Double = diag / (300 * unit), dB: Double = diag / (520 * unit)
         let room1: Double = (dA.rounded(.up) + 6) * (dB.rounded(.up) + 6)
-        let room2: Double = (dA * W.octave2Along).rounded(.up) + 6
-        let room2b: Double = (dB * W.octave2Across).rounded(.up) + 6
-        one = Lattice(&painter.lattice1, s: W.octave1Noise, loA: loA, hiA: hiA, loB: loB, hiB: hiB, room: room1)
-        let loA2: Double = loA * W.octave2Along + W.octave2Shift, hiA2: Double = hiA * W.octave2Along + W.octave2Shift
-        let loB2: Double = min(loB * W.octave2Across, hiB * W.octave2Across), hiB2: Double = max(loB * W.octave2Across, hiB * W.octave2Across)
-        two = Lattice(&painter.lattice2, s: W.octave2Noise, loA: loA2, hiA: hiA2, loB: loB2, hiB: hiB2, room: room2 * room2b)
+        let room2: Double = (dA * 2.3).rounded(.up) + 6
+        let room2b: Double = (dB * 1.9).rounded(.up) + 6
+        one = Lattice(&painter.lattice1, s: 5, loA: loA, hiA: hiA, loB: loB, hiB: hiB, room: room1)
+        let loA2: Double = loA * 2.3 + 3.3, hiA2: Double = hiA * 2.3 + 3.3
+        let loB2: Double = min(loB * 1.9, hiB * 1.9), hiB2: Double = max(loB * 1.9, hiB * 1.9)
+        two = Lattice(&painter.lattice2, s: 9, loA: loA2, hiA: hiA2, loB: loB2, hiB: hiB2, room: room2 * room2b)
     }
 
     /// `Breeze.gust(x, y)`.
     @inline(__always) func at(_ x: Double, _ y: Double) -> Double {
         guard x.isFinite && y.isFinite else { return 0 }
-        typealias W = MeadowTuning.Wind
-        let lim = MeadowTuning.Unit.coordinateLimit
-        let px: Double = clamp(x, -lim, lim)
-        let py: Double = clamp(y, -lim, lim)
-        let along: Double = (px * dirX + py * dirY) / (W.bandAlong * unit)
-        let a: Double = along - time * W.bandRoll
-        let b: Double = (-px * dirY + py * dirX) / (W.bandAcross * unit)
-        let o1: Double = W.octave1 * one.noise(a, b)
-        let o2: Double = W.octave2 * two.noise(a * W.octave2Along + W.octave2Shift, b * W.octave2Across)
-        let g: Double = MeadowMath.smooth(W.gustFrom, W.gustTo, o1 + o2)
+        let (a, b) = Breeze.bands(x, y, dirX, dirY, unit, time)
+        let o1: Double = 0.62 * one.noise(a, b)
+        let o2: Double = 0.38 * two.noise(a * 2.3 + 3.3, b * 1.9)
+        let g: Double = MeadowMath.smooth(0.42, 0.82, o1 + o2)
         return g.isFinite ? g : 0
     }
 }

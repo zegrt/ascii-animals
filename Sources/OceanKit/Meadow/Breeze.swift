@@ -242,15 +242,20 @@ public final class Breeze {
         wash(x, y, 300 * unit * s * dt, span)
     }
 
-    /// The gust at a point now, 0…1.
-    public func gust(_ x: Double, _ y: Double) -> Double {
-        guard x.isFinite && y.isFinite else { return 0 }
+    /// A point's place in the gust bands (300 · S pt along the wind by 520 · S across, rolling at 0.42 bands/s).
+    @inline(__always) static func bands(_ x: Double, _ y: Double, _ dx: Double, _ dy: Double, _ unit: Double,
+                                        _ time: Double) -> (a: Double, b: Double) {
         let lim = MeadowTuning.coordinateLimit
         let px: Double = clamp(x, -lim, lim)
         let py: Double = clamp(y, -lim, lim)
-        let along: Double = (px * directionX + py * directionY) / (300 * unit)
-        let a: Double = along - time * 0.42
-        let b: Double = (-px * directionY + py * directionX) / (520 * unit)
+        let along: Double = (px * dx + py * dy) / (300 * unit)
+        return (along - time * 0.42, (-px * dy + py * dx) / (520 * unit))
+    }
+
+    /// The gust at a point now, 0…1.
+    public func gust(_ x: Double, _ y: Double) -> Double {
+        guard x.isFinite && y.isFinite else { return 0 }
+        let (a, b) = Breeze.bands(x, y, directionX, directionY, unit, time)
         let o1: Double = 0.62 * MeadowMath.vnoise(a, b, 5)
         let o2: Double = 0.38 * MeadowMath.vnoise(a * 2.3 + 3.3, b * 1.9, 9)
         let g: Double = MeadowMath.smooth(0.42, 0.82, o1 + o2)

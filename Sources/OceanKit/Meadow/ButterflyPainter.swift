@@ -1,18 +1,12 @@
 import Foundation
 
-// The butterflies seen from above, ported from the sketch (`setPose`, `wingTest`, `edgeInfo`, `pattern`, veins,
-// `drawButterfly`, `paperWingCell`, `drawRim`, `drawBody`, `drawShadow`; html:2011–2506). `html:N` is a line of
-// `Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869.
-//
-// The sketch tests each of a cell's samples against the wing outlines in the wing's own frame. The port lays the four
-// outlines (fore and hind, left and right) on the screen once a frame and finds, for each row of samples, where each
-// outline crosses it; a sample is inside where an odd number of crossings lie to its right, as the sketch's even-odd
-// test (the same answer: the frame change is affine). Only the samples that hit go back to the wing's frame.
+// The butterflies from above, after `drawButterfly` and its helpers in Tools/meadow-sketch/meadow.html. The four wing
+// outlines are laid on the screen once a frame; a sample is inside where an odd number of crossings lie to its right
+// (the sketch's even-odd test in the wing's frame; the frame change is affine). Only hits go back to the wing's frame.
 
 private let DEG = Double.pi / 180
 
-/// The four outlines on the screen and their crossings with this row's samples (raw storage, made once by the
-/// painter).
+/// The four outlines on the screen and their crossings with this row's samples.
 struct WingSpans {
     static let maxPoints = 12
     static let maxCross = 24
@@ -65,14 +59,6 @@ struct WingSpans {
         }
     }
 
-    /// Inside group g (0 forewings, 1 hindwings) at x on row j: an odd number of crossings to its right.
-    @inline(__always) func inside(_ g: Int, _ j: Int, _ x: Double) -> Bool {
-        let k = g * 3 + j
-        let n = crossN[k], base = k * WingSpans.maxCross
-        for q in 0..<n where x < cross[base + q] { return (n - q) & 1 == 1 }
-        return false
-    }
-
     /// Every list laid last has an even number of crossings (so a sample left or right of them all is outside).
     func evenCrossings() -> Bool {
         for k in 0..<6 where crossN[k] & 1 == 1 { return false }
@@ -90,16 +76,8 @@ struct WingSpans {
         return lo <= hi ? (lo, hi) : nil
     }
 
-    /// Which part covers sample x on row j: -1 none, 0 forewing, 1 hindwing (the tail is told by the wing's frame).
-    @inline(__always) func part(_ j: Int, _ x: Double) -> Int {
-        if inside(0, j, x) { return 0 }
-        if inside(1, j, x) { return 1 }
-        return -1
-    }
-
-    /// `inside(g, j, x)` for samples met left to right along row j: `q` counts the crossings at or left of the last x,
-    /// so each crossing is passed once per row instead of every sample scanning from the left. The same answer: the
-    /// crossings are sorted, so the first one right of x is the one after those at or left of it.
+    /// Inside group g (0 forewings, 1 hindwings) at x on row j, for x never decreasing along the row: `q` counts the
+    /// crossings at or left of the last x.
     @inline(__always) func inside(_ g: Int, _ j: Int, _ x: Double, _ q: inout Int) -> Bool {
         let k = g * 3 + j
         let n = crossN[k], base = k * WingSpans.maxCross
@@ -107,7 +85,7 @@ struct WingSpans {
         return (n - q) & 1 == 1
     }
 
-    /// `part(j, x)` for samples met left to right along row j, x never decreasing (`inside` with a cursor per group).
+    /// Which part covers sample x on row j: -1 none, 0 forewing, 1 hindwing.
     @inline(__always) func part(_ j: Int, _ x: Double, _ at: inout SpanCursor) -> Int {
         if inside(0, j, x, &at.fore) { return 0 }
         if inside(1, j, x, &at.hind) { return 1 }
@@ -115,12 +93,12 @@ struct WingSpans {
     }
 }
 
-/// Where a run of samples along one row has got to in each group's crossings (`WingSpans.part(_:_:_:)`).
+/// Where a run of samples along one row has got to in each group's crossings.
 struct SpanCursor {
     var fore = 0, hind = 0
 }
 
-/// One butterfly's pose for drawing (`POSE`, html:2015–2044).
+/// One butterfly's pose for drawing.
 struct WingPose {
     var cx = 0.0, cy = 0.0, fx = 1.0, fy = 0.0, rx = 0.0, ry = 1.0
     var hs = 1.0, hh = 1.0, wl = 1.0, wr = 1.0
@@ -143,7 +121,7 @@ extension MeadowFrame {
     static let legAt: [Double] = [0.26, 0.14, 0.02]
     static let legAngle: [Double] = [0.55, 1.5, 2.35]
 
-    /// `setPose` (html:2017–2044), and the outlines laid on the screen.
+    /// `setPose`, and the outlines laid on the screen.
     mutating func setPose(_ world: MeadowWorld, _ b: Butterfly, shadow: Bool) -> WingPose {
         let sp = b.sp
         let z: Double = shadow ? 0 : b.z
@@ -197,7 +175,7 @@ extension MeadowFrame {
         return P
     }
 
-    /// The wing's own frame at a screen point (`wingTest`'s WT, html:2058–2069): X, Y, side, sx, sy.
+    /// The wing's own frame at a screen point (`wingTest`'s WT): X, Y, side, sx, sy.
     @inline(__always) mutating func wingFrame(_ P: WingPose, _ x: Double, _ y: Double) -> (X: Double, Y: Double, side: Int, sx: Double, sy: Double) {
         let dx = x - P.cx, dy = y - P.cy
         let u: Double = dx * P.fx + dy * P.fy, v: Double = dx * P.rx + dy * P.ry
@@ -229,7 +207,7 @@ extension MeadowFrame {
         }
     }
 
-    /// `edgeInfo` (html:2073–2086): cells to the outline's nearest free edge, its kind and how far along, on outline
+    /// `edgeInfo`: cells to the outline's nearest free edge, its kind and how far along, on outline
     /// `p` as laid by `layEdges`.
     @inline(__always) func edgeInfo(_ p: Int, _ X: Double, _ Y: Double, _ sx: Double, _ sy: Double) -> (d: Double, kind: WingOutline.Edge, along: Double) {
         let qx = X * sx, qy = Y * sy
@@ -249,7 +227,7 @@ extension MeadowFrame {
 
     enum Region { case field, mark, dot, ring, centre, blue, spot, seam }
 
-    /// `pattern` (html:2091–2132): each species' markings on the upper side.
+    /// `pattern`: each species' markings on the upper side.
     mutating func pattern(_ kind: ButterflyKind, _ part: Int, _ side: Int, _ X: Double, _ Y: Double, _ sx: Double, _ sy: Double) -> (Region, Double) {
         let ei = edgeInfo(part * 2 + side, X, Y, sx, sy)
         let d = ei.d, ek = ei.kind
@@ -296,7 +274,6 @@ extension MeadowFrame {
         }
     }
 
-    /// `buildVeins` (html:2147–2156).
     mutating func buildVeins(_ b: Butterfly, _ P: WingPose) -> Int {
         var n = 0
         for v in b.sp.veins {
@@ -313,7 +290,6 @@ extension MeadowFrame {
         return n
     }
 
-    /// `veinGlyph` (html:2158–2173).
     @inline(__always) mutating func veinGlyph(_ count: Int, _ part: Int, _ side: Int, _ px: Double, _ py: Double) -> UInt8 {
         for k in 0..<count {
             let s = veins[k]
@@ -334,13 +310,12 @@ extension MeadowFrame {
         return MG.none
     }
 
-    /// `rampAt` (html:2181–2185).
     @inline(__always) mutating func rampAt(_ ramp: [MeadowRGB], _ p: Double) -> MeadowRGB {
         let k = min(2, Int(floor(p))), t = p - Double(k)
         return ramp[k] + (ramp[k + 1] - ramp[k]) * t
     }
 
-    /// Shadows, then the butterflies, low to high (html:2613–2615).
+    /// Shadows, then the butterflies, low to high.
     mutating func drawButterflies() {
         let world = self.world
         let flies = world.flies
@@ -369,7 +344,6 @@ extension MeadowFrame {
         return (c0, c1, r0, r1)
     }
 
-    /// `drawButterfly` (html:2187–2309).
     mutating func drawButterfly(_ world: MeadowWorld, _ b: Butterfly) {
         let sp = b.sp
         // Cheap cull before laying out the pose.
@@ -379,12 +353,11 @@ extension MeadowFrame {
         let ink = sp.inks
         let reach: Double = max(P.hs, P.hh * (sp.tailY > -9 ? 1.5 : 1.1)) + cw
         guard let (c0, c1, r0, r1) = cellBox(P.cx, P.cy, reach) else { return }
-        let depthK = min(1, MeadowTuning.depth)
         let flat: Double = 0.78 + 0.28 * P.depth
         let nearK: Double = LIGHT ? 1 - 0.08 * P.depth : 1 + 0.14 * P.depth
-        let dim: Double = flat + (nearK - flat) * depthK
+        let dim: Double = flat + (nearK - flat)
         let pflat: Double = 0.88 + 0.12 * P.depth, pnear: Double = 1 + 0.1 * P.depth
-        let rich: Double = pflat + (pnear - pflat) * depthK
+        let rich: Double = pflat + (pnear - pflat)
         let pw = sp.paper
         REC = true
         recN = 0
@@ -513,7 +486,6 @@ extension MeadowFrame {
         drawRim(b)
     }
 
-    /// `paperWingCell` (html:2317–2366).
     mutating func paperWingCell(_ i: Int, _ region: Region, _ shade: Double, _ hX: Double, _ key: UInt32, _ pw: PaperWings, _ rich: Double,
                        _ part: Int, _ side: Int, _ px: Double, _ py: Double, _ white: Bool, _ pig: MeadowRGB, _ nVeins: Int) {
         switch region {
@@ -562,9 +534,9 @@ extension MeadowFrame {
         }
     }
 
-    /// `drawRim` (html:2374–2398): one cell of dark ink (the paper on paper) round a high butterfly.
+    /// `drawRim`: one cell of dark ink (the paper on paper) round a high butterfly.
     mutating func drawRim(_ b: Butterfly) {
-        let k: Double = min(1, 0.85 * MeadowTuning.depth) * MeadowMath.smooth(0.18, 0.72, b.z)
+        let k: Double = 0.85 * MeadowMath.smooth(0.18, 0.72, b.z)
         if k <= 0.02 || recN == 0 { return }
         rimStamp &+= 1
         if rimStamp == 0 { for i in 0..<n { rimMark[i] = 0 }; rimStamp = 1 }
@@ -605,11 +577,10 @@ extension MeadowFrame {
         return c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c
     }
 
-    /// `drawBody` (html:2400–2485): body, eyes, legs, antennae, proboscis.
+    /// `drawBody`: body, eyes, legs, antennae, proboscis.
     mutating func drawBody(_ world: MeadowWorld, _ b: Butterfly, _ P: WingPose, _ ink: WingInks, _ dim: Double, _ stampV: UInt32) {
         let fx = P.fx, fy = P.fy, rx = P.rx, ry = P.ry, hh = P.hh
-        let life = MeadowTuning.life
-        let breath: Double = b.landed ? 1 + 0.05 * min(2, life) * sin(1.6 * b.slow + Double(b.seed)) : 1
+        let breath: Double = b.landed ? 1 + 0.05 * sin(1.6 * b.slow + Double(b.seed)) : 1
         let head: Double = 0.4 * hh, tail: Double = -0.78 * hh * breath
         let step: Double = 0.45 * min(cw, ch)
         let bl = ink.body, bi = ink.bodyInk
@@ -706,9 +677,8 @@ extension MeadowFrame {
         }
     }
 
-    /// `drawShadow` (html:2487–2506).
     mutating func drawShadow(_ world: MeadowWorld, _ b: Butterfly) {
-        let k0: Double = MeadowTuning.shadow * (LIGHT ? 0.9 : 0.8) * (1 - 0.55 * b.z)
+        let k0: Double = (LIGHT ? 0.9 : 0.8) * (1 - 0.55 * b.z)
         if k0 <= 0.01 { return }
         let off: Double = b.z * 150 * S + 3 * S
         let rough: Double = b.sp.span * 13 * S * b.size * world.depthScale(0) * 0.5 * 1.6 + 2 * cw

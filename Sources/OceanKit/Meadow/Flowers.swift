@@ -555,7 +555,7 @@ public final class Flowers {
     /// Past 12 clicked flowers open, the oldest close and fade.
     public func limitClicked() {
         var open = clickedOpen
-        while open > MeadowTuning.clickLimit {
+        while open > 12 {
             var oldest = -1
             for i in all.indices where all[i].clicked && !all[i].fading {
                 if oldest < 0 || all[i].id < all[oldest].id { oldest = i }

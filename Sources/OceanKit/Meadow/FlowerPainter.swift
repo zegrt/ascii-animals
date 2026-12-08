@@ -1,13 +1,9 @@
 import Foundation
 
-// The flowers seen from above, ported from the sketch (`headSample`, `leafSample`, `drawFlower`, `paperPart`;
-// html:980–1281, 534–557). `html:N` is a line of `Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869.
-//
-// A flower's cells are recorded once (`drawFlowerCells`) and replayed each frame with its current depth push, fade
-// and shimmer, until its head moves a quarter cell from where it was drawn, or it grows, fades, its visit dim
-// changes or it is resized; then it is drawn again.
+// The flowers from above, after `headSample`, `leafSample` and `drawFlower` in Tools/meadow-sketch/meadow.html.
+// A flower's cells are recorded once and replayed each frame until its head moves a quarter cell, it grows, fades,
+// its visit dim changes or it is resized.
 
-/// The paper palette per kind and part (`PAPER_PLANTS`, html:537–548).
 private enum PaperPlants {
     static let leaf = PaperPart(MeadowRGB(120, 158, 104), 0.17, MeadowRGB(108, 132, 96), 0.5)
     static let thread = PaperPart(MeadowRGB(0, 0, 0), 0, MeadowRGB(124, 144, 110), 0.5)
@@ -47,22 +43,18 @@ private enum PaperPlants {
     }
 }
 
-/// The five samples per cell (`SUB5`, html:1194).
 let SUB5: [(Double, Double)] = [(0.5, 0.5), (0.25, 0.3), (0.75, 0.3), (0.25, 0.72), (0.75, 0.72)]
 
 extension MeadowFrame {
-    /// `paperPart` (html:553–557): a part's paper block, ink and alpha at its shading k.
     @inline(__always) mutating func paperPart(_ kind: FlowerKind, _ part: FlowerPart, _ k: Double) -> (block: (Double, Double, Double), ink: MeadowRGB, alpha: Double) {
         let e = PaperPlants.part(kind, part)
         let c = paperWash(e.pig, e.amount * clamp(1.5 - 0.55 * k, 0.6, 1.4))
         return (c, e.ink, e.alpha)
     }
 
-    /// Every flower, recorded or replayed.
     mutating func drawFlowers() {
-        let sparkleK: Double = 1 / (1 + MeadowTuning.depth)
         let vx1: Double = ox + Double(cols) * cw, vy1: Double = oy + Double(rows) * ch
-        // A recording has at most 3 writes a cell (a block, a glyph and a shade) over the box its reach covers.
+        // At most 3 writes a cell over the box a flower's reach covers.
         let reachB: Double = world.flowers.reachBound
         let boxC: Double = min(Double(cols), 2 * reachB / cw + 2), boxR: Double = min(Double(rows), 2 * reachB / ch + 2)
         let opsN: Int = boxC.isFinite && boxR.isFinite ? 3 * Int(boxC.rounded(.up)) * Int(boxR.rounded(.up)) : 0
@@ -88,13 +80,10 @@ extension MeadowFrame {
                 cache.hx = hx; cache.hy = hy; cache.grow = grow; cache.leafGrow = leafGrow; cache.fk = fk; cache.vd = vd
                 cache.radius = f.radius
             }
-            // Replay, pushed back with the meadow; a flower being fed comes forward a little (html:1203–1205).
             INK_K = fk
-            farPush(MeadowTuning.depth * (1 - 0.45 * f.lift))
-            let accK: Double = 0.03 * sparkleK * sparkleRate, fleckK: Double = 0.05 * sparkleK * sparkleRate
-            // The blocks' colours pushed back once for this push, not on every replay (the same `far`, kept as the
-            // block stores it, in the record's shimmer words). A glyph's is pushed back as it is replayed: it is
-            // flattened toward the block under it before it is stored, so it needs every bit `far` gives.
+            farPush(1 - 0.45 * f.lift)
+            let accK: Double = 0.03 * 0.5 * sparkleRate, fleckK: Double = 0.05 * 0.5 * sparkleRate
+            // Blocks are pushed back once per push; glyphs as they are replayed.
             let farKey = SIMD4<Double>(FAR, FAR_DIM, FAR_SAT, LIGHT ? 1 : 0)
             let pushed = FAR != 0
             if pushed && cache.farKey != farKey {
@@ -107,7 +96,6 @@ extension MeadowFrame {
                     }
                 }
             }
-            // The writers' own arithmetic (`putFarred`, `putGlyphFarred`, `shade`) through local copies of the cells.
             let C = cells
             let inkK = INK_K, flat = FAR_FLAT, faint = FAR_FAINT, light = LIGHT, recOn = REC
             var tn = touchedN
@@ -129,18 +117,14 @@ extension MeadowFrame {
                         }
                         else { C.glyph(i, ops[k].gi, Double(ops[k].r), Double(ops[k].g), Double(ops[k].b), Double(ops[k].a), far: false, flat: flat, faint: faint, inkK: inkK) }
                     case .shimmerGlyph:
-                        // `shimmer` (html:597–602), its roll kept until the cell's next tick.
                         let key = ops[k].key
-                        var s = 0
-                        if sparkleRate > 0 {
-                            let tick = Int32(clamping: Int(floor(simT * 2.4 + Double(key % 997) / 97)))
-                            if ops[k].tick != tick {
-                                ops[k].tick = tick
-                                ops[k].roll = Float(mhash(Double(key), Double(tick), 7))
-                            }
-                            let roll = Double(ops[k].roll)
-                            s = !LIGHT && roll < accK ? 1 : roll < fleckK ? 2 : 0
+                        let tick = Int32(clamping: Int(floor(simT * 2.4 + Double(key % 997) / 97)))
+                        if ops[k].tick != tick {
+                            ops[k].tick = tick
+                            ops[k].roll = Float(mhash(Double(key), Double(tick), 7))
                         }
+                        let roll = Double(ops[k].roll)
+                        let s = !LIGHT && roll < accK ? 1 : roll < fleckK ? 2 : 0
                         if s != 0 {
                             touchedN = tn
                             shimmerGlyph(i, ops[k].gi, s, key, false)
@@ -156,7 +140,6 @@ extension MeadowFrame {
                         }
                     case .clearGlyph: C.touch(i, &tn); C.GI[i] = MG.none
                     case .shade:
-                        // `shade` (never recorded while replaying).
                         let kk = Double(ops[k].a)
                         if kk > 0 { C.touch(i, &tn); C.shade(i, kk, light: light) }
                     }
@@ -169,8 +152,6 @@ extension MeadowFrame {
         if viewPaints % ViewportCache.sweepEvery == 0 { v.sweep(viewPaints, keepLast: false) }
     }
 
-    /// `drawFlower` (html:1198–1281), recorded: the head by the family's coverage rule, the leaves under it and the
-    /// head's shadow on them.
     mutating func drawFlowerCells(_ f: Flower, _ hx: Double, _ hy: Double, _ grow: Double, _ leafGrow: Double, _ vd: Double, _ fk: Double) {
         let reach = f.reach
         let c0 = max(0, Int(floor((f.x - reach - ox) / cw))), c1 = min(cols - 1, Int(floor((f.x + reach - ox) / cw)))
@@ -191,8 +172,8 @@ extension MeadowFrame {
                 var centre = false
                 if abs(px - hx) <= headReach && abs(py - hy) <= headReach {
                     headSample(f, px - hx, py - hy, grow)
-                    centre = fh.hit != 0 && fh.solid
-                    if fh.hit != 0 && !fh.solid {
+                    centre = fh.hit && fh.solid
+                    if fh.hit && !fh.solid {
                         // A ray, as silk.
                         if LIGHT {
                             let pp = paperPart(f.kind, fh.part, 1)
@@ -204,7 +185,7 @@ extension MeadowFrame {
                     h = fh
                     for k in 1..<5 {
                         headSample(f, x0 + SUB5[k].0 * cw - hx, y0 + SUB5[k].1 * ch - hy, grow)
-                        if fh.hit != 0 && fh.solid {
+                        if fh.hit && fh.solid {
                             hits += 1
                             if !centre && hits == 1 {
                                 h.r = fh.r; h.g = fh.g; h.b = fh.b; h.ir = fh.ir; h.ig = fh.ig; h.ib = fh.ib; h.part = fh.part; h.k = fh.k
@@ -244,15 +225,15 @@ extension MeadowFrame {
                 }
                 // The head's shadow on the leaves and ground.
                 let sd = hypot(px - sx, py - sy)
-                let shadowK: Double = sd < sRad ? 0.55 * MeadowTuning.shadow * MeadowMath.smooth(sRad, f.radius * grow * 0.5, sd) : 0
+                let shadowK: Double = sd < sRad ? 0.55 * MeadowMath.smooth(sRad, f.radius * grow * 0.5, sd) : 0
                 if leafGrow > 0 {
                     leafSample(f, (px - f.x) / leafGrow, (py - f.y) / leafGrow)
-                    if fh.hit != 0 && LIGHT {
+                    if fh.hit && LIGHT {
                         let pp = paperPart(f.kind, fh.part, fh.k)
                         if fh.solid { blockAt(i, pp.block.0, pp.block.1, pp.block.2, 1) }
                         if fh.gi != MG.none { glyphAt(i, fh.gi, pp.ink.x, pp.ink.y, pp.ink.z, pp.alpha * fh.ia / 0.7) }
                         else if fh.solid { clearGlyph(i) }
-                    } else if fh.hit != 0 {
+                    } else if fh.hit {
                         if fh.solid { sBlock(i, fh.r, fh.g, fh.b, 1, 0.16) }
                         if fh.gi != MG.none {
                             if fh.solid { sGlyph(i, fh.gi, fh.ir, fh.ig, fh.ib, fh.ia) } else { lGlyph(i, fh.gi, fh.ir, fh.ig, fh.ib, fh.ia) }
@@ -272,9 +253,8 @@ extension MeadowFrame {
         }
     }
 
-    /// `headSample` (html:993–1140): a bloom's head at offset (dx, dy) from its centre, always in the dark palette.
     mutating func headSample(_ f: Flower, _ dx: Double, _ dy: Double, _ grow: Double) {
-        fh.hit = 0
+        fh.hit = false
         let Rr: Double = f.radius * grow
         if Rr <= 0.5 { return }
         let r = (dx * dx + dy * dy).squareRoot()
@@ -296,7 +276,7 @@ extension MeadowFrame {
                 let ink = daisy ? P.daisyEyeInk : cone ? P.coneEyeInk : P.dandelion
                 let h = mhash(MeadowMath.round(dx / cw * 2), MeadowMath.round(dy / ch * 2), s)
                 let gi: UInt8 = cone ? (h < 0.5 ? MG.star : h < 0.75 ? MG.x : MG.plus) : daisy ? (t < 0.35 ? MG.o : h < 0.5 ? MG.mid : MG.deg) : (h < 0.5 ? MG.star : MG.mid)
-                fh.set(3, base.x * dome, base.y * dome, base.z * dome, gi, ink.x, ink.y, ink.z, 0.85, true)
+                fh.set(base.x * dome, base.y * dome, base.z * dome, gi, ink.x, ink.y, ink.z, 0.85, true)
                 fh.disc = true
                 fh.lit = !cone
                 fh.part = .disc
@@ -333,7 +313,7 @@ extension MeadowFrame {
             }
             let ik: Double = min(1.15, 0.75 + 0.45 * k)
             let kb: Double = k * block
-            fh.set(2, base.x * kb, base.y * kb, base.z * kb, gi, min(255, base.x * ik), min(255, base.y * ik), min(255, base.z * ik), 0.92, true)
+            fh.set(base.x * kb, base.y * kb, base.z * kb, gi, min(255, base.x * ik), min(255, base.y * ik), min(255, base.z * ik), 0.92, true)
             fh.part = .petal
             fh.k = k
         case .milkweed, .clover:
@@ -365,10 +345,10 @@ extension MeadowFrame {
                 let ink = clover ? P.cloverTip : P.milkweedInk
                 let gi: UInt8 = clover ? (t > 0.6 ? MG.quote : MG.deg) : (best < 0.18 ? MG.star : MG.deg)
                 let bk: Double = shadeK * 0.62
-                fh.set(2, tip.x * bk, tip.y * bk, tip.z * bk, gi, ink.x, ink.y, ink.z, 0.6 + 0.4 * lam, true)
+                fh.set(tip.x * bk, tip.y * bk, tip.z * bk, gi, ink.x, ink.y, ink.z, 0.6 + 0.4 * lam, true)
                 fh.part = clover && t > 0.55 ? .tip : .floret
             } else {
-                fh.set(2, body.x * shadeK, body.y * shadeK, body.z * shadeK, best > 0.55 ? MG.mid : MG.none, fl.x, fl.y, fl.z, 0.4, true)
+                fh.set(body.x * shadeK, body.y * shadeK, body.z * shadeK, best > 0.55 ? MG.mid : MG.none, fl.x, fl.y, fl.z, 0.4, true)
                 fh.part = .cluster
             }
             fh.disc = true
@@ -390,7 +370,7 @@ extension MeadowFrame {
                 let k: Double = (0.75 + 0.35 * (1 - t)) * (1 + 0.15 * lit)
                 let gi: UInt8 = t < 0.45 ? (h < 0.5 ? MG.colon : MG.star) : h < 0.55 ? MG.mid : h < 0.8 ? MG.deg : MG.dot
                 let bk: Double = 0.3 * (1 - t) * k
-                fh.set(2, P2.x * bk, P2.y * bk, P2.z * bk, gi, min(255, P2.x * k), min(255, P2.y * k), min(255, P2.z * k), 0.95, t < 0.55)
+                fh.set(P2.x * bk, P2.y * bk, P2.z * bk, gi, min(255, P2.x * k), min(255, P2.y * k), min(255, P2.z * k), 0.95, t < 0.55)
                 fh.disc = true
                 fh.part = .umbel
                 fh.k = k
@@ -402,9 +382,9 @@ extension MeadowFrame {
             let off: Double = major ? dy - dx * sa / ca : dx - dy * ca / sa
             let c = P.fennelRay
             if along > 0.08 * Rr && along < rr && abs(off) <= (major ? 0.5 * ch : 0.5 * cw) {
-                fh.set(1, 0, 0, 0, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), c.x, c.y, c.z, 0.8, false)
+                fh.set(0, 0, 0, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), c.x, c.y, c.z, 0.8, false)
             } else if r < 0.1 * Rr {
-                fh.set(1, 0, 0, 0, MG.star, c.x, c.y, c.z, 0.9, false)
+                fh.set(0, 0, 0, MG.star, c.x, c.y, c.z, 0.9, false)
             }
             fh.part = .ray
             fh.k = 1
@@ -418,41 +398,37 @@ extension MeadowFrame {
                 fh.k = 1
                 if !q.open {
                     let c = P.mustardBud
-                    fh.set(1, 0, 0, 0, d < 0.6 ? MG.o : MG.mid, c.x, c.y, c.z, 0.85, false)
+                    fh.set(0, 0, 0, d < 0.6 ? MG.o : MG.mid, c.x, c.y, c.z, 0.85, false)
                     fh.part = .bud
                     return
                 }
                 let c = P.mustard
                 if d < 0.6 {
                     let bk = 0.55
-                    fh.set(2, c.x * bk, c.y * bk, c.z * bk, MG.plus, min(255, c.x * 1.1), min(255, c.y * 1.1), min(255, c.z * 1.1), 1, true)
+                    fh.set(c.x * bk, c.y * bk, c.z * bk, MG.plus, min(255, c.x * 1.1), min(255, c.y * 1.1), min(255, c.z * 1.1), 1, true)
                     fh.part = .mflower
                     return
                 }
-                fh.set(1, 0, 0, 0, mhash(Double(i), MeadowMath.round(qx), s) < 0.5 ? MG.mid : MG.quote, c.x, c.y, c.z, 0.85, false)
+                fh.set(0, 0, 0, mhash(Double(i), MeadowMath.round(qx), s) < 0.5 ? MG.mid : MG.quote, c.x, c.y, c.z, 0.85, false)
                 fh.part = .mpetal
                 return
             }
         }
     }
 
-    /// `lineRow` (html:634–637): where a line through (lx, ly) along (dx, dy) runs in the cell centred at (px, py).
     @inline(__always) mutating func lineRow(_ lx: Double, _ ly: Double, _ dx: Double, _ dy: Double, _ px: Double, _ py: Double) -> Double {
         let yAt: Double = abs(dx) > 0.2 * abs(dy) ? ly + (px - lx) * dy / dx : ly
         return clamp(0.5 + (yAt - py) / ch, 0, 1)
     }
 
-    /// `leafSample` (html:1142–1191): the leaves under a bloom at offset (dx, dy) from its foot.
     mutating func leafSample(_ f: Flower, _ dx: Double, _ dy: Double) {
-        fh.hit = 0
-        let amt = MeadowTuning.leaves
-        if amt <= 0 { return }
+        fh.hit = false
         let P = PlantInk.self
         var i = f.leaves.count - 1
         while i >= 0 {
             let l = f.leaves[i]
             i -= 1
-            let len: Double = l.length * min(1, 0.4 + 0.6 * amt), wid: Double = l.width * min(1.3, amt)
+            let len: Double = l.length * (0.4 + 0.6 * 0.9), wid: Double = l.width * 0.9
             let ca = cos(l.angle), sa = sin(l.angle)
             let along: Double = dx * ca + dy * sa, lat: Double = -dx * sa + dy * ca
             if l.kind == 3 {
@@ -464,7 +440,7 @@ extension MeadowFrame {
                     if d < wid * 0.3 {
                         let chev = abs(d - wid * 0.16) < cw * 0.35
                         let c = chev ? P.leafLit : P.leaf
-                        fh.set(1, c.x, c.y, c.z, chev ? MG.v : MG.none, P.rib.x, P.rib.y, P.rib.z, 0.7, true)
+                        fh.set(c.x, c.y, c.z, chev ? MG.v : MG.none, P.rib.x, P.rib.y, P.rib.z, 0.7, true)
                         fh.part = .leaf
                         fh.k = chev ? 1.15 : 0.9
                         return
@@ -478,7 +454,7 @@ extension MeadowFrame {
             if l.kind == 4 { half *= 0.78 + 0.22 * abs(sin(t * 14)) }
             if l.kind == 1 {
                 if abs(lat) < 0.3 * cw {
-                    fh.set(1, 0, 0, 0, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), P.leafEdge.x, P.leafEdge.y, P.leafEdge.z, 0.7, false)
+                    fh.set(0, 0, 0, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), P.leafEdge.x, P.leafEdge.y, P.leafEdge.z, 0.7, false)
                     fh.part = .thread
                     fh.k = 1
                     return
@@ -497,12 +473,12 @@ extension MeadowFrame {
             let bg: Double = (c.y + (cl.y - c.y) * mixK) * bk
             let bb: Double = (c.z + (cl.z - c.z) * mixK) * bk
             if mid && t < 0.9 {
-                fh.set(1, br, bg, bb, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), P.rib.x, P.rib.y, P.rib.z, 0.75, true)
+                fh.set(br, bg, bb, meadowLine(ca, sa, lineRow(0, 0, ca, sa, dx, dy)), P.rib.x, P.rib.y, P.rib.z, 0.75, true)
             } else if edge {
                 let g: UInt8 = mhash(MeadowMath.round(dx / cw), MeadowMath.round(dy / ch), Double(f.seed)) < 0.5 ? MG.comma : MG.quote
-                fh.set(1, br, bg, bb, g, P.leafEdge.x, P.leafEdge.y, P.leafEdge.z, 0.7, true)
+                fh.set(br, bg, bb, g, P.leafEdge.x, P.leafEdge.y, P.leafEdge.z, 0.7, true)
             } else {
-                fh.set(1, br, bg, bb, MG.none, 0, 0, 0, 0, true)
+                fh.set(br, bg, bb, MG.none, 0, 0, 0, 0, true)
             }
             fh.part = .leaf
             fh.k = bk * (1 + 0.25 * mixK)
