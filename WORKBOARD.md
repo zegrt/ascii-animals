@@ -197,8 +197,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      investigates offline. The director is busy: no more live steps until they say.
      Re-check: perf-pf1 @ 44dc421 (no app change; no path leaves a visible display paused; the covered launch now
      replayed in `attachToCoveredDeskDraws`, which fails at 2f74775; the live run's display was off: the power log
-     shows it turned off before the run and WindowServer read 1.29%, the covered baseline). Pending: the director's
-     approval of pf1; the live reveal check at the next session. After: re-record the Meadow's golden cases for lm (approved).
+     shows it turned off before the run and WindowServer read 1.29%, the covered baseline). Approved 2026-12-08 (the
+     director: "ok"): perf-pf1 @ 44dc421, review-pf1 @ 5d357f4; the live reveal check at the next session.
+     meadow-3.1 fast-forwarded to 44dc421 (PR #10 follows). Small (manager): re-record the Meadow's golden cases for
+     lm (approved) on `golden-meadow` from 44dc421; only Meadow lines may change. After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
