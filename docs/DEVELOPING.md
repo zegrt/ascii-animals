@@ -12,7 +12,7 @@ Tools/install.sh    # copies it to ~/Applications and launches it
 Tools/package.sh    # the DMG (for people) and the zip (for self-updates)
 ```
 
-Push a tag like `v3.1` that matches `Info.plist` and a `CHANGELOG.md` section, and the Release workflow builds and publishes both.
+Push a tag like `v3.1` that matches `Info.plist` and a `CHANGELOG.md` section, and the Release workflow builds and publishes both. The README's download link and version name the release too (the version, the `releases/download/v3.1.1/ASCII-Animals-3.1.1.dmg` link, and the what's-new link); the workflow stops if the link is for another version.
 
 ## Tools
 
