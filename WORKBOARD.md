@@ -239,9 +239,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - The cell grid off by default: PR #17 (`grid-off-default` @ da4bb8e; three checks now state the grid, waiting on
   the director's review). To add: a one-time switch-off for existing installs (the director: yes), since every
   install saved the old default.
-- The README revamp (PR #16, waiting on the director's approval) makes the DMG `ASCII-Animals-<version>.dmg`, on a
-  volume named with the version, and the release checks the README links that version. Before the 3.2 tag: the
-  xeroworks site's link to `releases/latest/download/ASCII-Animals.dmg` moves to the release page.
+- The README revamp is merged (PR #16, 2026-12-09). From 3.2 the DMG is `ASCII-Animals-<version>.dmg`, on a volume
+  named with the version, and the release stops unless the README's download link and version name the tag (bump
+  both in the release commit). Before the 3.2 tag: the xeroworks site's link to
+  `releases/latest/download/ASCII-Animals.dmg` moves to the release page (the site's thread has the note).
+- The director, by hand: upload `docs/media/social-preview.png` in the repo's Settings → Social preview.
 
 ## 3.1.1 (from the history file)
 
