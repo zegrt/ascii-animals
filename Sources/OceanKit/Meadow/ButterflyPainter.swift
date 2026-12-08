@@ -451,7 +451,7 @@ extension MeadowFrame {
                     let gi = MG.skin[Int(clamp(floor((1 - shadeV) * 8.99) + Double((key >> 4) % 3) - 1, 0, 8))]
                     let s = shimmer(key, 0.06, 0.10)
                     if s != 0 { shimmerGlyph(i, gi, s, key, white); break }
-                    if white && (key >> 12) % 10 < 3 { GI[i] = MG.none; break }
+                    if white && (key >> 12) % 10 < 3 { cells.GI[i] = MG.none; break }
                     carved(i, gi, shadeV)
                 case .mark:
                     let ml = Int(clamp(floor(shadeV * 2.2 + Double((key >> 6) % 100) / 100 - 0.5), 0, 2))
@@ -499,7 +499,7 @@ extension MeadowFrame {
             let gi = MG.skin[Int(clamp(floor((1 - shade) * 8.99) + Double((key >> 4) % 3) - 1, 0, 8))]
             let s = shimmer(key, 0.06, 0.10)
             if s != 0 { shimmerGlyph(i, gi, s, key, white); return }
-            if white && (key >> 12) % 10 < 3 { GI[i] = MG.none; return }
+            if white && (key >> 12) % 10 < 3 { cells.GI[i] = MG.none; return }
             let k = pw.ink
             glyphAt(i, gi, k.x, k.y, k.z, shade > 0.55 ? 0.78 : 0.92)
         case .mark:
@@ -560,6 +560,7 @@ extension MeadowFrame {
             }
         }
         let t: SIMD3<Float> = LIGHT ? SIMD3(247, 246, 243) : SIMD3(6, 7, 9)
+        let BR = cells.BR, BG = cells.BG, BB = cells.BB, HB = cells.HB, IA = cells.IA
         for j in 0..<m {
             let nb = Int(rimList[j])
             let kk = Float(k) * rimW[nb]

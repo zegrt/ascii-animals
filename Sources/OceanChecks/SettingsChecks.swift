@@ -164,7 +164,6 @@ func settingsChecks() {
     }
     check("meadowCountByArea", meadowCountByArea)
     check("meadowTwelveOnTheDeskEitherWay", meadowTwelveOnTheDeskEitherWay)
-    meadowDeskChecks()
     check("settingsRoundTrip") {
         var s = Settings.defaults
         s.calm = true; s.appearance = .light; s.sharks = [.nurse, .zebra]

@@ -28,13 +28,8 @@ extension MeadowWorld {
             for (j, k) in ButterflyKind.allCases.enumerated() {
                 for (i, ph) in phases.enumerated() {
                     let b = makeFly(k, edge: false)
-                    b.x = minX + W * (0.13 + 0.25 * Double(i))
-                    b.y = minY + H * (0.13 + 0.245 * Double(j))
-                    b.heading = -Double.pi / 2 + (j % 2 == 1 ? 0.5 : -0.3)
-                    b.phase = ph
-                    b.stroke = b.sp.mid + b.sp.amp * cos(ph)
-                    b.z = z
-                    b.zs = z
+                    probePose(b, x: minX + W * (0.13 + 0.25 * Double(i)), y: minY + H * (0.13 + 0.245 * Double(j)),
+                              heading: -Double.pi / 2 + (j % 2 == 1 ? 0.5 : -0.3), phase: ph, z: z)
                     setFlies(flies + [b])
                 }
             }

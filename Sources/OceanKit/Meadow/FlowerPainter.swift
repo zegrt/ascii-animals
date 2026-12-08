@@ -97,7 +97,7 @@ extension MeadowFrame {
                 }
             }
             let C = cells
-            let inkK = INK_K, flat = FAR_FLAT, faint = FAR_FAINT, light = LIGHT, recOn = REC
+            let inkK = INK_K, flat = FAR_FLAT, faint = FAR_FAINT, light = LIGHT
             var tn = touchedN
             cache.ops.withUnsafeMutableBufferPointer { ops in
                 for k in 0..<ops.count {
@@ -105,7 +105,6 @@ extension MeadowFrame {
                     switch ops[k].kind {
                     case .block:
                         C.touch(i, &tn)
-                        if recOn { rec(i) }
                         if pushed { C.block(i, Double(ops[k].fr), Double(ops[k].fg), Double(ops[k].fb), Double(ops[k].a) * inkK) }
                         else { C.block(i, Double(ops[k].r), Double(ops[k].g), Double(ops[k].b), Double(ops[k].a) * inkK) }
                     case .glyph:
@@ -245,12 +244,9 @@ extension MeadowFrame {
         }
     }
 
-    @inline(__always) mutating func recordShimmer(_ i: Int, _ gi: UInt8, _ r: Double, _ g: Double, _ b: Double, _ a: Double, _ key: UInt32) {
-        if let rc = recording {
-            rc.ops.append(FlowerOp(kind: .shimmerGlyph, gi: gi, cell: Int32(i), r: Float(r), g: Float(g), b: Float(b), a: Float(a), key: key))
-        } else {
-            putGlyph(i, gi, r, g, b, a)
-        }
+    /// Only while recording: the glyph's shimmer is rolled as the cache replays.
+    @inline(__always) func recordShimmer(_ i: Int, _ gi: UInt8, _ r: Double, _ g: Double, _ b: Double, _ a: Double, _ key: UInt32) {
+        recording?.ops.append(FlowerOp(kind: .shimmerGlyph, gi: gi, cell: Int32(i), r: Float(r), g: Float(g), b: Float(b), a: Float(a), key: key))
     }
 
     mutating func headSample(_ f: Flower, _ dx: Double, _ dy: Double, _ grow: Double) {

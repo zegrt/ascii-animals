@@ -351,7 +351,7 @@ public final class MeadowPainter {
 /// pointers stay in registers.
 struct Cells {
     let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
-    let HB: CellField<UInt8>, GI: CellField<UInt8>
+    let HB: CellField<UInt8>, GI: CellField<UInt8> // HB: 1 a block, 2 shaded ground, 0 neither
     let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
     let stamp: CellField<UInt32>, touched: UnsafeMutablePointer<Int32>
     let ground: UnsafeMutablePointer<SIMD4<Float>>
@@ -424,10 +424,6 @@ struct MeadowFrame {
     unowned let world: MeadowWorld
     unowned let v: ViewportCache
     let n: Int
-    // HB: 1 the cell has a block; 2 no block but its ground was shaded; 0 neither.
-    let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
-    let HB: CellField<UInt8>, GI: CellField<UInt8>
-    let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
     let recMark: Field<WingMark, UInt32>, recList: UnsafeMutablePointer<Int32>
     let rimMark: Field<WingMark, UInt32>, rimW: Field<WingMark, Float>, rimList: UnsafeMutablePointer<Int32>
     let wingStamp: Field<WingMark, UInt32>
@@ -463,13 +459,10 @@ struct MeadowFrame {
         self.world = world
         self.v = v
         n = p.n
-        let cf = Cells(p.cellBuf.p, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
-        BR = cf.BR; BG = cf.BG; BB = cf.BB; HB = cf.HB; GI = cf.GI
-        IR = cf.IR; IG = cf.IG; IB = cf.IB; IA = cf.IA
         recMark = Field(p.marks.p, WingMark.rec0); recList = p.recList.p
         rimMark = Field(p.marks.p, WingMark.rim0); rimW = Field(p.marks.p, WingMark.rimW0); rimList = p.rimList.p
         wingStamp = Field(p.marks.p, WingMark.wing0)
-        cells = cf
+        cells = Cells(p.cellBuf.p, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
         spans = p.spans
         veins = p.veins.p
         edges = p.edges.p; edgeN = p.edgeN.p
@@ -555,7 +548,7 @@ struct MeadowFrame {
     @inline(__always) mutating func clearGlyph(_ i: Int) {
         if let rc = recording { rc.ops.append(FlowerOp(kind: .clearGlyph, gi: 0, cell: Int32(i), r: 0, g: 0, b: 0, a: 0, key: 0)); return }
         touch(i)
-        GI[i] = MG.none
+        cells.GI[i] = MG.none
     }
 
     /// A shadow: darker block, fainter glyph.
@@ -801,7 +794,7 @@ struct MeadowFrame {
         let g = LIGHT ? PlantInk.goldPaper : PlantInk.gold
         let tick = floor(simT * 2.4)
         let accent: Double = calm ? 0.35 : 1
-        let o = b.origin, stamp = cells.stamp, frame = cells.frame
+        let o = b.origin, stamp = cells.stamp, frame = cells.frame, GI = cells.GI
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
@@ -860,7 +853,7 @@ struct MeadowFrame {
     func blit(_ canvas: CellCanvas) {
         let count = cols * rows
         let pr: SIMD3<Float> = LIGHT ? SIMD3(247, 246, 243) : .zero
-        let br = Float(bright), touched = cells.touched
+        let br = Float(bright), C = cells, touched = C.touched
         canvas.withGround { ground in
             ground.baseAddress!.update(from: v.packed.p, count: count)
             canvas.block.withUnsafeMutableBufferPointer { block in
@@ -868,16 +861,16 @@ struct MeadowFrame {
                     canvas.glyph.withUnsafeMutableBufferPointer { glyph in
                         for k in 0..<touchedN {
                             let i = Int(touched[k])
-                            let hb = HB[i]
+                            let hb = C.HB[i]
                             if hb == 1 {
-                                block[i] = packTrunc(BR[i], BG[i], BB[i], 1, pr, br)
+                                block[i] = packTrunc(C.BR[i], C.BG[i], C.BB[i], 1, pr, br)
                             } else if hb == 2 {
-                                ground[i] = packTrunc(BR[i], BG[i], BB[i], 1, pr, br)
+                                ground[i] = packTrunc(C.BR[i], C.BG[i], C.BB[i], 1, pr, br)
                             }
-                            let gi = GI[i]
-                            if gi != MG.none && IA[i] > 0.02 {
+                            let gi = C.GI[i]
+                            if gi != MG.none && C.IA[i] > 0.02 {
                                 glyph[i] = gi
-                                ink[i] = packTrunc(IR[i], IG[i], IB[i], IA[i], pr, br)
+                                ink[i] = packTrunc(C.IR[i], C.IG[i], C.IB[i], C.IA[i], pr, br)
                             }
                         }
                     }

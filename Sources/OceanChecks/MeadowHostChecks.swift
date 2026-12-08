@@ -7,7 +7,7 @@ import OceanKit
 // Web left alone by changes that aren't theirs, and no allocation once warm.
 
 /// A desk laid out by the scene host, with fixed seeds, stepped as `OceanDirector` steps it.
-private final class Desk {
+final class HostedDesk {
     let desk = SceneDesk()
     private(set) var scenes: [HabitatScene] = []
     private var seed: UInt64
@@ -68,7 +68,7 @@ private func shares(_ count: Int, _ screens: [ScreenInfo]) -> [Int] {
 
 /// Steps `d` until every scene stays at and draws `want` with nobody leaving or coming, failing if the desk ever
 /// draws more than 12 or it hasn't settled within `seconds`.
-private func settle(_ d: Desk, to want: [Int], within seconds: Double, _ what: String) throws {
+private func settle(_ d: HostedDesk, to want: [Int], within seconds: Double, _ what: String) throws {
     for i in 0..<Int(seconds * 60) {
         try expect(d.drawn.reduce(0, +) <= 12, "\(what): \(d.drawn) drawn at step \(i)")
         let calm: Bool = d.meadows.allSatisfy { (m: MeadowSim) -> Bool in m.world.flies.allSatisfy { !$0.leaving && $0.wait <= 0 && !$0.entering } }
@@ -89,7 +89,7 @@ func meadowHostChecks() {
 /// Attach, a third display mid-change, detach, resize, count changes, more displays than places and a line-up change
 /// across one scene: never more than 12 drawn on any step, each change settling at the desk's shares.
 private func meadowHostHoldsTwelve() throws {
-    let d = Desk([monitor], shared: false, meadow(), seed: 11)
+    let d = HostedDesk([monitor], shared: false, meadow(), seed: 11)
     try settle(d, to: [12], within: 5, "the monitor alone")
     for _ in 0..<300 { d.step() }
     d.arrange([monitor, laptop], shared: false)
@@ -112,10 +112,10 @@ private func meadowHostHoldsTwelve() throws {
         }
     }
     let wall: [ScreenInfo] = (0..<13).map { (i: Int) -> ScreenInfo in screen(i + 1, Double(i) * 1440, 0, 1440, 900) }
-    let w = Desk(wall, shared: false, meadow(), seed: 61)
+    let w = HostedDesk(wall, shared: false, meadow(), seed: 61)
     try settle(w, to: shares(7, wall), within: 30, "13 displays")
     try expect(w.drawn.reduce(0, +) == 12, "13 displays: \(w.drawn)")
-    let one = Desk([monitor, laptop], shared: true, meadow(), seed: 21)
+    let one = HostedDesk([monitor, laptop], shared: true, meadow(), seed: 21)
     try settle(one, to: [12], within: 5, "one scene")
     for _ in 0..<180 { one.step() }
     one.update(meadow(5, [.morpho]))
@@ -126,7 +126,7 @@ private func meadowHostHoldsTwelve() throws {
 /// A held frame finishes a change at once (a line-up change, a display attached while paused) and changes nothing
 /// else; after a display change a paused desk owes one held frame, a covered one none, a Low Power still one.
 private func meadowHostHeldFrame() throws {
-    let d = Desk([monitor, laptop], shared: false, meadow(), seed: 31)
+    let d = HostedDesk([monitor, laptop], shared: false, meadow(), seed: 31)
     try settle(d, to: [8, 4], within: 5, "fresh")
     for _ in 0..<180 { d.step() }
     d.update(meadow(5, [.morpho]))
@@ -138,7 +138,7 @@ private func meadowHostHeldFrame() throws {
     let before = places()
     d.held()
     try expect(before == places(), "a held frame moved butterflies with nothing to finish")
-    let p = Desk([monitor], shared: false, meadow(), seed: 41)
+    let p = HostedDesk([monitor], shared: false, meadow(), seed: 41)
     for _ in 0..<180 { p.step() }
     p.arrange([monitor, laptop], shared: false)
     p.held()
@@ -150,9 +150,10 @@ private func meadowHostHeldFrame() throws {
         let link: (stillPending: Bool, running: Bool) = HeldFrame.link(mode, stillPending: pending, userPaused: userPaused)
         try expect(link.stillPending == owes && link.running == runs, "\(mode), paused \(userPaused): \(link)")
     }
+    // A still owed from before the change stays owed while paused, and is dropped when covered.
     let kept: Bool = HeldFrame.stillPending(afterDisplayChange: .paused, was: true, userPaused: false)
     let covered: (stillPending: Bool, running: Bool) = HeldFrame.link(.paused, stillPending: kept, userPaused: false)
-    try expect(!covered.stillPending && !covered.running, "covered kept a still: \(covered)")
+    try expect(kept && !covered.stillPending && !covered.running, "an owed still: kept \(kept), covered \(covered)")
 }
 
 /// What the Ocean and the Web show of their state: fish and sharks; the painted cells.
@@ -175,7 +176,7 @@ private func meadowHostLeavesOceanAndWeb() throws {
     for kind in [HabitatKind.ocean, .web] {
         var s = Settings.defaults
         s.habitat = kind
-        let d = Desk([monitor], shared: false, s, seed: 51), twin = Desk([monitor], shared: false, s, seed: 51)
+        let d = HostedDesk([monitor], shared: false, s, seed: 51), twin = HostedDesk([monitor], shared: false, s, seed: 51)
         let sim: HabitatSim = d.scenes[0].sim
         func run(_ n: Int, _ what: String) throws {
             for _ in 0..<n { d.step(only: 0); twin.step() }
@@ -199,7 +200,7 @@ private func meadowHostLineUps() throws {
     lineUps.append(([.monarch, .white], 7))
     for (on, count) in lineUps {
         for seed in UInt64(1)...UInt64(12) {
-            let flies = Desk([screen(1, 0, 0, 1800, 1169)], shared: false, meadow(count, on), seed: seed).meadows[0].world.flies
+            let flies = HostedDesk([screen(1, 0, 0, 1800, 1169)], shared: false, meadow(count, on), seed: seed).meadows[0].world.flies
             let got: [Int] = on.map { (k: ButterflyKind) -> Int in flies.filter { $0.kind == k }.count }
             try expect(got == MeadowLineUp.shares(on, count: count).map(\.count), "\(on), seed \(seed): \(got)")
         }
@@ -230,12 +231,12 @@ private func meadowHostAllocatesNothing() throws {
     let side: ScreenInfo = screen(2, 2560, 0, 1800, 1169)
     var bad: [String] = []
     for shared in [true, false] {
-        let d = Desk([monitor, side], shared: shared, meadow(), seed: 61)
+        let d = HostedDesk([monitor, side], shared: shared, meadow(), seed: 61)
         d.frames(600)
         guard let n = allocations({ d.frames(600) }) else { print("  (allocator not watchable here: skipped)"); return }
         if n > 0 { bad.append("shared \(shared): \(n) (\(allocationSites()))") }
     }
-    let d = Desk([monitor, side], shared: false, meadow(), seed: 61)
+    let d = HostedDesk([monitor, side], shared: false, meadow(), seed: 61)
     d.frames(600)
     try expect(d.drawn == [8, 4], "before the swap: \(d.drawn)")
     d.arrange([screen(1, 0, 0, 1800, 1169), screen(2, 1800, 0, 2560, 1440)], shared: false)

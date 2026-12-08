@@ -10,15 +10,15 @@ private let tick: Double = 1.0 / 60.0
 
 /// The air and flowers on a terrain, with the meadow's two streams.
 private struct Rig {
-    let breeze: Breeze, flowers: Flowers, input: MeadowRandom
+    let breeze: Breeze, flowers: Flowers, sim: MeadowRandom, input: MeadowRandom
 
     init(_ terrain: Terrain, cell: Double = 13, seed: Int32, plant: Bool = true) {
         let size = CGSize(width: cell, height: (cell * 1.45).rounded())
         breeze = Breeze(terrain: terrain, cell: size)
         flowers = Flowers(terrain: terrain, cell: size, breeze: breeze)
         let streams = MeadowRandom.pair(seed: seed)
-        input = streams.input
-        if plant { flowers.plant(rng: streams.sim) }
+        (sim, input) = (streams.sim, streams.input)
+        if plant { flowers.plant(rng: sim) }
     }
 
     func step(_ n: Int = 1) { for _ in 0..<n { breeze.step(tick); flowers.step(tick) } }
@@ -33,8 +33,24 @@ func meadowSketchFixtureURL(_ name: String) -> URL {
 
 private func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? .nan }
 
+/// A whole JSON number, else -1, so a broken fixture fails a check instead of trapping.
+private func int(_ v: Any?) -> Int {
+    let d = num(v)
+    return d.isFinite && d == d.rounded() && abs(d) < 1e15 ? Int(d) : -1
+}
+
+/// `n` finite JSON numbers, else nil.
+private func finite(_ v: Any?, _ n: Int) -> [Double]? {
+    guard let a = v as? [Any], a.count == n else { return nil }
+    let d: [Double] = a.map { num($0) }
+    return d.allSatisfy { $0.isFinite } ? d : nil
+}
+
 func meadowCoreChecks() {
     check("meadowSketchReplay", meadowSketchReplay)
+    check("meadowSketchGeometry", meadowSketchGeometry)
+    check("meadowHeadSpringEnvelope", meadowHeadSpringEnvelope)
+    check("meadowGrowthLiftAndDim", meadowGrowthLiftAndDim)
     check("meadowClicksTouchOrBloom", meadowClicksTouchOrBloom)
     check("meadowClicksBounded", meadowClicksBounded)
     check("meadowBloomsStandOnTheirScreen", meadowBloomsStandOnTheirScreen)
@@ -62,8 +78,10 @@ private func meadowSketchReplay() throws {
     let rig = Rig(.single(width: num(view["width"]), height: num(view["height"])), cell: num(cell["w"]),
                   seed: MeadowRandom.seed(num(d["seed"])))
     let trace = d["trace"] as? [[String: Any]] ?? [], samples = d["samples"] as? [[String: Any]] ?? []
-    let ticks: [Int] = samples.map { Int(num($0["tick"])) }
-    try expect(ticks == [0, 1, 60, 600, 1800] && !trace.isEmpty, "sample ticks \(ticks), \(trace.count) events")
+    let ticks: [Int] = samples.map { int($0["tick"]) }
+    let rows: [Int] = samples.map { ($0["wind"] as? [Any])?.count ?? 0 }
+    try expect(ticks == [0, 1, 60, 600, 1800] && rows == [15, 15, 16, 16, 15] && trace.count == 295,
+               "sample ticks \(ticks), wind rows \(rows), \(trace.count) events")
     var has = false, down = false, moved = 0.0, px = 0.0, py = 0.0
     func send(_ e: [String: Any]) {
         let x = num(e["x"]), y = num(e["y"])
@@ -84,35 +102,163 @@ private func meadowSketchReplay() throws {
     }
     var worstAir = 0.0, worstHead = 0.0, ev = 0
     for t in 0...1800 {
-        if let s = samples.first(where: { Int(num($0["tick"])) == t }) {
+        if let s = samples.first(where: { int($0["tick"]) == t }) {
             try expectClose(rig.breeze.time, num(s["t"]), tol: 1e-6, "tick \(t): the clock")
             for w in s["wind"] as? [[String: Any]] ?? [] {
-                let x = num(w["x"]), y = num(w["y"])
+                guard let p = finite([w["x"], w["y"]], 2), let all = finite(w["all"], 2), let landed = finite(w["landed"], 2),
+                      let stir = finite(w["stir"], 2) else { throw CheckFailure(detail: "tick \(t): a broken wind row \(w)") }
+                let (x, y) = (p[0], p[1])
                 let a = rig.breeze.sample(x, y)
-                let all = w["all"] as? [Any] ?? [], landed = w["landed"] as? [Any] ?? [], stir = w["stir"] as? [Any] ?? []
-                try expect(all.count == 2 && landed.count == 2 && stir.count == 2, "tick \(t): a wind row lacks a vector")
                 let got: [Double] = [a.x, a.y, a.landedX, a.landedY, a.pointerX, a.pointerY]
-                let want: [Double] = [num(all[0]), num(all[1]), num(landed[0]), num(landed[1]), num(stir[0]), num(stir[1])]
+                let want: [Double] = all + landed + stir
                 for (g, v) in zip(got, want) { worstAir = max(worstAir, abs(g - v)) }
                 try expect(worstAir <= 1e-3, "tick \(t): air at (\(x), \(y)) \(got) vs \(want)")
             }
             let rows = s["flowers"] as? [[String: Any]] ?? []
             try expect(rows.count == rig.flowers.all.count, "tick \(t): \(rig.flowers.all.count) flowers vs \(rows.count)")
             for (row, f) in zip(rows, rig.flowers.all) {
-                let head = row["head"] as? [Any] ?? []
-                try expect(f.id == Int(num(row["id"])) && f.kind.name == row["kind"] as? String, "tick \(t): flower \(f.id) vs \(row)")
+                guard let head = finite(row["head"], 2) else { throw CheckFailure(detail: "tick \(t): a broken flower row \(row)") }
+                try expect(f.id == int(row["id"]) && f.kind.name == row["kind"] as? String, "tick \(t): flower \(f.id) vs \(row)")
                 let place: [Double] = [f.x - num(row["x"]), f.y - num(row["y"]), f.radius - num(row["r"]), f.age - num(row["age"])]
                 try expect(place.allSatisfy { abs($0) <= 1e-5 }, "tick \(t): flower \(f.id) off by \(place)")
-                worstHead = max(worstHead, abs(f.ox - num(head.first)), abs(f.oy - num(head.last)))
+                worstHead = max(worstHead, abs(f.ox - head[0]), abs(f.oy - head[1]))
                 try expect(worstHead <= 1e-3, "tick \(t): flower \(f.id) head (\(f.ox), \(f.oy)) vs \(head)")
             }
         }
         if t == 1800 { break }
-        while ev < trace.count && Int(num(trace[ev]["tick"])) == t { send(trace[ev]); ev += 1 }
+        while ev < trace.count && int(trace[ev]["tick"]) == t { send(trace[ev]); ev += 1 }
         rig.step()
     }
     try expect(ev == trace.count, "replayed \(ev) of \(trace.count) events")
     print(String(format: "  air-flowers: %d events; worst air %.1e pt/s, worst head %.1e pt", ev, worstAir, worstHead))
+}
+
+/// The m1 probe of the sketch (Tools/meadow-sketch/fixtures, its script beside it): the planted meadow and one flower
+/// of each kind made by the sketch's own `makeFlower` on `mulberry32(777)`, every leaf and floret.
+private func meadowSketchGeometry() throws {
+    let url = meadowSketchFixtureURL("meadow-probe-1600x913")
+    guard let data = try? Data(contentsOf: url), let d = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        throw CheckFailure(detail: "can't read \(url.path)")
+    }
+    func near(_ a: Double, _ b: Any?) -> Bool { abs(a - num(b)) <= 1e-5 }
+    func shape(_ f: Flower, _ leaves: Any?, _ florets: Any?, _ at: String) throws {
+        let ls = leaves as? [[Any]] ?? [], fs = florets as? [[Any]] ?? []
+        try expect(ls.count == f.leaves.count && fs.count == f.florets.count,
+                   "\(at): \(f.leaves.count) leaves, \(f.florets.count) florets vs \(ls.count), \(fs.count)")
+        for (v, l) in zip(ls, f.leaves) {
+            let same: Bool = v.count == 4 && near(l.angle, v[0]) && near(l.length, v[1]) && near(l.width, v[2]) && l.kind == int(v[3])
+            try expect(same, "\(at): leaf \(l) vs \(v)")
+        }
+        for (v, u) in zip(fs, f.florets) {
+            let same: Bool = v.count == 5 && near(u.x, v[0]) && near(u.y, v[1]) && near(u.size, v[2]) && u.open == (num(v[3]) == 1)
+                && near(u.turn, v[4])
+            try expect(same, "\(at): floret \(u) vs \(v)")
+        }
+    }
+    let rig = Rig(.single(width: 1600, height: 913), seed: 4242)
+    let planted = d["planted"] as? [[Any]] ?? [], shapes = d["plantedGeometry"] as? [[Any]] ?? []
+    try expect(planted.count == 14 && shapes.count == 14 && rig.flowers.all.count == 14,
+               "planted \(rig.flowers.all.count) vs the sketch's \(planted.count) (\(shapes.count) shapes)")
+    for (row, (g, f)) in zip(planted, zip(shapes, rig.flowers.all)) {
+        let at = "planted \(f.id)"
+        let same: Bool = row.count == 16 && g.count == 3 && int(row[0]) == f.id && int(g[0]) == f.id && row[1] as? String == f.kind.name
+            && int(row[6]) == f.seed && int(row[7]) == f.petals
+        try expect(same && near(f.x, row[2]) && near(f.y, row[3]) && near(f.radius, row[4]) && near(f.turn, row[5]) && near(f.f0, row[8]),
+                   "\(at): \(row.prefix(9))")
+        try shape(f, g[1], g[2], at)
+    }
+    let kinds = d["kinds"] as? [[Any]] ?? []
+    try expect(kinds.count == FlowerKind.allCases.count, "\(kinds.count) kinds in the probe")
+    let stream = MeadowRandom(777)
+    for (row, kind) in zip(kinds, FlowerKind.allCases) {
+        let f = rig.flowers.make(kind, x: 100, y: 100, grown: true, rng: stream)
+        let same: Bool = row.count == 10 && row[1] as? String == kind.name && int(row[4]) == f.seed && int(row[5]) == f.petals
+        try expect(same && near(f.radius, row[2]) && near(f.turn, row[3]) && near(f.f0, row[6]) && near(f.reach, row[7]),
+                   "kind \(kind.name): R \(f.radius), reach \(f.reach) vs \(row.prefix(8))")
+        try shape(f, row[8], row[9], "kind \(kind.name)")
+    }
+}
+
+/// A nod rings a head at its f0 with ζ 0.12 (the breeze's own swing taken away: the same meadow, not nodded), and
+/// the breeze and a stirring pointer never swing a head past 0.45 R.
+private func meadowHeadSpringEnvelope() throws {
+    let nodded = Rig(.single(width: 1600, height: 1000), seed: 21), still = Rig(.single(width: 1600, height: 1000), seed: 21)
+    var worstF = 0.0, worstZ = 0.0
+    for f in nodded.flowers.all.prefix(6) {
+        nodded.flowers.nod(id: f.id, dx: 1, dy: 0, size: 1, k: 1)
+        var xs: [Double] = []
+        for _ in 0..<600 {
+            nodded.step()
+            still.step()
+            xs.append((nodded.flowers.flower(id: f.id)?.ox ?? 0) - (still.flowers.flower(id: f.id)?.ox ?? 0))
+        }
+        // Upward zero crossings give the period; successive positive peaks the decay.
+        var ups: [Double] = [], peaks: [Double] = []
+        for i in 1..<(xs.count - 1) {
+            if xs[i - 1] < 0 && xs[i] >= 0 { ups.append(Double(i - 1) - xs[i - 1] / (xs[i] - xs[i - 1])) }
+            if xs[i] > xs[i - 1] && xs[i] >= xs[i + 1] && xs[i] > 0 { peaks.append(xs[i]) }
+        }
+        try expect(ups.count >= 4 && peaks.count >= 4, "flower \(f.id) doesn't ring")
+        let freq: Double = 3 / ((ups[3] - ups[0]) * tick)
+        let decrement: Double = log(peaks[0] / peaks[3]) / 3
+        let zeta: Double = decrement / (4 * Double.pi * Double.pi + decrement * decrement).squareRoot()
+        (worstF, worstZ) = (max(worstF, abs(freq / f.f0 - 1)), max(worstZ, abs(zeta - 0.12)))
+        try expect(abs(freq / f.f0 - 1) < 0.05 && abs(zeta - 0.12) < 0.02, "\(f.kind.name) rings at \(freq) Hz (f0 \(f.f0)), ζ \(zeta)")
+    }
+    print(String(format: "  head spring: within %.1f %% of f0, ζ within %.3f of 0.12", worstF * 100, worstZ))
+    let gale = Rig(.single(width: 1600, height: 1000), seed: 22)
+    for k in 0..<3600 {
+        let t: Double = Double(k) / 60
+        gale.breeze.pointerMoved(x: 800 + 700 * sin(7 * t), y: 500 + 450 * cos(5 * t))
+        gale.step()
+        for f in gale.flowers.all where hypot(f.ox, f.oy) > 0.45 * f.radius + 1e-9 {
+            throw CheckFailure(detail: "step \(k): \(f.kind.name) swung \(hypot(f.ox, f.oy) / f.radius) R")
+        }
+    }
+}
+
+/// A bloom overshoots to easeOutBack's peak and is grown in 2.2 s; a fed flower lifts at 1.6/s and settles back; a
+/// visited one dims fully for 65 % of its 20–40 s, then eases back; a nod moves only its own head.
+private func meadowGrowthLiftAndDim() throws {
+    let rig = Rig(.single(width: 1600, height: 1000), seed: 81)
+    let spot = openSpot(rig)
+    guard case .bloomed(let id, _) = rig.flowers.click(x: spot.x, y: spot.y, rng: rig.input) else {
+        throw CheckFailure(detail: "no bloom at \(spot)")
+    }
+    var peak = 0.0, steps = 0
+    while (rig.flowers.flower(id: id)?.age ?? 1) < 1 && steps < 400 {
+        rig.step()
+        steps += 1
+        peak = max(peak, rig.flowers.flower(id: id)?.grow ?? 0)
+    }
+    let u: Double = -2.8 / 7.2
+    let top: Double = 1 + 2.4 * u * u * u + 1.4 * u * u
+    try expect(abs(peak - top) < 0.002 && abs(Double(steps) - 132) <= 1 && rig.flowers.flower(id: id)?.grow == 1,
+               "growth peaks at \(peak) (want \(top)), grown in \(steps) steps (want 132)")
+    let target = rig.flowers.all[0].id
+    func lift() -> Double { rig.flowers.flower(id: target)?.lift ?? -1 }
+    rig.flowers.setFeeding(id: target, true)
+    rig.step()
+    try expect(abs(lift() - tick * 1.6) < 1e-12, "lift after one step \(lift())")
+    rig.step(179)
+    let want: Double = 1 - pow(1 - tick * 1.6, 180)
+    try expect(abs(lift() - want) < 1e-9, "lift after 3 s \(lift()), want \(want)")
+    rig.flowers.setFeeding(id: target, false)
+    rig.step(300)
+    try expect(lift() >= 0 && lift() < 0.001, "the lift stays up after the feeding: \(lift())")
+    rig.flowers.visited(id: target, rng: rig.sim)
+    guard let v = rig.flowers.flower(id: target) else { throw CheckFailure(detail: "visited flower gone") }
+    try expect(v.dimMax >= 20 && v.dimMax <= 40 && v.dimT == v.dimMax && v.visitDim == 1, "visited: \(v.dimMax) s, dim \(v.visitDim)")
+    var dims: [Double] = []
+    for share in [0.6, 0.25, 0.2] {
+        rig.step(Int(v.dimMax * share * 60))
+        dims.append(rig.flowers.flower(id: target)?.visitDim ?? -1)
+    }
+    try expect(dims[0] == 1 && dims[1] > 0 && dims[1] < 1 && dims[2] == 0, "the dim at 60, 85 and 105 % of its time: \(dims)")
+    let others = rig.flowers.all.filter { $0.id != target }.map { ($0.id, $0.vx) }
+    rig.flowers.nod(id: target, dx: 1, dy: 0, size: 1, k: 1)
+    try expect((rig.flowers.flower(id: target)?.vx ?? 0) > 0, "the nod didn't move its head")
+    for (oid, vx) in others { try expect(rig.flowers.flower(id: oid)?.vx == vx, "a nod moved flower \(oid)") }
 }
 
 /// The open spot farthest from every bloom.

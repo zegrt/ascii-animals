@@ -901,3 +901,36 @@ public enum MeadowLight {
     public static let x = -0.42, y = -0.58, z = 0.70
     public static let angle = atan2(-0.58, -0.42)
 }
+
+/// Checks only: a butterfly put into the exact case a check tests.
+@_spi(Checks) extension MeadowWorld {
+    /// At (x, y) flying at (vx, vy) pt/s, heading that way, its waypoint ahead.
+    public func probeFly(_ b: Butterfly, x: Double, y: Double, vx: Double, vy: Double) {
+        if b.landed { takeOff(b) }
+        releaseFlower(b)
+        (b.state, b.goal, b.spiral, b.circleT, b.wait, b.entering, b.leaving) = (.fly, .none, nil, 0, 0, false, false)
+        (b.x, b.y, b.ux, b.uy, b.heading, b.turn, b.jink, b.boost) = (x, y, vx, vy, atan2(vy, vx), 0, 0, 0)
+        (b.wx, b.wy, b.wpLeft) = (x + vx * 10, y + vy * 10, 10)
+    }
+
+    /// Landed at (x, y), feeding on flower `id`.
+    public func probeLand(_ b: Butterfly, x: Double, y: Double, onFlower id: Int) {
+        probeFly(b, x: x, y: y, vx: 0, vy: 0)
+        (b.goal, b.flower) = (.nectar, id)
+        flowers.setBusy(id: id, by: b.id)
+        land(b)
+    }
+
+    /// At (x, y) on its way down to flower `id`, close enough to settle.
+    public func probeApproach(_ b: Butterfly, x: Double, y: Double, flower id: Int) {
+        probeFly(b, x: x, y: y, vx: 0, vy: 0)
+        guard let i = flowers.index(of: id) else { return }
+        goToFlower(b, i)
+        (b.tag, b.zs, b.z) = (1, 0.05, 0.05)
+    }
+
+    /// Posed for the sheets: at (x, y), heading `heading`, its wings at `phase`, at height `z`.
+    public func probePose(_ b: Butterfly, x: Double, y: Double, heading: Double, phase: Double, z: Double) {
+        (b.x, b.y, b.heading, b.phase, b.stroke, b.z, b.zs) = (x, y, heading, phase, b.sp.mid + b.sp.amp * cos(phase), z, z)
+    }
+}

@@ -10,8 +10,8 @@ let package = Package(
         // The wallpaper app (AppKit host).
         .executableTarget(name: "ASCIIAnimals", dependencies: ["OceanKit"], swiftSettings: [.swiftLanguageMode(.v5)]),
         // Checks: `swift run -c release OceanChecks` exits non-zero on failure.
-        // Fixtures: replays recorded from the Meadow sketch (Sources/OceanChecks/Fixtures/README.md).
-        // Fixtures/golden: the golden frames' manifests (Tools/golden.sh).
+        // Fixtures/golden: the golden frames' manifests (Tools/golden.sh); the Meadow's sketch fixtures are read from
+        // Tools/meadow-sketch/fixtures (Sources/OceanChecks/Fixtures/README.md).
         .executableTarget(name: "OceanChecks", dependencies: ["OceanKit", "Golden"], resources: [.copy("Fixtures")],
                           swiftSettings: [.swiftLanguageMode(.v5)]),
         // The golden frames' cases, input scripts, CPU digests and timelines, shared by OceanTool and OceanChecks.
