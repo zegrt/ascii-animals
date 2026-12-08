@@ -200,7 +200,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      shows it turned off before the run and WindowServer read 1.29%, the covered baseline). Approved 2026-12-08 (the
      director: "ok"): perf-pf1 @ 44dc421, review-pf1 @ 5d357f4; the live reveal check at the next session.
      meadow-3.1 fast-forwarded to 44dc421 (PR #10 follows). Small (manager): re-record the Meadow's golden cases for
-     lm (approved) on `golden-meadow` from 44dc421; only Meadow lines may change. After: re-record the Meadow's golden cases for lm (approved).
+     lm (approved) on `golden-meadow` from 44dc421; only Meadow lines may change. Done: golden-meadow @ b3b9b8e (364 Meadow lines
+     re-recorded, no other line changed; quick identical).
+   - Research (the director, 2026-12-08: "take a step back… research… forums and reddit… and report"):
+     `docs/research/2026-12-08-live-wallpaper-energy/report.md` with its notes. Nothing dispatched from it yet. After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
