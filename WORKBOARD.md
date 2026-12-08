@@ -220,7 +220,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    ("installing v3.1.99", "installed v3.1.99, restarting", "launch 3.1.99 (99)"); signature valid after. Cleaned up.
 6. Released (the director: "go", 2026-12-08): PR #10 merged into main @ 68ebd3f (app files identical to afbd346);
    tag v3.1; the release workflow passed; releases/latest is v3.1 with the DMG and the zip (digest present) and the
-   CHANGELOG notes. Next: the director's own 3.0.1 updates to 3.1 (Check for Updates…).
+   CHANGELOG notes. The director's own 3.0.1 updated to 3.1 live (the director: "updated", 2026-12-08). 3.1 done.
 
 ## With the director
 
