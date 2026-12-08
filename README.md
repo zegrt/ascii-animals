@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Sharks hunt, spiders spin and butterflies drift, all drawn in letters and symbols, right behind your icons.
+  Sharks, spiders and butterflies in ASCII, live behind your desktop icons.
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   <sub><code>version 3.1</code> · <code>free</code> · <code>macOS 14+</code> · <code>Apple silicon and Intel</code> · <a href="https://github.com/zegrt/ascii-animals/releases/tag/v3.1">what's new</a></sub>
 </p>
 
-## They notice you
+## Interactive
 
 <p align="center">
   <picture>
@@ -29,17 +29,13 @@
   </picture>
 </p>
 
-Move through a web and the silk rings. Click the water and it splashes. Hold still in the Meadow and a butterfly comes down to land on your pointer. The Ocean, the Web and the Meadow are one click apart in the fish menu, and with two screens the animals cross from one to the other.
+The animals react to your pointer: silk rings, water splashes, and if you hold still, a butterfly lands on it. Switch habitats from the menu bar.
 
-Settings picks the species, how lively it is and the look: Dark, Light, or Calm for slower, quieter water.
+## Battery and privacy
 
-## They keep out of your way
+Pauses when the desktop is covered or the Mac sleeps, and slows down on battery. No accounts, no tracking. It only goes online for updates.
 
-They stop the moment a window covers the desktop, the screen locks or the Mac sleeps. On battery they slow down, and in Low Power Mode they hold still. Your lock screen gets a still of the habitat, and when you quit, your own wallpaper comes back.
-
-No accounts, no ads, no tracking. The only thing the app asks the internet is whether there's a new version, and a new version installs itself in a second or two.
-
-## Take them home
+## Install
 
 1. **[Download](https://github.com/zegrt/ascii-animals/releases/download/v3.1/ASCII-Animals.dmg)**, open it, and drag the app into **Applications**.
 2. **Open it.** The first time only, macOS stops it because it isn't from a registered Apple developer: go to **System Settings → Privacy & Security** and click **Open Anyway**.
