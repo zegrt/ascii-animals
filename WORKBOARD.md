@@ -144,9 +144,16 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      CI on PR #14 green (Swift 6.3.3); PR #14 closed. Reviewed: review-lm @ aeb3361: no
      finding a user would hit, so no fix round; Ocean, Web and timelines identical; CPU down. Noticed, both already in
      89e83ce, for 3.1.1: after a relayout a leaving butterfly can stay off screen up to ~3 s before it returns; a
-     flight chord under 4 pt can clip a gap's corner (both ends outside it). Pending: the director's look at the films
-     and approval of lm. Totals at f0d9274: app 6,468, OceanKit 14,718, checks 7,502, OceanTool 665, Golden 859,
+     flight chord under 4 pt can clip a gap's corner (both ends outside it). Approved 2026-12-08 (the director: "ok", to
+     "approve the Meadow sprint and go to performance"): lean-lm @ f0d9274, review-lm @ aeb3361. Totals at f0d9274: app 6,468, OceanKit 14,718, checks 7,502, OceanTool 665, Golden 859,
      Tools 1,810 (32,022, from 34,936 at 706d418, −8%).
+   - Sprint 6's small items (Small, the manager): lean-final @ 84e5a6c from lean-lm: the Web reference scripts moved
+     to the tag `tools/web-reference-2026-12` (pushed; README says how to restore), release.yml pinned to Xcode 26.6
+     and Swift 6.3 like CI, the ledger (`reports/lean-ledger.md`: 35,372 → 31,896, −10%; shipped 23,207 → 21,186).
+     swift build, 299 checks without the GPU. Lean is done.
+   - Next (step 4 resumes): the performance plan's session with the director (`docs/plans/2026-11-27-performance-plan.md`
+     a, b, c), with a test copy built from lean-final. Pending: the director's time for the session, and a yes to move
+     `meadow-3.1` (draft PR #10) forward to lean-final (a fast-forward).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
