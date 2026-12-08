@@ -185,7 +185,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      the visible display's still (the picture jumps once): fix round, re-apply only for the covered display.
      Noticed 1 (possibly user-visible): after a hot-plug from an all-covered desk the new visible display can stay
      paused until a later notice: fix round, find whether pf1 caused it and fix if a user would see a blank screen.
-     Noticed 2 (handlers on frames queued before the first callback): 3.1.1. After: re-record the Meadow's golden cases for lm (approved).
+     Noticed 2 (handlers on frames queued before the first callback): 3.1.1.
+     Fix round: perf-pf1 @ f23e782 (finding 1 fixed: a covered first frame pauses that display alone; noticed 1 was
+     pre-existing, a user would see a black new display, fixed: `screensChanged` sets the aggregate; checks fail on
+     the old code; golden identical to 2f74775's run; 326 checks GPU, 302 without). Manager: golden quick identical,
+     302 without the GPU. Test copy built from f23e782 for the live check with the director. After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
