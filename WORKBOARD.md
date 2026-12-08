@@ -78,9 +78,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      editing and working". Sprints: `docs/plans/2026-11-30-lean-sprints.md`, briefs `briefs/l1.md`–`l6.md`
      (golden frames; Meadow pilot; card and welcome; engine, Ocean, Web; updates, wallpaper, settings; the rest and
      the ledger). The director, 2026-12-07: "go" (sprint 1).
-   - l1, golden frames, timelines, CI pin (`briefs/l1.md`): building again 2026-12-08 (the director: "resume"; held
-     2026-12-07 for an After Effects render at lean-l1 @ 6d60bf8, before the proof runs), one Claude builder on `lean-l1` from
-     perf-e1 @ 706d418. Then one Codex review, which also covers e1 (`origin/meadow-3.1...706d418`).
+   - l1, golden frames, timelines, CI pin (`briefs/l1.md`): built, lean-l1 @ 7550afe (done with concerns: +896 lines of
+     tools and checks against ~+300, no app code; 486 cases, 16,777 frames, full 235 s, identical three times; 357
+     checks, selftest 0 failed; CI on 6.3.3 not yet seen). Held 2026-12-07 for the director's render, resumed
+     2026-12-08. In review: one Codex review (`review-l1`), which also covers e1 (`origin/meadow-3.1...706d418`).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
