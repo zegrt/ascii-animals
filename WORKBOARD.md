@@ -221,6 +221,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 6. Released (the director: "go", 2026-12-08): PR #10 merged into main @ 68ebd3f (app files identical to afbd346);
    tag v3.1; the release workflow passed; releases/latest is v3.1 with the DMG and the zip (digest present) and the
    CHANGELOG notes. The director's own 3.0.1 updated to 3.1 live (the director: "updated", 2026-12-08). 3.1 done.
+7. Cleanup (the director: "ok cleanup", 2026-12-08): every branch not merged into main kept as a tag `archive/<name>`
+   at its tip (53; 44 on GitHub, 9 local only because their commits were never pushed and one holds local paths);
+   the r3 privacy proof's uncommitted setup saved as `archive/r3-privacy-proof`. Removed: 46 worktrees, 65 GitHub
+   branches (PRs #9 and #1 closed with a note), 183 local branches. Left: main. A SHA this board cites on a removed
+   branch is reachable from main or from its archive tag.
 
 ## With the director
 
