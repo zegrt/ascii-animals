@@ -155,6 +155,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      a, b, c), with a test copy built from lean-final. The director, 2026-12-08: "1. now 2. if that is best
      only". meadow-3.1 fast-forwarded to lean-final @ 84e5a6c (PR #10 follows). Session running now: test copy built
      from 84e5a6c (`build/ASCII Animals Test.app` in the lean-final worktree); the director's apps not running; AC power.
+     Results (built-in display only, 3024×1964 at 120 Hz; the system wallpaper is an Aerial, moving): baseline,
+     desktop covered 1.31%; covered by the director's window, the test copy reported paused, 0 frames (question a,
+     for a plain window). Desktop shown, no app: WindowServer 46.4% (the Aerial; Finder ~25% too). Meadow 30 fps full:
+     app 5.6%, WindowServer 49.2%, 164 MB; quarter area: app 4.75%, WindowServer 43.4%, 108 MB. So the Aerial seems to
+     keep animating under our window; our own added cost is within the noise. energy.sh fixed on lean-final @ 2f74775
+     (a live run's label ended the script silently under set -e).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
