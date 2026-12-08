@@ -206,14 +206,18 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      `docs/research/2026-12-08-live-wallpaper-energy/report.md` with its notes. Nothing dispatched from it.
    - Scope frozen (the director, 2026-12-08: "ok" to "freeze and ship"): performance work ends. Covered cost is ~0;
      the visible cost (~11 points on a ~54-point desktop) is the motion itself. meadow-3.1 @ b3b9b8e is 3.1.
-5. Release notes and the 3.1.1 list (manager, now).
+5. Release notes and the 3.1.1 list. Done: the Fixes line (the director: ok) @ 7226c8d; the version 3.1, build 9
+   @ afbd346 (it still said 3.0.1). Double-check at afbd346: 326 checks passed; golden full identical (17,677 frames,
+   34 snapshots); the release build and package; the update zip passes 3.0.1's rules (identifier, version 3.1 newer
+   than 3.0.1, strict signature on both architectures). The director's calls (2026-12-08): the card look shown as
+   pictures; the separate-account check left to users; the OTA check: 3.0.1 to 3.1 live on the director's own copy
+   after publishing; 3.1's own updater (changed since 3.0.1) is offered as a local rehearsal.
 
 ## With the director
 
 - The notification banner re-test on r1b's test copy (`build/ASCII Animals Test.app` in its worktree; say "ready").
 - One live session on the joined test copy: the card, the welcome, Report a Problem's text (then Cancel), the
   "couldn't restart" message if it can be shown safely.
-- The wallpaper check on a separate macOS account, with "Show on all Spaces" and an upgrade from 3.0.
 - The release go, then merge, tag and publish.
 
 ## 3.1.1 (from the history file)
