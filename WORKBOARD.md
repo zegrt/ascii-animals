@@ -137,6 +137,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      Small task for the manager.
    - lm, the Meadow judged by eye (`briefs/lm.md`): building, one Claude builder on `lean-lm` from lean-l3 @ 89e83ce.
      Then one Codex review (user-facing findings only to the fix round); then films for the director.
+     Built: lean-lm @ f0d9274 (done with concerns: Meadow 5,540 → 5,210 against ≤4,600, its checks 1,704 → 1,245;
+     CPU slightly down; the 60 s table matches before and after on four seeds; Ocean, Web and timelines identical,
+     a few Meadow frames differ; 322 checks GPU, 299 without). Noticed: with the per-area count on (as the app runs),
+     89e83ce fails two kept checks on some seeds (a leaver stuck off screen after a relayout; a gap corner crossed).
+     Pushed; CI-only draft PR. In review: one Codex review (`review-lm`).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
