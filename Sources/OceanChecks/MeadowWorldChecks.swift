@@ -320,7 +320,7 @@ private func meadowClicksCallOneAtATime() throws {
         }
     }
     try expect(w.flowers.all.count > before, "no click bloomed a flower")
-    try expect(w.flowers.clickedOpen <= w.tuning.clickLimit, "\(w.flowers.clickedOpen) clicked flowers open, limit \(w.tuning.clickLimit)")
+    try expect(w.flowers.clickedOpen <= 12, "\(w.flowers.clickedOpen) clicked flowers open, limit 12")
     try expect(finite(w), "not finite after clicks")
     try expect(maxCalled <= 1, "\(maxCalled) butterflies called at once")
 }

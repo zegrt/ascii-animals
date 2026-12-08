@@ -50,7 +50,7 @@ extension MeadowWorld {
         guard !screens.isEmpty else { return nil }
         let diag = screens[screen(near: b.x, b.y)].diag
         let sr = spanRef(b)
-        let range: Double = tuning.sense * sr
+        let range: Double = MeadowTuning.sense * sr
         let hx = cos(b.heading), hy = sin(b.heading)
         var tot = 0.0
         candFlower.removeAll(keepingCapacity: true)
@@ -82,10 +82,10 @@ extension MeadowWorld {
 
     /// `visitChance`, `baskChance` (html:1493–1494).
     func visitChance(_ b: Butterfly) -> Double {
-        tuning.visits * (tuning.hunger > 0.005 ? clamp(0.2 + 1.6 * (1 - b.energy), 0.2, 1.8) : 1)
+        MeadowTuning.visits * (MeadowTuning.hunger > 0.005 ? clamp(0.2 + 1.6 * (1 - b.energy), 0.2, 1.8) : 1)
     }
     func baskChance(_ b: Butterfly) -> Double {
-        tuning.bask * (tuning.warmth > 0.005 ? clamp(0.45 + 1.4 * (1 - b.warmth), 0.45, 1.8) : 1)
+        MeadowTuning.bask * (MeadowTuning.warmth > 0.005 ? clamp(0.45 + 1.4 * (1 - b.warmth), 0.45, 1.8) : 1)
     }
 
     /// `chooseNext` (html:1498–1513): on arrival, a flower visit, a bask on open ground, or travel on.
@@ -131,7 +131,7 @@ extension MeadowWorld {
         // A pointer off the screens (in a gap, say) is never landed on.
         if !pointerHas || screens.isEmpty || !onScreens(pointerX, pointerY) { pointerStill = 0; return }
         pointerStill += dt
-        if !tuning.cursorLand || pointerStill < tuning.holdTime || cursorCd > 0 { return }
+        if !tuning.cursorLand || pointerStill < MeadowTuning.holdTime || cursorCd > 0 { return }
         for b in flies where b.goal == .cursor || b.state == .cursor { return }
         let diag = screens[screen(near: pointerX, pointerY)].diag
         var tot = 0.0
@@ -281,7 +281,7 @@ extension MeadowWorld {
             for (i, k) in FlowerKind.allCases.enumerated() {
                 let x: Double = s.minX + W * (0.14 + 0.24 * Double(i % 4)), y: Double = s.minY + H * (i < 4 ? 0.28 : 0.72)
                 var f = flowers.make(k, x: x, y: y, grown: true, rng: simRandom)
-                f.radius = k.spec.r * S * tuning.flowerSize * 1.05
+                f.radius = k.spec.r * S * MeadowTuning.flowerSize * 1.05
                 list.append(f)
             }
             flowers.showOnly(list)

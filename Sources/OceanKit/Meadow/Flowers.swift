@@ -120,10 +120,6 @@ public final class Flowers {
     public let breeze: Breeze
     public private(set) var terrain: Terrain
     public private(set) var cell: CGSize
-    /// The director's settings; put right on every write (finite and inside each slider's range).
-    public var tuning: MeadowTuning {
-        didSet { tuning = tuning.sanitized() }
-    }
     /// The last flower id given (`flowerId`, html:780): every made flower takes one, kept or not, as the sketch's.
     public private(set) var lastId = 0
     /// Patches the last planting laid out.
@@ -152,11 +148,10 @@ public final class Flowers {
     private var cw: Double { MeadowTuning.Unit.cellWidth(Double(cell.width)) }
     private static let sparkCapacity = MeadowTuning.Clicks.sparkBuffer
 
-    public init(terrain: Terrain, cell: CGSize, breeze: Breeze, tuning: MeadowTuning = .director) {
+    public init(terrain: Terrain, cell: CGSize, breeze: Breeze) {
         self.terrain = terrain
         self.cell = cell
         self.breeze = breeze
-        self.tuning = tuning.sanitized()
         sparks.reserveCapacity(Flowers.sparkCapacity)
     }
 
@@ -196,7 +191,7 @@ public final class Flowers {
     /// in the sketch's order, and takes the next id.
     public func make(_ kind: FlowerKind, x: Double, y: Double, grown: Bool, rng: MeadowRandom) -> Flower {
         let K = kind.spec
-        let size: Double = K.r * unit * tuning.flowerSize
+        let size: Double = K.r * unit * MeadowTuning.flowerSize
         let R0: Double = size * rng.range(MeadowTuning.Flowers.sizeLow, MeadowTuning.Flowers.sizeHigh)
         lastId += 1
         let id = lastId
@@ -251,7 +246,7 @@ public final class Flowers {
         }
         var f = Flower(id: id, kind: kind, x: x, y: y, radius: R0, turn: turn, seed: seed, age: grown ? 1 : 0,
                        petals: petals, f0: f0, leaves: leaves, florets: florets, clicked: !grown,
-                       sizeK: tuning.flowerSize * unit, reach: 0)
+                       sizeK: MeadowTuning.flowerSize * unit, reach: 0)
         f.reach = reach(of: f)
         f.rootX = x
         f.rootY = y
@@ -358,7 +353,7 @@ public final class Flowers {
             let rx = Double(r.minX), ry = Double(r.minY), W = Double(r.width), H = Double(r.height)
             guard W.isFinite && H.isFinite && rx.isFinite && ry.isFinite && W > 0 && H > 0 && (rx + W).isFinite && (ry + H).isFinite
             else { continue }
-            let perArea: Double = W * H / (F.patchArea * unit * unit) * tuning.density
+            let perArea: Double = W * H / (F.patchArea * unit * unit) * MeadowTuning.density
             let count = Int(min(Double(F.maxPatches), max(1, MeadowMath.round(perArea))))
             for _ in 0..<count {
                 var best = SIMD2<Double>(rx + W / 2, ry + H / 2)
@@ -379,7 +374,7 @@ public final class Flowers {
                 let kind = pickKind(rng)
                 let K = kind.spec
                 let n = rng.int(K.perPatch.lowerBound, K.perPatch.upperBound)
-                let spread: Double = K.r * unit * tuning.flowerSize * (F.patchSpread + F.patchSpreadPerBloom * Double(n))
+                let spread: Double = K.r * unit * MeadowTuning.flowerSize * (F.patchSpread + F.patchSpreadPerBloom * Double(n))
                 for _ in 0..<n {
                     for _ in 0..<F.bloomTries {
                         let a = rng.range(0, TAU)
@@ -433,7 +428,7 @@ public final class Flowers {
         var longest = 0.0
         for k in FlowerKind.allCases {
             let K = k.spec
-            let R: Double = K.r * unit * tuning.flowerSize * F.sizeHigh
+            let R: Double = K.r * unit * MeadowTuning.flowerSize * F.sizeHigh
             var leaf: Double = F.reachHead
             switch K.rosette {
             case let .ring(_, _, _, length, _, _): leaf = max(leaf, Flowers.top(length))
@@ -539,8 +534,8 @@ public final class Flowers {
     /// `nodFlower` (html:1532–1536): an impulse to the head along (dx, dy), peaking near 0.12 R × size × k. A
     /// landing nods with k 1 along the butterfly's way, a take-off with k 0.5 back.
     public func nod(id: Int, dx: Double, dy: Double, size: Double, k: Double) {
-        guard tuning.nod > 0, let i = index(of: id), dx.isFinite, dy.isFinite, size.isFinite, k.isFinite else { return }
-        let v: Double = MeadowTuning.Clicks.landingNod * all[i].radius * size * TAU * all[i].f0 * tuning.nod * k
+        guard MeadowTuning.nod > 0, let i = index(of: id), dx.isFinite, dy.isFinite, size.isFinite, k.isFinite else { return }
+        let v: Double = MeadowTuning.Clicks.landingNod * all[i].radius * size * TAU * all[i].f0 * MeadowTuning.nod * k
         all[i].vx += dx * v
         all[i].vy += dy * v
     }
@@ -640,10 +635,10 @@ public final class Flowers {
             dx /= d
             dy /= d
         }
-        if tuning.nod > 0 {
+        if MeadowTuning.nod > 0 {
             let swung: Double = (all[i].ox * all[i].ox + all[i].oy * all[i].oy).squareRoot()
             let room: Double = clamp(1 - swung / (MeadowTuning.Flowers.swingLimit * all[i].radius), C.touchLeast, 1)
-            let v: Double = C.touchNod * all[i].radius * TAU * all[i].f0 * tuning.nod * room
+            let v: Double = C.touchNod * all[i].radius * TAU * all[i].f0 * MeadowTuning.nod * room
             all[i].vx += dx * v
             all[i].vy += dy * v
         }
@@ -686,7 +681,7 @@ public final class Flowers {
     /// `limitClicked` (html:941–944): beyond the limit, the oldest clicked flowers close and fade.
     public func limitClicked() {
         var open = clickedOpen
-        while open > tuning.clickLimit {
+        while open > MeadowTuning.clickLimit {
             var oldest = -1
             for i in all.indices where all[i].clicked && !all[i].fading {
                 if oldest < 0 || all[i].id < all[oldest].id { oldest = i }
@@ -812,7 +807,7 @@ public final class Flowers {
     /// `sizeFlower` (html:853–860): a clicked flower follows the flower size and the cell, scaled from the size it was
     /// made at.
     private func resize(index i: Int) {
-        let now: Double = tuning.flowerSize * unit
+        let now: Double = MeadowTuning.flowerSize * unit
         let k: Double = now / all[i].sizeK
         guard k.isFinite && k > 0 && abs(k - 1) >= 1e-9 else { return }
         all[i].radius *= k

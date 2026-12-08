@@ -549,7 +549,7 @@ struct MeadowFrame {
         bright = Double(t.brightness)
         calm = bright < 1
         tuning = world.tuning
-        sparkleRate = tuning.sparkle * (calm ? 0.35 : 1)
+        sparkleRate = MeadowTuning.sparkle * (calm ? 0.35 : 1)
         simT = world.time
         paintCount = p.paintCount
         viewPaints = v.paints
@@ -718,7 +718,7 @@ struct MeadowFrame {
     /// `buildGround` (html:2523–2543), cached per screen; rebuilt when the screen, cell, theme, Calm or the green
     /// and grass settings change.
     mutating func buildGround() {
-        let green = tuning.green, grassAmt = tuning.grass
+        let green = MeadowTuning.green, grassAmt = MeadowTuning.grass
         if v.built && v.cols == cols && v.rows == rows && v.cw == cw && v.ch == ch && v.light == LIGHT && v.bright == bright
             && v.green == green && v.grass == grassAmt && v.unit == S { return }
         v.built = true
@@ -792,9 +792,9 @@ struct MeadowFrame {
     /// `drawGround` (html:2545–2571): the grass marks that ripple and lie over in the gusts, then the motes.
     mutating func drawGround() {
         let b = world.breeze
-        let grassAmt = min(1.4, tuning.grass)
-        farPush(tuning.depth)
-        let ref: Double = max(1, 26 * S * max(0.3, tuning.breeze))
+        let grassAmt = min(1.4, MeadowTuning.grass)
+        farPush(MeadowTuning.depth)
+        let ref: Double = max(1, 26 * S * max(0.3, MeadowTuning.breeze))
         let gr = PlantInk.grass, st = PlantInk.stirred
         let pg = PlantInk.paperGrass, pz = PlantInk.paperGrassStirred
         let airN = painter.airCount

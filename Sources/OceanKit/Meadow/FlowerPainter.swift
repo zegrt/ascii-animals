@@ -60,7 +60,7 @@ extension MeadowFrame {
 
     /// Every flower, recorded or replayed.
     mutating func drawFlowers() {
-        let sparkleK: Double = 1 / (1 + tuning.depth)
+        let sparkleK: Double = 1 / (1 + MeadowTuning.depth)
         let vx1: Double = ox + Double(cols) * cw, vy1: Double = oy + Double(rows) * ch
         // A recording has at most 3 writes a cell (a block, a glyph and a shade) over the box its reach covers.
         let reachB: Double = world.flowers.reachBound
@@ -90,7 +90,7 @@ extension MeadowFrame {
             }
             // Replay, pushed back with the meadow; a flower being fed comes forward a little (html:1203–1205).
             INK_K = fk
-            farPush(tuning.depth * (1 - 0.45 * f.lift))
+            farPush(MeadowTuning.depth * (1 - 0.45 * f.lift))
             let accK: Double = 0.03 * sparkleK * sparkleRate, fleckK: Double = 0.05 * sparkleK * sparkleRate
             // The blocks' colours pushed back once for this push, not on every replay (the same `far`, kept as the
             // block stores it, in the record's shimmer words). A glyph's is pushed back as it is replayed: it is
@@ -244,7 +244,7 @@ extension MeadowFrame {
                 }
                 // The head's shadow on the leaves and ground.
                 let sd = hypot(px - sx, py - sy)
-                let shadowK: Double = sd < sRad ? 0.55 * tuning.shadow * MeadowMath.smooth(sRad, f.radius * grow * 0.5, sd) : 0
+                let shadowK: Double = sd < sRad ? 0.55 * MeadowTuning.shadow * MeadowMath.smooth(sRad, f.radius * grow * 0.5, sd) : 0
                 if leafGrow > 0 {
                     leafSample(f, (px - f.x) / leafGrow, (py - f.y) / leafGrow)
                     if fh.hit != 0 && LIGHT {
@@ -445,7 +445,7 @@ extension MeadowFrame {
     /// `leafSample` (html:1142–1191): the leaves under a bloom at offset (dx, dy) from its foot.
     mutating func leafSample(_ f: Flower, _ dx: Double, _ dy: Double) {
         fh.hit = 0
-        let amt = tuning.leaves
+        let amt = MeadowTuning.leaves
         if amt <= 0 { return }
         let P = PlantInk.self
         var i = f.leaves.count - 1

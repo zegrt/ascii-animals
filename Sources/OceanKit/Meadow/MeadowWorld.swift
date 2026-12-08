@@ -27,13 +27,7 @@ public final class MeadowWorld {
     public private(set) var terrain: Terrain
     public private(set) var cell: CGSize
     /// The director's settings, put right on every write.
-    public var tuning: MeadowTuning {
-        didSet {
-            tuning = tuning.sanitized()
-            breeze.tuning = tuning
-            flowers.tuning = tuning
-        }
-    }
+    public var tuning: MeadowTuning
     /// The most butterflies this scene holds with `areaCount` on: `MeadowTuning.areaCountLimit`, or this screen's
     /// share of it when each screen of the desk is its own scene (`MeadowTuning.areaCountShares`; 0 once the 12 are
     /// all placed on other screens). A new limit takes effect at the next `syncFlies`.
@@ -94,15 +88,15 @@ public final class MeadowWorld {
     /// `start`, html:3033–3038).
     public init(terrain: Terrain, cell: CGSize, tuning: MeadowTuning = .director, seed: Int32,
                 countLimit: Int = MeadowTuning.areaCountLimit, room: (() -> Int)? = nil) {
-        let t = tuning.sanitized()
+        let t = tuning
         self.tuning = t
         self.countLimit = max(0, countLimit)
         self.room = room
         self.terrain = terrain
         self.cell = cell
         let usable = MeadowWorld.usable(terrain) ? terrain : Terrain(rects: [])
-        breeze = Breeze(terrain: usable, cell: cell, tuning: t)
-        flowers = Flowers(terrain: usable, cell: cell, breeze: breeze, tuning: t)
+        breeze = Breeze(terrain: usable, cell: cell)
+        flowers = Flowers(terrain: usable, cell: cell, breeze: breeze)
         let streams = MeadowRandom.pair(seed: seed)
         simRandom = streams.sim
         inputRandom = streams.input
@@ -350,12 +344,12 @@ public final class MeadowWorld {
     // ── sizes (html:1296–1313) ──
 
     /// `boldOf` (html:1296).
-    @inline(__always) func bold(_ b: Butterfly) -> Double { 1 + b.boldU * 0.4 * tuning.boldness }
+    @inline(__always) func bold(_ b: Butterfly) -> Double { 1 + b.boldU * 0.4 * MeadowTuning.boldness }
     /// `spanRef` (html:1298): the wingspan the flight's distances use, pt.
     @inline(__always) func spanRef(_ b: Butterfly) -> Double { b.sp.span * 13 * S * b.size * 0.6 }
     /// `depthScale` (html:2016).
     @inline(__always) public func depthScale(_ z: Double) -> Double {
-        let lo = tuning.sizeLow, hi = max(tuning.sizeLow, tuning.sizeHigh)
+        let lo = MeadowTuning.sizeLow, hi = max(MeadowTuning.sizeLow, MeadowTuning.sizeHigh)
         return lo * pow(hi / lo, z)
     }
     /// `drawReach` (html:1300).
@@ -493,7 +487,7 @@ public final class MeadowWorld {
         b.heading = a
         b.turn = 0
         b.jink = 0
-        let v: Double = b.sp.cruise * S * tuning.speed
+        let v: Double = b.sp.cruise * S * MeadowTuning.speed
         b.ux = cos(a) * v
         b.uy = sin(a) * v
         pickWaypoint(b)
@@ -844,7 +838,7 @@ public final class MeadowWorld {
         let r = flowers.click(x: x, y: y, rng: rng)
         guard case .bloomed(let id, _) = r else { return }
         for b in flies where b.called && b.state == .approach { return }
-        if time - answerAt < tuning.answerGap { return }
+        if time - answerAt < MeadowTuning.answerGap { return }
         var best: Butterfly? = nil
         var bd = 1e9
         for b in flies where b.state == .fly && !b.leaving && !b.entering && b.wait <= 0 {

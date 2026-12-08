@@ -16,10 +16,10 @@ private struct MeadowRig {
     let sim: MeadowRandom
     let input: MeadowRandom
 
-    init(_ terrain: Terrain, cell: Double, seed: Int32, tuning: MeadowTuning = .director, plant: Bool = true) {
+    init(_ terrain: Terrain, cell: Double, seed: Int32, plant: Bool = true) {
         let size = CGSize(width: cell, height: (cell * 1.45).rounded())
-        breeze = Breeze(terrain: terrain, cell: size, tuning: tuning)
-        flowers = Flowers(terrain: terrain, cell: size, breeze: breeze, tuning: tuning)
+        breeze = Breeze(terrain: terrain, cell: size)
+        flowers = Flowers(terrain: terrain, cell: size, breeze: breeze)
         let streams = MeadowRandom.pair(seed: seed)
         sim = streams.sim
         input = streams.input
@@ -471,8 +471,7 @@ private func meadowSameSeedSameMeadow() throws {
 }
 
 private func meadowStirHalfLifeAndLocal() throws {
-    let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 1,
-                        tuning: { var t = MeadowTuning(); t.breeze = 0; return t }(), plant: false)
+    let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 1, plant: false)
     rig.breeze.stir(800, 500, 100, 0)
     let start = rig.breeze.sample(800, 500).pointerX
     // ln 2 / 1.6 ≈ 0.433 s: 26 steps is 0.4333 s.
@@ -754,12 +753,6 @@ private func meadowDownwashOnlyUnderLowButterflies() throws {
                "a flutter washes \(flutter), the flight \(flight): not 300 to 520")
     let reach: Double = f.breeze.sample(600 + span + 2 * f.breeze.spacing, 400).x - f.breeze.sample(600 + span + 2 * f.breeze.spacing, 400).landedX
     try expect(reach == 0, "a flutter reached past its span")
-    var still = MeadowTuning()
-    still.downwash = 0
-    let h = MeadowRig(Terrain.single(width: 1200, height: 800), cell: 13, seed: 3, tuning: still, plant: false)
-    h.breeze.flutter(x: 600, y: 400, sinStroke: 1, span: span)
-    h.breeze.downstroke(x: 600, y: 400, z: 0, sinStroke: 1, span: span)
-    try expect(washMax(h.breeze) == 0, "downwash 0 still washed")
 }
 
 private func meadowWindPeaksAtTheSketchSpeed() throws {
@@ -844,7 +837,7 @@ private func meadowNoFlowerInAGap() throws {
     for (li, rects) in layouts.enumerated() {
         let terrain = Terrain(rects: rects)
         for seed in Int32(1)...Int32(24) {
-            let rig = MeadowRig(terrain, cell: 13, seed: seed, tuning: { var t = MeadowTuning(); t.density = 3; return t }())
+            let rig = MeadowRig(terrain, cell: 13, seed: seed)
             for f in rig.flowers.all {
                 if let why = standsOwn(f, terrain) {
                     throw CheckFailure(detail: "layout \(li) seed \(seed): flower \(f.id) of screen \(f.screen) at (\(f.x), \(f.y)) \(why)")
@@ -890,10 +883,9 @@ private func meadowNoFlowerInAGap() throws {
 }
 
 private func meadowNoOverlapAndPatchesFollowArea() throws {
-    let sizes: [(Double, Double, Double)] = [(1440, 900, 0.85), (2560, 1440, 0.85), (2560, 1440, 2.5), (800, 500, 0.2), (3000, 300, 1)]
+    let sizes: [(Double, Double, Double)] = [(1440, 900, 0.85), (2560, 1440, 0.85), (800, 500, 0.85), (3000, 300, 0.85)]
     for (w, h, density) in sizes {
-        let rig = MeadowRig(Terrain.single(width: w, height: h), cell: 13, seed: 11,
-                            tuning: { var t = MeadowTuning(); t.density = density; return t }())
+        let rig = MeadowRig(Terrain.single(width: w, height: h), cell: 13, seed: 11)
         let want = max(1, Int(MeadowMath.round(w * h / 190_000 * density)))
         try expect(rig.flowers.patches == want, "\(w)x\(h) at \(density): \(rig.flowers.patches) patches, want \(want)")
         let all = rig.flowers.all
@@ -906,56 +898,16 @@ private func meadowNoOverlapAndPatchesFollowArea() throws {
         }
         for i in all.indices.dropFirst() { try expect(all[i - 1].radius <= all[i].radius, "not small first") }
     }
-    // Per screen: two screens get each its own share, and twice the density about twice the flowers.
+    // Per screen: two screens get each its own share.
     let two = Terrain(rects: [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: 1440, y: 0, width: 1920, height: 1080)])
     let r2 = MeadowRig(two, cell: 13, seed: 4)
     let want2 = Int(MeadowMath.round(1440 * 900 / 190_000 * 0.85)) + Int(MeadowMath.round(1920 * 1080 / 190_000 * 0.85))
     try expect(r2.flowers.patches == want2, "two screens: \(r2.flowers.patches) patches, want \(want2)")
-    var lo = 0, hi = 0
-    for seed in Int32(1)...Int32(10) {
-        lo += MeadowRig(Terrain.single(width: 2560, height: 1440), cell: 13, seed: seed).flowers.all.count
-        hi += MeadowRig(Terrain.single(width: 2560, height: 1440), cell: 13, seed: seed,
-                        tuning: { var t = MeadowTuning(); t.density = 1.7; return t }()).flowers.all.count
-    }
-    let ratio: Double = Double(hi) / Double(lo)
-    try expect(ratio > 1.6 && ratio < 2.2, "twice the density gives \(ratio) × the flowers")
 }
 
 private func meadowHeadSpringRings() throws {
-    // No wind: a nod rings the head at f0 with ζ 0.12.
-    var calm = MeadowTuning()
-    calm.breeze = 0
-    let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 21, tuning: calm)
-    var worstF = 0.0, worstZ = 0.0
-    for f in rig.flowers.all.prefix(6) {
-        rig.flowers.nod(id: f.id, dx: 1, dy: 0, size: 1, k: 1)
-        var xs: [Double] = []
-        for _ in 0..<600 {
-            rig.step()
-            xs.append(rig.flowers.flower(id: f.id)?.ox ?? 0)
-        }
-        // Upward zero crossings give the period; successive positive peaks the decay.
-        var ups: [Double] = []
-        var peaks: [Double] = []
-        for i in 1..<(xs.count - 1) {
-            if xs[i - 1] < 0 && xs[i] >= 0 { ups.append(Double(i - 1) + -xs[i - 1] / (xs[i] - xs[i - 1])) }
-            if xs[i] > xs[i - 1] && xs[i] >= xs[i + 1] && xs[i] > 0 { peaks.append(xs[i]) }
-        }
-        try expect(ups.count >= 4 && peaks.count >= 4, "flower \(f.id) doesn't ring")
-        let period: Double = (ups[3] - ups[0]) / 3 * meadowStep
-        let freq: Double = 1 / period
-        let decrement: Double = log(peaks[0] / peaks[3]) / 3
-        let zeta: Double = decrement / (4 * Double.pi * Double.pi + decrement * decrement).squareRoot()
-        worstF = max(worstF, abs(freq / f.f0 - 1))
-        worstZ = max(worstZ, abs(zeta - 0.12))
-        try expect(abs(freq / f.f0 - 1) < 0.05, "\(f.kind.name) rings at \(freq) Hz, f0 \(f.f0)")
-        try expect(abs(zeta - 0.12) < 0.02, "\(f.kind.name) ζ \(zeta)")
-    }
-    print("  head spring: frequency within \(String(format: "%.1f", worstF * 100)) % of f0, ζ within \(String(format: "%.3f", worstZ)) of 0.12")
-    // The strongest breeze and a stirring pointer never swing a head past 0.45 R.
-    var wild = MeadowTuning()
-    wild.breeze = 3
-    let gale = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 22, tuning: wild)
+    // The breeze and a stirring pointer never swing a head past 0.45 R.
+    let gale = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 22)
     for k in 0..<3600 {
         let t: Double = Double(k) / 60
         gale.breeze.pointerMoved(x: 800 + 700 * sin(7 * t), y: 500 + 450 * cos(5 * t))
@@ -1029,10 +981,7 @@ private func meadowClicksTouchNeverStack() throws {
 }
 
 private func meadowClickLimitAndFade() throws {
-    var t = MeadowTuning()
-    t.density = 0.2
-    t.clickLimit = 5
-    let rig = MeadowRig(Terrain.single(width: 2560, height: 1440), cell: 13, seed: 41, tuning: t)
+    let rig = MeadowRig(Terrain.single(width: 2560, height: 1440), cell: 13, seed: 41)
     var closed: [Int] = []
     rig.flowers.onClosing = { closed.append($0) }
     var bloomed: [Int] = []
@@ -1040,13 +989,13 @@ private func meadowClickLimitAndFade() throws {
     for y in stride(from: 120.0, to: 1400, by: 230) {
         for x in stride(from: 120.0, to: 2500, by: 230) {
             if case .bloomed(let id, _) = rig.flowers.click(x: x, y: y, rng: rig.input) { bloomed.append(id) }
-            try expect(rig.flowers.clickedOpen <= 5, "\(rig.flowers.clickedOpen) clicked flowers open, limit 5")
+            try expect(rig.flowers.clickedOpen <= 12, "\(rig.flowers.clickedOpen) clicked flowers open, limit 12")
             k += 1
             rig.step()
         }
     }
-    try expect(bloomed.count >= 9, "only \(bloomed.count) blooms")
-    try expect(closed == Array(bloomed.prefix(bloomed.count - 5)), "closed \(closed), bloomed \(bloomed): not oldest first")
+    try expect(bloomed.count >= 16, "only \(bloomed.count) blooms")
+    try expect(closed == Array(bloomed.prefix(bloomed.count - 12)), "closed \(closed), bloomed \(bloomed): not oldest first")
     // The newest closing fades from 1 to 0 over 2 s, then goes.
     let last = closed[closed.count - 1]
     let fade0 = rig.flowers.flower(id: last)?.fade ?? -1
@@ -1055,10 +1004,6 @@ private func meadowClickLimitAndFade() throws {
     while rig.flowers.flower(id: last) != nil && steps < 400 { rig.step(); steps += 1 }
     let expected = Int(((fade0 * 2) / meadowStep).rounded(.up))
     try expect(abs(steps - expected) <= 1, "faded in \(steps) steps, want \(expected) (2 s)")
-    // A smaller limit closes the oldest at once.
-    rig.flowers.tuning.clickLimit = 2
-    rig.flowers.limitClicked()
-    try expect(rig.flowers.clickedOpen == 2, "limit 2 leaves \(rig.flowers.clickedOpen)")
     try sparkBufferHolds()
 }
 
@@ -1105,8 +1050,7 @@ private func meadowRelayoutFadesClickedOffScreen() throws {
     let cellSize = CGSize(width: 13, height: 19)
     // Small (under 80 pt): a clicked flower left off the screen fades.
     do {
-        let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 51,
-                            tuning: { var t = MeadowTuning(); t.density = 0.2; return t }())
+        let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 51)
         var id = 0
         for x in stride(from: 1590.0, to: 1500, by: -10) {
             if case .bloomed(let i, _) = rig.flowers.click(x: x, y: 500, rng: rig.input) { id = i; break }
@@ -1147,9 +1091,7 @@ private func meadowRelayoutFadesClickedOffScreen() throws {
     }
     // A cell-only change goes through the sizing transition: a clicked flower is resized (13 → 15: × 15/13).
     do {
-        var t = MeadowTuning()
-        t.density = 0.2
-        let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 52, tuning: t)
+        let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 52)
         var id = 0
         for x in stride(from: 300.0, to: 1300, by: 50) {
             if case .bloomed(let i, _) = rig.flowers.click(x: x, y: 500, rng: rig.input) { id = i; break }
@@ -1177,9 +1119,7 @@ private func meadowRelayoutFadesClickedOffScreen() throws {
 
 /// Growth overshoots, then settles; a fed flower lights up; a visited one dims for 20–40 s and eases back.
 private func meadowGrowthLiftAndDim() throws {
-    var calm = MeadowTuning()
-    calm.breeze = 0
-    let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 81, tuning: calm)
+    let rig = MeadowRig(Terrain.single(width: 1600, height: 1000), cell: 13, seed: 81)
     let spot = openSpot(rig)
     guard case .bloomed(let id, _) = rig.flowers.click(x: spot.x, y: spot.y, rng: rig.input) else {
         throw CheckFailure(detail: "no bloom at \(spot)")
@@ -1282,15 +1222,6 @@ private func meadowFiniteOnBadInput() throws {
             try expect(r.breeze.columns * r.breeze.rows <= MeadowTuning.Stir.maxSamples, "\(name): grid too big")
         }
     }
-    // A broken tuning is put right: a value that isn't a number keeps the default (the sketch's `normalize`
-    // keeps the base's), one out of range is held to it.
-    var t = MeadowTuning()
-    t.breeze = .nan
-    t.density = .infinity
-    t.flowerSize = 9
-    t.clickLimit = -4
-    let s = t.sanitized()
-    try expect(s.breeze == 1.7 && s.density == 0.85 && s.flowerSize == 2 && s.clickLimit == 1, "sanitized \(s)")
     try meadowBoundsAtTheEntryPoints()
 }
 
@@ -1340,14 +1271,6 @@ private func meadowBoundsAtTheEntryPoints() throws {
         try expect(rig.breeze.sample(800, 400).speed.isFinite, "pace \(v): air not finite")
     }
     try expect(stroke(0.05) != stroke(1) && stroke(1.5) != stroke(1), "the pace doesn't change the stroke: the test proves nothing")
-    // Tuning written after start is put right: a NaN breeze keeps the default; a huge one is held to 3.
-    rig.breeze.tuning.breeze = .nan
-    rig.flowers.tuning.flowerSize = .infinity
-    rig.flowers.tuning.clickLimit = 1000
-    try expect(rig.breeze.tuning.breeze == 1.7 && rig.flowers.tuning.flowerSize == 1.32 && rig.flowers.tuning.clickLimit == 30,
-               "tuning after a bad write: \(rig.breeze.tuning.breeze), \(rig.flowers.tuning.flowerSize), \(rig.flowers.tuning.clickLimit)")
-    rig.breeze.tuning.breeze = 1e9
-    try expect(rig.breeze.tuning.breeze == 3, "a huge breeze wasn't held to 3")
     rig.step()
     try expect(rig.breeze.sample(700, 300).speed.isFinite, "air not finite after bad tuning writes")
     // Only the clock's tick steps: anything else is refused, the clock and fields unchanged (a pointer moved before
@@ -1434,20 +1357,12 @@ private func replaySketchFixture() throws {
     let W = num(view["width"]), H = num(view["height"]), cw = num(cell["w"])
     let seed = MeadowRandom.seed(num(d["seed"]))
     let settings = d["settings"] as? [String: Any] ?? [:]
-    var t = MeadowTuning()
-    t.breeze = num(settings["breeze"])
-    t.downwash = num(settings["downwash"])
-    t.nod = num(settings["nod"])
-    t.density = num(settings["density"])
-    t.flowerSize = num(settings["flowerSize"])
-    t.leaves = num(settings["leaves"])
-    guard let clickLimit = integer(settings["clickLimit"]) else {
-        throw CheckFailure(detail: "the fixture's clickLimit \(settings["clickLimit"] ?? "none") isn't an integer")
-    }
-    t.clickLimit = clickLimit
-    try expect(t.sanitized() == t, "the fixture's settings are out of range: \(t)")
+    // The fixture runs at the director's sliders, which are the meadow's constants now.
+    let director: [String: Double] = ["breeze": 1.7, "downwash": 1, "nod": 1, "density": 0.85, "flowerSize": 1.32, "leaves": 0.9,
+                                      "clickLimit": 12]
+    for (k, v) in director { try expect(num(settings[k]) == v, "the fixture's \(k) is \(num(settings[k])), the meadow's \(v)") }
     try expect(num(settings["timeScale"]) == 1, "the fixture runs at a time scale of \(num(settings["timeScale"]))")
-    let rig = MeadowRig(Terrain.single(width: W, height: H), cell: cw, seed: seed, tuning: t)
+    let rig = MeadowRig(Terrain.single(width: W, height: H), cell: cw, seed: seed)
 
     let trace = d["trace"] as? [[String: Any]] ?? []
     let samples = d["samples"] as? [[String: Any]] ?? []

@@ -38,11 +38,6 @@ public struct MeadowAir: Equatable, Sendable {
 /// One rule is the port's own: the way the pointer went between the last step and leaving is still stirred, by the
 /// next step (the sketch drops it: its `stirStep` returns once the pointer has gone).
 public final class Breeze {
-    /// The director's settings (the breeze and downwash sliders are read). Put right on every write (finite and
-    /// inside each slider's range).
-    public var tuning: MeadowTuning {
-        didSet { tuning = tuning.sanitized() }
-    }
     /// Seconds of simulation stepped (the sketch's `simT`).
     public private(set) var time = 0.0
     /// Steps taken.
@@ -77,8 +72,7 @@ public final class Breeze {
     private var leftFromX = 0.0, leftFromY = 0.0, leftToX = 0.0, leftToY = 0.0
     private var lastReal = OceanClock.step
 
-    public init(terrain: Terrain, cell: CGSize, tuning: MeadowTuning = .director) {
-        self.tuning = tuning.sanitized()
+    public init(terrain: Terrain, cell: CGSize) {
         layout(terrain: terrain, cell: cell)
     }
 
@@ -176,7 +170,7 @@ public final class Breeze {
         directionX = cos(dir)
         directionY = sin(dir)
         let swing: Double = W.baseMean + W.baseSwing * MeadowMath.n1(t * W.baseRate, W.baseNoise)
-        base = W.baseSpeed * unit * tuning.breeze * swing
+        base = W.baseSpeed * unit * MeadowTuning.breeze * swing
         let k: Double = exp(-MeadowTuning.Stir.decay * dt)
         // The same decay, element by element, through buffer pointers (one access per field per step, not per sample).
         Breeze.decay(&pfx, k)
@@ -288,9 +282,9 @@ public final class Breeze {
     public func downstroke(x: Double, y: Double, z: Double, sinStroke s: Double, span: Double,
                            dt: Double = OceanClock.step) {
         typealias St = MeadowTuning.Stir
-        guard dt == OceanClock.step, z.isFinite && s.isFinite && s > 0 && z < St.washBelow && tuning.downwash > 0
+        guard dt == OceanClock.step, z.isFinite && s.isFinite && s > 0 && z < St.washBelow && MeadowTuning.downwash > 0
         else { return }
-        let v: Double = St.washFlight * unit * tuning.downwash * (1 - max(0, z) / St.washBelow) * s * dt
+        let v: Double = St.washFlight * unit * MeadowTuning.downwash * (1 - max(0, z) / St.washBelow) * s * dt
         wash(x, y, v, St.washFlightRadius * span)
     }
 
@@ -298,8 +292,8 @@ public final class Breeze {
     /// the tick; any other is refused.
     public func flutter(x: Double, y: Double, sinStroke s: Double, span: Double, dt: Double = OceanClock.step) {
         typealias St = MeadowTuning.Stir
-        guard dt == OceanClock.step, s.isFinite && s > 0 && tuning.downwash > 0 else { return }
-        wash(x, y, St.washFlutter * unit * tuning.downwash * s * dt, St.washFlutterRadius * span)
+        guard dt == OceanClock.step, s.isFinite && s > 0 && MeadowTuning.downwash > 0 else { return }
+        wash(x, y, St.washFlutter * unit * MeadowTuning.downwash * s * dt, St.washFlutterRadius * span)
     }
 
     // ── sampling ──

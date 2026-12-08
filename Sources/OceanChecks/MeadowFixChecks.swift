@@ -309,26 +309,26 @@ private func openSpots(_ w: MeadowWorld, _ t: Terrain, room: Double) -> [(Double
     return out
 }
 
-/// Finding 10: with the click limit at one, 2,000 clicks alternating between two open spots before the next step
-/// keep at most `Clicks.fadingMost` fading (the review's probe kept 2,000), and the flowers never pass `most`.
+/// Finding 10: at the click limit of 12, 2,000 clicks cycling through 15 open spots, wider apart than two of the largest blooms, before the next step keep at most
+/// `Clicks.fadingMost` fading (the review's probe kept 2,000), and the flowers never pass `most`.
 private func meadowFadingFlowersBounded() throws {
     let w = MeadowWorld(terrain: oneScreen, cell: cell13, seed: 12)
-    w.tuning.clickLimit = 1
     for _ in 0..<60 { w.step(tick) }
     // Two open spots: the planted flowers cleared, the spots far apart.
     w.flowers.showOnly([])
-    let spots = [(300.0, 450.0), (1100.0, 450.0)]
+    var spots: [(Double, Double)] = []
+    for y in [150.0, 450.0, 750.0] { for x in stride(from: 160.0, through: 1280, by: 280) { spots.append((x, y)) } }
     let most = w.flowers.most
     var bloomed = 0
     for k in 0..<2000 {
-        let (x, y) = spots[k % 2]
+        let (x, y) = spots[k % spots.count]
         if case .bloomed = w.flowers.click(x: x, y: y, rng: MeadowRandom(Int32(k))) { bloomed += 1 }
         try expect(w.flowers.fadingCount <= MeadowTuning.Clicks.fadingMost, "\(w.flowers.fadingCount) fading after \(k + 1) clicks")
         try expect(w.flowers.all.count <= most, "\(w.flowers.all.count) flowers after \(k + 1) clicks, bound \(most)")
     }
     try expect(bloomed == 2000, "only \(bloomed) of the clicks bloomed")
     for _ in 0..<150 { w.step(tick) }
-    try expect(w.flowers.fadingCount == 0 && w.flowers.clickedOpen == 1, "after the fade: \(w.flowers.fadingCount) fading")
+    try expect(w.flowers.fadingCount == 0 && w.flowers.clickedOpen == 12, "after the fade: \(w.flowers.fadingCount) fading")
 }
 
 /// Finding 1: two screens painted in turn while clicks bloom and fade on both: each screen's recordings stay within

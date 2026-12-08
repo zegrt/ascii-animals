@@ -379,7 +379,7 @@ extension MeadowFrame {
         let ink = sp.inks
         let reach: Double = max(P.hs, P.hh * (sp.tailY > -9 ? 1.5 : 1.1)) + cw
         guard let (c0, c1, r0, r1) = cellBox(P.cx, P.cy, reach) else { return }
-        let depthK = min(1, tuning.depth)
+        let depthK = min(1, MeadowTuning.depth)
         let flat: Double = 0.78 + 0.28 * P.depth
         let nearK: Double = LIGHT ? 1 - 0.08 * P.depth : 1 + 0.14 * P.depth
         let dim: Double = flat + (nearK - flat) * depthK
@@ -564,7 +564,7 @@ extension MeadowFrame {
 
     /// `drawRim` (html:2374–2398): one cell of dark ink (the paper on paper) round a high butterfly.
     mutating func drawRim(_ b: Butterfly) {
-        let k: Double = min(1, 0.85 * tuning.depth) * MeadowMath.smooth(0.18, 0.72, b.z)
+        let k: Double = min(1, 0.85 * MeadowTuning.depth) * MeadowMath.smooth(0.18, 0.72, b.z)
         if k <= 0.02 || recN == 0 { return }
         rimStamp &+= 1
         if rimStamp == 0 { for i in 0..<n { rimMark[i] = 0 }; rimStamp = 1 }
@@ -608,7 +608,7 @@ extension MeadowFrame {
     /// `drawBody` (html:2400–2485): body, eyes, legs, antennae, proboscis.
     mutating func drawBody(_ world: MeadowWorld, _ b: Butterfly, _ P: WingPose, _ ink: WingInks, _ dim: Double, _ stampV: UInt32) {
         let fx = P.fx, fy = P.fy, rx = P.rx, ry = P.ry, hh = P.hh
-        let life = tuning.life
+        let life = MeadowTuning.life
         let breath: Double = b.landed ? 1 + 0.05 * min(2, life) * sin(1.6 * b.slow + Double(b.seed)) : 1
         let head: Double = 0.4 * hh, tail: Double = -0.78 * hh * breath
         let step: Double = 0.45 * min(cw, ch)
@@ -708,7 +708,7 @@ extension MeadowFrame {
 
     /// `drawShadow` (html:2487–2506).
     mutating func drawShadow(_ world: MeadowWorld, _ b: Butterfly) {
-        let k0: Double = tuning.shadow * (LIGHT ? 0.9 : 0.8) * (1 - 0.55 * b.z)
+        let k0: Double = MeadowTuning.shadow * (LIGHT ? 0.9 : 0.8) * (1 - 0.55 * b.z)
         if k0 <= 0.01 { return }
         let off: Double = b.z * 150 * S + 3 * S
         let rough: Double = b.sp.span * 13 * S * b.size * world.depthScale(0) * 0.5 * 1.6 + 2 * cw
