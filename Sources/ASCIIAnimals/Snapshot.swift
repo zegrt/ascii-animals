@@ -17,22 +17,26 @@ enum Snapshot {
     static let menuBar: CGFloat = 33
     static let accent = SIMD3<Float>(0.2, 0.5, 1)
 
-    /// Runs the flag on the command line, if there is one, and exits.
-    static func runIfAsked() {
-        let flags: [(String, (URL) -> Void)] = [("--snapshot-settings", settings(to:)),
-                                                ("--snapshot-onboarding", OnboardingController.snapshot(to:)),
-                                                ("--snapshot-whatsnew", WhatsNewCard.snapshot(to:)),
-                                                ("--snapshot-identity", IdentityProbe.run(to:)),
-                                                ("--snapshot-about", AboutWindow.snapshot(to:)),
-                                                ("--snapshot-menu", StatusMenu.snapshot(to:))]
-        let args: [String] = CommandLine.arguments
-        for (flag, render) in flags {
-            guard let i = args.firstIndex(of: flag), i + 1 < args.count else { continue }
+    /// A snapshot run draws its flag and exits, a malformed one exits with an error; anything else returns.
+    static func runIfAsked(_ command: LaunchCommand) {
+        let renders: [String: (URL) -> Void] = ["--snapshot-settings": settings(to:),
+                                                "--snapshot-onboarding": OnboardingController.snapshot(to:),
+                                                "--snapshot-whatsnew": WhatsNewCard.snapshot(to:),
+                                                "--snapshot-identity": IdentityProbe.run(to:),
+                                                "--snapshot-about": AboutWindow.snapshot(to:),
+                                                "--snapshot-menu": StatusMenu.snapshot(to:)]
+        func refuse(_ why: String) -> Never {
+            FileHandle.standardError.write(Data("refused: \(why)\n".utf8))
+            exit(1)
+        }
+        switch command {
+        case .launch, .uninstall: return
+        case .refuse(let why): refuse(why)
+        case .snapshot(let flag, let path):
+            guard let render = renders[flag] else { refuse("no snapshot \(flag)") }
             // The energy-test copy writes only inside its folder: anything else is refused before it draws.
-            guard let out = Launch.snapshotOutput(args[i + 1]) else {
-                let folder: String = Launch.testFolder?.path ?? "?"
-                FileHandle.standardError.write(Data("refused: the energy-test copy writes snapshots only inside \(folder) (got \(args[i + 1]))\n".utf8))
-                exit(1)
+            guard let out = Launch.snapshotOutput(path) else {
+                refuse("the energy-test copy writes snapshots only inside \(Launch.testFolder?.path ?? "?") (got \(path))")
             }
             NSApp.setActivationPolicy(.prohibited)
             render(out)
@@ -48,10 +52,10 @@ enum Snapshot {
         if let rep = capture(view, style: [.titled]) { try? rep.representation(using: .png, properties: [:])?.write(to: url) }
     }
 
-    /// This copy's saved settings (the bare binary's own, empty) with the snapshot's habitat and look, and
+    /// The defaults (never this copy's saved settings) with the snapshot's habitat and look, and
     /// `ASCII_ANIMALS_SNAPSHOT_BUTTERFLIES=monarch,white:7` the Meadow's species and count (a Custom line-up). Never saved.
     static func store() -> SettingsStore {
-        var s = SettingsStore().settings
+        var s = OceanKit.Settings.defaults
         if let habitat { s.habitat = habitat }
         if light { s.appearance = .light }
         if let b = env["ASCII_ANIMALS_SNAPSHOT_BUTTERFLIES"] {
@@ -62,9 +66,9 @@ enum Snapshot {
         return SettingsStore(transient: s)
     }
 
-    /// `ASCII_ANIMALS_SNAPSHOT_ARRIVAL=before-3.1|3.1`, else what a launch would decide from what is saved (read only).
+    /// `ASCII_ANIMALS_SNAPSHOT_ARRIVAL=before-3.1|3.1`, else a new user's (nothing saved is read).
     static func arrival() -> Arrival {
-        env["ASCII_ANIMALS_SNAPSHOT_ARRIVAL"].flatMap(Arrival.init(rawValue:)) ?? SettingsStore.arrival(keep: false)
+        env["ASCII_ANIMALS_SNAPSHOT_ARRIVAL"].flatMap(Arrival.init(rawValue:)) ?? .since31
     }
 
     static func renderer() throws -> OceanRenderer {

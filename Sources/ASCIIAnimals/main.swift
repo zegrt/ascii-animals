@@ -229,11 +229,13 @@ sigterm.resume()
 
 let app = NSApplication.shared
 
-Snapshot.runIfAsked()
+// A snapshot draws (or a malformed one is refused) and exits before anything else (`LaunchCommand`).
+let command: LaunchCommand = LaunchCommand.parse(CommandLine.arguments)
+Snapshot.runIfAsked(command)
 
 // `ASCIIAnimals --uninstall [--yes]`: scripted removal (Tools/uninstall.sh).
 // A running copy is asked to quit first so it puts the wallpaper back.
-if CommandLine.arguments.contains("--uninstall") {
+if case .uninstall(let yes) = command {
     guard Launch.plan.offersUninstall else {
         print("The energy-test copy has no uninstaller; Tools/energy.sh removes what it made.")
         exit(1)
@@ -245,7 +247,7 @@ if CommandLine.arguments.contains("--uninstall") {
             for _ in 0..<50 where !other.isTerminated { Thread.sleep(forTimeInterval: 0.1) }
         }
     }
-    if CommandLine.arguments.contains("--yes") || Uninstaller.confirm() {
+    if yes || Uninstaller.confirm() {
         let renderer = MTLCreateSystemDefaultDevice().flatMap { try? OceanRenderer(device: $0) }
         let wp = renderer.flatMap { SystemWallpaper(renderer: $0) }
         let problems = Uninstaller.run(app: nil, wallpaper: wp)

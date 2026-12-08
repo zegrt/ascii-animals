@@ -6,7 +6,7 @@ import OceanKit
 enum Launch {
     static let identity = AppIdentity(bundleID: Bundle.main.bundleIdentifier)
     /// A `--snapshot-*` run (a probe or a picture): never a launch energy.sh made, so it never carries a launch id.
-    static let snapshotRun: Bool = CommandLine.arguments.contains { (a: String) -> Bool in a.hasPrefix("--snapshot-") }
+    static let snapshotRun: Bool = CommandLine.arguments.contains { (a: String) -> Bool in a.hasPrefix(LaunchCommand.snapshotPrefix) }
     static let plan = LaunchPlan(identity: identity, environment: launchEnvironment)
 
     /// The environment the plan reads; a snapshot run drops the launch id, so its log lines never pass as a live

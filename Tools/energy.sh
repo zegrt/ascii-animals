@@ -46,7 +46,8 @@
 # (nothing launched, quit or sampled); with it, ENERGY_TEST_DOMAIN=local.ascii-animals.energy-test.<word> picks a
 # throwaway domain in the test namespace, ENERGY_DRY_SLEEP=<s> idles with the domain written (a Ctrl-C test), and
 # ENERGY_DRY_COUNT=<n> stands in for the count the director picks while calibrating. `ENERGY_DRY=1 Tools/energy.sh
-# selftest` runs the parsers on canned input.
+# selftest` runs the parsers on canned input; `ENERGY_DRY=1 Tools/energy.sh card-log <log> <pid> <launch>` prints what
+# the preview reads from a log (OceanChecks feeds it the app's own EnergyLog lines).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -141,6 +142,7 @@ case "$MODE" in
   preview) [ $# = 1 ] || usage ;;
   calibrate) [ $# -le 2 ] || usage; HABITAT=meadow; FPS=30; SETTING=30; COUNT="${2:-}" ;;
   status|recover|selftest) [ $# = 1 ] || usage ;;
+  card-log) [ $# = 4 ] || usage ;;
   *) usage ;;
 esac
 [ -z "$AREA" ] || [ "$MODE" = measure ] || die "--area quarter is for a habitat or covered run"
@@ -154,7 +156,7 @@ if [ -n "$COUNT" ]; then
   [ "$HABITAT" = meadow ] || die "a count is for the Meadow only"
 fi
 [ "$DRY" = 1 ] && [ "$MODE" = baseline ] && die "a dry run has nothing to measure; baseline is live only"
-[ "$MODE" = selftest ] && [ "$DRY" != 1 ] && die "selftest is a dry-run hook: ENERGY_DRY=1"
+case "$MODE" in selftest|card-log) [ "$DRY" = 1 ] || die "$MODE is a dry-run hook: ENERGY_DRY=1" ;; esac
 
 utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -588,6 +590,15 @@ confirm_seen() {
     case "$a" in seen) return 0 ;; no) echo "not seen" >&2; return 1 ;; *) echo "  seen or no, please" >&2 ;; esac
   done
 }
+
+# ---- card-log (dry): the card's lines in log $2 for pid $3 and launch $4, as the preview reads them; writes nothing ----
+
+if [ "$MODE" = card-log ]; then
+  if card_shown "$2" "$3" "$4"; then echo "shown: yes"; else echo "shown: no"; fi
+  echo "drawn: $(card_drawn "$2" "$3" "$4")"
+  echo "closed: $(card_closed "$2" "$3" "$4")"
+  exit 0
+fi
 
 # ---- selftest (dry): the parsers on canned input; touches nothing outside its scratch ----
 

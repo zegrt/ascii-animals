@@ -37,7 +37,7 @@ render() { # $1 folder, then OceanTool's flags: every group at once
 }
 # The app's own pictures (the card, the welcome, Settings, About) and the menu's outline, each a case name, its
 # environment and its flag. The bare binary draws them offscreen and exits: no window is shown, the hand-over is off,
-# and it reads its own empty defaults (never the app's). Bound to this Mac's macOS and fonts, like the PNGs. The
+# and it reads no saved defaults (each case starts from the defaults). Bound to this Mac's macOS and fonts, like the PNGs. The
 # welcome's menu step is left out: its arrow bobs with the clock.
 snapshot_cases=(
   "card-dark||--snapshot-whatsnew"

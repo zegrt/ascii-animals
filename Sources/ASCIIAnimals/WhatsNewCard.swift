@@ -261,7 +261,6 @@ enum WhatsNewCard {
 
     // MARK: Placement
 
-    static var width: CGFloat { WhatsNew.width }
     static let arrowHeight: CGFloat = 8
 
     // MARK: Snapshot

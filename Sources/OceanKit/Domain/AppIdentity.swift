@@ -164,6 +164,32 @@ extension LaunchPlan.Greeting {
     }
 }
 
+/// What the app's command line asks for, decided before anything runs. Any `--snapshot-` argument is a snapshot run:
+/// one known flag and its output file draw and exit (whatever else is there, `--uninstall` included); anything else
+/// with the prefix is refused before the uninstaller or a launch can run.
+public enum LaunchCommand: Equatable, Sendable {
+    public static let snapshotPrefix = "--snapshot-"
+    /// The snapshot flags (`--snapshot-<name> <output>`, Tools/golden.sh's snapshot group).
+    public static let snapshots: [String] = ["settings", "onboarding", "whatsnew", "identity", "about", "menu"]
+        .map { (n: String) -> String in snapshotPrefix + n }
+
+    case launch
+    case uninstall(yes: Bool)
+    case snapshot(flag: String, output: String)
+    /// A malformed snapshot run: exit with this error.
+    case refuse(String)
+
+    public static func parse(_ args: [String]) -> LaunchCommand {
+        let at: [Int] = args.indices.filter { (i: Int) -> Bool in args[i].hasPrefix(snapshotPrefix) }
+        guard let i = at.first else { return args.contains("--uninstall") ? .uninstall(yes: args.contains("--yes")) : .launch }
+        let flag: String = args[i]
+        guard at.count == 1 else { return .refuse("one snapshot at a time") }
+        guard snapshots.contains(flag) else { return .refuse("unknown snapshot flag \(flag)") }
+        guard i + 1 < args.count, !args[i + 1].hasPrefix("-") else { return .refuse("\(flag) needs an output file") }
+        return .snapshot(flag: flag, output: args[i + 1])
+    }
+}
+
 /// The energy-test copy's one folder: `build/energy-test`, next to `build/ASCII Animals Test.app`. Its log and crash
 /// marker live there, its `--snapshot-*` outputs may only go there, and Tools/energy.sh keeps its lock and scratch
 /// there. Nothing of the test copy's own files reaches the user's Library.

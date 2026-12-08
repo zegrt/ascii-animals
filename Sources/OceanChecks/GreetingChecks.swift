@@ -295,4 +295,21 @@ func greetingChecks() {
         try expect(PowerPolicy.preview(locked) == .paused, "locked: nothing drawn")
     }
     check("greetingPreviewsFollowThePowerPolicy", greetingPreviewsFollowThePowerPolicy)
+
+    // The welcome's menu step, word for word (the director's): its snapshot is left out (the arrow bobs with the
+    // clock), so its copy is pinned here, with the icon in the menu bar and hidden, in every habitat.
+    func greetingMenuStepWords() throws {
+        let menu: Tour.Step = .menu
+        for h in HabitatKind.allCases {
+            let shown: [String] = [menu.title(iconHidden: false, habitat: h), menu.subtitle(iconHidden: false, habitat: h)]
+            try expect(shown == ["Settings live up here.", "Click the fish in the menu bar for habitats, looks and pause."],
+                       "\(h), the icon shown: \(shown)")
+            let hidden: [String] = [menu.title(iconHidden: true, habitat: h), menu.subtitle(iconHidden: true, habitat: h)]
+            try expect(hidden == ["Settings are one launch away.",
+                                  "The menu bar icon is hidden. Open ASCII Animals again any time to get Settings."],
+                       "\(h), the icon hidden: \(hidden)")
+            try expect(menu.doneLine(habitat: h) == "That's the one.", "\(h), done: \(menu.doneLine(habitat: h))")
+        }
+    }
+    check("greetingMenuStepWords", greetingMenuStepWords)
 }

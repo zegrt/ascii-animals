@@ -24,14 +24,14 @@ final class SettingsStore {
         persists = false
     }
 
-    /// How this person came to 3.1 (`Arrival.decide`), decided at the first launch of 3.1 and, with `keep`, kept. Call
-    /// once at launch, after the hand-over (whose taken-over settings count as an earlier version's).
-    static func arrival(keep: Bool = true) -> Arrival {
+    /// How this person came to 3.1 (`Arrival.decide`), decided at the first launch of 3.1 and kept. Call once at
+    /// launch, after the hand-over (whose taken-over settings count as an earlier version's).
+    static func arrival() -> Arrival {
         let d = UserDefaults.standard
         let stored = d.string(forKey: Arrival.key)
         let a = Arrival.decide(stored: stored, savedSettings: d.data(forKey: SettingsStore.key) != nil,
                                onboarded: d.bool(forKey: OnboardingController.seenKey), handedOver: SharksHandover.happened)
-        if keep, stored == nil { d.set(a.rawValue, forKey: Arrival.key) }
+        if stored == nil { d.set(a.rawValue, forKey: Arrival.key) }
         return a
     }
 

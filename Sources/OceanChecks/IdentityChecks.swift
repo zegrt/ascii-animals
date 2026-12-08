@@ -118,6 +118,35 @@ func identityChecks() {
     }
     check("identitySnapshotOutputsConfined", identitySnapshotOutputsConfined)
 
+    // The command line (`LaunchCommand`, which main.swift switches on): any `--snapshot-` argument is a snapshot run,
+    // drawn or refused, so a malformed or retired one never reaches the uninstaller or a launch.
+    func identitySnapshotCommandLine() throws {
+        let bin: String = "/scratch/ASCIIAnimals"
+        let cases: [([String], LaunchCommand)] = [
+            ([], .launch),
+            (["--uninstall"], .uninstall(yes: false)),
+            (["--uninstall", "--yes"], .uninstall(yes: true)),
+            (["--uninstall", "--snapshot-about", "a.png"], .snapshot(flag: "--snapshot-about", output: "a.png")),
+            (["--snapshot-menu", "m.txt", "--uninstall", "--yes"], .snapshot(flag: "--snapshot-menu", output: "m.txt")),
+            (["--uninstall", "--snapshot-about"], .refuse("--snapshot-about needs an output file")),
+            (["--snapshot-about", "--uninstall", "--yes"], .refuse("--snapshot-about needs an output file")),
+            (["--snapshot-whatsnew-probe", "p.txt"], .refuse("unknown snapshot flag --snapshot-whatsnew-probe")),
+            (["--uninstall", "--yes", "--snapshot-", "x.png"], .refuse("unknown snapshot flag --snapshot-")),
+            (["--snapshot-about", "a.png", "--snapshot-menu", "m.txt"], .refuse("one snapshot at a time")),
+        ]
+        for (args, want) in cases {
+            let got: LaunchCommand = LaunchCommand.parse([bin] + args)
+            try expect(got == want, "\(args): \(got), not \(want)")
+            let prefixed: Bool = args.contains { (a: String) -> Bool in a.hasPrefix(LaunchCommand.snapshotPrefix) }
+            let ordinary: Bool = got == .launch || got == .uninstall(yes: true) || got == .uninstall(yes: false)
+            try expect(prefixed != ordinary, "\(args): a snapshot run (Launch.snapshotRun) never launches or uninstalls")
+        }
+        for flag in LaunchCommand.snapshots {
+            try expect(LaunchCommand.parse([bin, flag, "out"]) == .snapshot(flag: flag, output: "out"), "\(flag) draws")
+        }
+    }
+    check("identitySnapshotCommandLine", identitySnapshotCommandLine)
+
     check("identityEnergyLogShapes") {
         // energy.sh's selftest parses these exact lines; a change here must change it too.
         let quiet = LaunchPlan(bundleID: test, environment: [LaunchPlan.quietFlag: "1", LaunchPlan.previewFlag: "0", LaunchPlan.builtInOnlyFlag: "0",
@@ -148,6 +177,41 @@ func identityChecks() {
         try expect(energy.contains("energy: pid=$pid launch=$launch mode=") && energy.contains("--env \"\(LaunchPlan.launchFlag)=$LAUNCH_ID\""),
                    "energy.sh passes a launch id and its selftest reads it back")
     }
+
+    // The preview's log handoff: the card's own lines (EnergyLog, stamped as Log writes them) read by energy.sh's
+    // parsers (`ENERGY_DRY=1 Tools/energy.sh card-log`, which writes nothing), field by field.
+    func identityCardLogReachesEnergySh() throws {
+        let fm = FileManager.default
+        let root: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let log: URL = fm.temporaryDirectory.appendingPathComponent("OceanChecks-card-\(UUID().uuidString).log")
+        defer { try? fm.removeItem(at: log) }
+        let id: String = "0a1b2c3d4e5f6789"
+        let stamp: String = ISO8601DateFormatter().string(from: Date())
+        let lines: [String] = [EnergyLog.cardShown(pid: 501, launch: id),
+                               EnergyLog.cardDrawn(pid: 501, launch: id, share: 0.9768, width: 460, height: 333),
+                               EnergyLog.cardClosed(pid: 501, launch: id, reason: .timeout, after: 20.4),
+                               EnergyLog.cardDrawn(pid: 501, launch: nil, share: 0.5, width: 1, height: 1)]
+        try lines.map { (m: String) -> String in LogEntries.entry(stamp: stamp, message: m) }.joined().write(to: log, atomically: true, encoding: .utf8)
+        func parsed(_ launch: String) throws -> String {
+            let p = Process()
+            let out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = [root.appendingPathComponent("Tools/energy.sh").path, "card-log", log.path, "501", launch]
+            p.environment = ["ENERGY_DRY": "1", "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]
+            p.standardOutput = out
+            p.standardError = out
+            try p.run()
+            p.waitUntilExit()
+            let text: String = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            guard p.terminationStatus == 0 else { throw CheckFailure(detail: "energy.sh card-log: \(text)") }
+            return text
+        }
+        let this: String = try parsed(id)
+        try expect(this == "shown: yes\ndrawn: 0.977 460x333\nclosed: timeout 20\n", "this launch's card: \(this)")
+        let other: String = try parsed("ffffffffffffffff")
+        try expect(other == "shown: no\ndrawn: \nclosed: \n", "another launch's: \(other)")
+    }
+    check("identityCardLogReachesEnergySh", identityCardLogReachesEnergySh)
 
     check("identityEnergyFPSAndArea") {
         // The two measuring flags: the energy-test copy takes them; the app people install (and a bare binary) never.

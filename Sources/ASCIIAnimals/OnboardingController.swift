@@ -93,7 +93,7 @@ enum OnboardingController {
     static func snapshot(to url: URL) {
         let step: String = Snapshot.env["ASCII_ANIMALS_ONBOARDING_STEP"] ?? ""
         let card = step == "card"
-        let beat = OnboardingBeat(rawValue: Int(step) ?? 0) ?? .habitat
+        let beat = Tour.Step(rawValue: Int(step) ?? 0) ?? .habitat
         let size: CGSize = Snapshot.screen
         do {
             let renderer: OceanRenderer = try Snapshot.renderer()
@@ -202,63 +202,6 @@ enum Greeting {
     }
 }
 
-// MARK: - Steps
-
-enum OnboardingBeat: Int, CaseIterable {
-    case habitat, hello, pointer, splash, menu, choose, dive
-
-    /// Each step's title, line and (for a step with a little task) the line once it's done: one for every habitat, or
-    /// one each for the Ocean, the Web and the Meadow. The menu step with the icon hidden has its own words.
-    private static let words: [OnboardingBeat: (title: [String], line: [String], done: [String])] = [
-        .habitat: (["Meet ASCII Animals."], ["Pick a habitat. You can change it any time."], [""]),
-        .hello: (["Your desktop is now an ocean.", "Your desktop is now covered in webs.", "Your desktop is now a meadow."],
-                 ["Sharks hunt, fish school, and all of it is drawn in text.",
-                  "Orb weavers spin, flies wander, and all of it is drawn in text.",
-                  "Butterflies drift between the flowers, and all of it is drawn in text."], [""]),
-        .pointer: (["Move your pointer."],
-                   ["The fish scatter out of its way.", "The silk rings, and the spiders turn toward it.",
-                    "The air stirs. The flowers sway and the butterflies veer."], ["They noticed."]),
-        .splash: (["Click for a splash.", "Click to drop a fly.", "Click to bloom a flower."],
-                  ["Anywhere in the water.", "Anywhere near a web.", "Anywhere on the meadow."], ["Splash.", "Dinner.", "Bloom."]),
-        .menu: (["Settings live up here."], ["Click the fish in the menu bar for habitats, looks and pause."], ["That's the one."]),
-        .choose: (["Make it yours."], ["Pick a look and a line-up. Both can change in Settings."], [""]),
-        .dive: (["Dive in."], ["It swims behind your windows from now on.", "It lives behind your windows from now on.",
-                               "It flutters behind your windows from now on."], [""]),
-    ]
-
-    private static func pick(_ list: [String], _ h: HabitatKind) -> String {
-        guard list.count == 3 else { return list[0] }
-        switch h {
-        case .ocean: return list[0]
-        case .web: return list[1]
-        case .meadow: return list[2]
-        }
-    }
-
-    func title(iconHidden: Bool, habitat: HabitatKind) -> String {
-        if self == .menu, iconHidden { return "Settings are one launch away." }
-        return Self.pick(Self.words[self]?.title ?? [""], habitat)
-    }
-
-    func subtitle(iconHidden: Bool, habitat: HabitatKind) -> String {
-        if self == .menu, iconHidden { return "The menu bar icon is hidden. Open ASCII Animals again any time to get Settings." }
-        return Self.pick(Self.words[self]?.line ?? [""], habitat)
-    }
-
-    /// The steps with chips: their clicks pick, they don't move on.
-    var hasChoices: Bool { self == .habitat || self == .choose }
-
-    /// The step after this one for the machine's state now (`Tour.steps`: no step asks for an effect the habitat
-    /// can't show); nil after the last.
-    func next(_ i: PowerInputs) -> OnboardingBeat? {
-        guard let step = Tour.Step(rawValue: rawValue), let n = Tour.next(after: step, i) else { return nil }
-        return OnboardingBeat(rawValue: n.rawValue)
-    }
-
-    /// Shown once the step's little task is done.
-    func doneLine(habitat: HabitatKind) -> String { Self.pick(Self.words[self]?.done ?? [""], habitat) }
-}
-
 /// The three looks offered in the welcome, mapped onto appearance + calm.
 enum OnboardingLook: Int, CaseIterable {
     case dark, light, calm
@@ -289,7 +232,7 @@ enum WebCard {
 }
 
 final class OnboardingModel: ObservableObject {
-    @Published var beat: OnboardingBeat = .habitat
+    @Published var beat: Tour.Step = .habitat
     /// The Web card instead of the tour.
     @Published var card = false
     @Published var typedTitle = 0
@@ -552,7 +495,7 @@ final class OnboardingSession: NSObject {
 
     // MARK: Steps
 
-    private func enter(_ beat: OnboardingBeat) {
+    private func enter(_ beat: Tour.Step) {
         guard !finishing else { return }
         pending?.cancel()
         model.beat = beat
@@ -593,7 +536,7 @@ final class OnboardingSession: NSObject {
             return
         }
         if card { finish(fast: false); return }
-        guard let next = model.beat.next(app.signals.inputs) else {
+        guard let next = Tour.next(after: model.beat, app.signals.inputs) else {
             finish(fast: false)
             return
         }
@@ -887,14 +830,14 @@ private struct Progress: View {
 
     var body: some View {
         HStack(spacing: 7 * unit) {
-            ForEach(OnboardingBeat.allCases, id: \.rawValue) { b in
+            ForEach(Tour.Step.allCases, id: \.rawValue) { b in
                 Capsule()
                     .fill(b == model.beat ? Ink.accent(model.light) : Ink.text(model.light).opacity(b.rawValue < model.beat.rawValue ? 0.5 : 0.18))
                     .frame(width: (b == model.beat ? 26 : 8) * unit, height: 3 * unit)
             }
         }
         .animation(.easeInOut(duration: 0.5), value: model.beat)
-        .accessibilityLabel("Step \(model.beat.rawValue + 1) of \(OnboardingBeat.allCases.count)")
+        .accessibilityLabel("Step \(model.beat.rawValue + 1) of \(Tour.Step.allCases.count)")
     }
 }
 

@@ -82,7 +82,7 @@ public enum PowerPolicy {
 /// The welcome's tour (the full-screen first-launch welcome): how the habitat behind it runs, and which of its steps
 /// it shows. Its steps ask for effects only where the habitat can show them.
 public enum Tour {
-    /// The tour's steps in order (the app's `OnboardingBeat`, the same raw values).
+    /// The tour's steps in order (their words: TourWords.swift).
     public enum Step: Int, CaseIterable, Sendable {
         case habitat, hello, pointer, splash, menu, choose, dive
 
