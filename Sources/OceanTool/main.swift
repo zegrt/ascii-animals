@@ -6,10 +6,11 @@
 //                    [--habitat ocean|web|meadow] [--spiders a,b] [--warmup S] [--interact]
 //     --interact (Web): the parity script (WebScript.swift): the pointer drawn through the near web, a click
 //     dropping a fly on it, the pointer held still near the jumper.
-//   OceanTool gesture <dir> <name> [<W>x<H>] [--scale N] [--fps F] [--seed N] [--light]
+//   OceanTool gesture <dir> <name> [<W>x<H>] [--scale N] [--fps F] [--seed N] [--light] [--from X,Y] [--to X,Y]
 //     README and site media (Gestures.swift): ocean-move, ocean-click, web-move, web-click, meadow-still or meadow-click,
 //     the pointer aimed at what is on screen (800x500 at 2x by default); also writes pointer.txt (the pointer per frame,
-//     in pixels) for drawing the cursor on afterwards.
+//     in pixels) for drawing the cursor on afterwards. ocean-tour, web-tour and meadow-tour are the parts of the
+//     README's one take: in from the menu item at --from, out to the menu icon at --to (points).
 //   OceanTool bench [--habitat ocean|web|meadow]
 //   OceanTool bench --desk [--habitat ocean|web|meadow] [--separate] [--laptop WxH] [--density D] [--seconds S]
 //     CPU per second on the owner's desk (Bench.swift): both viewports drawn as the app draws them, at 30 and 15 fps.
@@ -125,6 +126,13 @@ case "frames":
     print("wrote \(count) frames to \(dir.path)")
 
 case "gesture":
+    /// An `X,Y` option in points.
+    func point(_ name: String) -> (Double, Double)? {
+        guard let v = option(name) else { return nil }
+        let p = v.split(separator: ",").compactMap { Double($0) }
+        guard p.count == 2 else { fail("bad \(name): X,Y in points") }
+        return (p[0], p[1])
+    }
     guard args.count >= 2, let g = Gesture(rawValue: args[1]) else {
         fail("usage: OceanTool gesture <dir> \(Gesture.allCases.map(\.rawValue).joined(separator: "|")) [<W>x<H>]")
     }
@@ -132,7 +140,8 @@ case "gesture":
     let fps = checked("--fps", "12", fpsRule, ToolInput.fps)
     guard let scale = ToolInput.scale(option("--scale") ?? "2", for: size) else { fail("bad --scale: \(scaleRule)") }
     try Gesture.run(g, out: URL(fileURLWithPath: args[0], isDirectory: true), size: size, scale: scale, fps: fps,
-                    seed: UInt64(option("--seed") ?? "5") ?? 5, light: flag("--light"))
+                    seed: UInt64(option("--seed") ?? "5") ?? 5, light: flag("--light"),
+                    from: point("--from"), to: point("--to"))
 
 case "crossing":
     // The user's desk: 2560x1440 monitor above an 1800x1169 laptop, offset 375 pt.
