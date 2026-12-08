@@ -100,8 +100,18 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      on `lean-l2` from lean-l1 @ 3a6e42c. Built: lean-l2 @ f39a14d (done with concerns: Meadow 6,672 → 5,517, over
      the 4,600 budget and the 5,250 fallback, reasons per file; golden full identical, golden manifests untouched; 382
      checks GPU, 359 without; 25 new checks each caught a break; sim 1.12 → 0.61 ms/s; `@exclusivity(unchecked)` on
-     the sim's state; films in scratch). Not pushed yet: its report names scratch paths (fix round). In review: one
-     Codex review (`review-l2`).
+     the sim's state; films in scratch). Not pushed yet: its report names scratch paths (fix round). Reviewed: review-l2 @ 136ebec (changes
+     requested). Routes, the manager 2026-12-08, all to the fix round:
+     1 the pointer re-entry guard (flush on a second leave) is caught only by the old meadowStirAcrossReentry: carry it
+       into the compact checks. 2 the compact sketch replay misses flower geometry (leaf ×1.10 passes) and accepts
+       null or missing wind rows: keep independent geometry coverage, validate row counts and finite values.
+     3 live butterflies gained public setters: back to internal(set), privileged writes behind SPI.
+     4 budget: take the concrete cuts named (MeadowPainter's duplicate cell pointers; FlowerPainter's REC check and
+       uncalled recordShimmer fallback); the rest of the gap to 5,250 is reported, not padded.
+     Also: carry forward input-rate parity, low-flight downwash, the spring/growth/feeding envelopes and the held
+     frame's `kept` assertion; then delete the old Meadow checks and probe fixtures; drop scratch paths from the report.
+     Thread note for the performance work: the sim's unchecked state is main-thread only today; moving a sim's step
+     or paint to a worker would race pointer, relayout and settings writes.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
