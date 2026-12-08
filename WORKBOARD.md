@@ -169,7 +169,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      is only the idle (screen saver) choice; the desktop was a still image before too. Clean round with "show
      desktop" (fn+F11): baseline, no app, WindowServer 41.2% and Finder ~23% (the show-desktop state itself, not us);
      Meadow 30 full: app 5.49%, WindowServer 45.8% (+4.6), 164 MB; quarter: app 4.73%, WindowServer 43.4% (+2.2),
-     108 MB. Next: one round with the director's windows hidden (Cmd+H) instead of fn+F11.
+     108 MB. Windows hidden (Cmd+H), no app: WindowServer 34.4%, Finder ~20% (the visible desktop itself on this Mac);
+     Meadow 30 full: app 5.70%, WindowServer 39.6% (+5.2), 165 MB; quarter: app 4.93%, WindowServer 35.7% (+1.3),
+     108 MB. Answers: (a) a plain window covering the desktop pauses the app (0 frames); a full-screen app untested.
+     (b) WindowServer's added cost follows the area drawn (quarter area ≈ quarter of it); our own CPU doesn't
+     (5.7 vs 4.9). (c) not run: no 100 Hz external attached today. Session ended; nothing running.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
