@@ -146,7 +146,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      89e83ce, for 3.1.1: after a relayout a leaving butterfly can stay off screen up to ~3 s before it returns; a
      flight chord under 4 pt can clip a gap's corner (both ends outside it). Pending: the director's look at the films
      and approval of lm. Totals at f0d9274: app 6,468, OceanKit 14,718, checks 7,502, OceanTool 665, Golden 859,
-     Tools 1,810 (32,022, from 35,746 at 706d418).
+     Tools 1,810 (32,022, from 34,936 at 706d418, −8%).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
