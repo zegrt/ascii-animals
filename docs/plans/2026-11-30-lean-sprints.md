@@ -8,7 +8,17 @@ Evidence the briefs build on: `lean-l0:reports/l0.md` (per-file budgets, the che
 constants test), `review-l0r:reviews/l0r.md` (gates), `lean-l0x:reports/l0x.md` (hot loops, stripping),
 `review-d1a/b/c:reviews/d1*.md` (line-level cuts).
 
-## The six sprints
+## Step back, 2026-12-08
+
+After sprints 1–3 (~34.9k → ~32.8k, −6%) the director said "take a step back". The manager's findings: byte-identical
+frames (the manager's rule, not the director's) stopped the Meadow at 5,540 lines; fix rounds hardened things no user
+hits, against the rule in force; the proof tools grew; the performance work waits. The director's "ok" to the
+recommendation: keep sprints 1–3; drop sprints 4 and 5 (their trims fold into the performance work); one last sprint,
+the Meadow judged by eye (`briefs/lm.md`, films and a stats table, review findings fixed only if a user would hit
+them); then the performance work. Sprint 6's small items (the release.yml pin, the reference scripts to a tag, the
+ledger) become a Small task for the manager.
+
+## The six sprints (as first planned; 4–6 superseded above)
 
 | # | Sprint | Brief | Branch (made from) | Lines now → budget | Director checkpoint |
 |---|---|---|---|---|---|
