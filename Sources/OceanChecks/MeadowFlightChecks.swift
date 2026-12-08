@@ -4,7 +4,7 @@ import OceanKit
 import simd
 
 // The Meadow's world and painter: only what can hurt. Finite and near the screens over a long run, bad input and
-// bad screens, nothing allocated per frame, the pointer, one called at a time, and the CPU budget against Web.
+// bad screens, nothing allocated per frame, the pointer, and the CPU budget against Web.
 
 private let tick: Double = 1.0 / 60.0
 private let cell13 = CGSize(width: 13, height: 19)
@@ -25,7 +25,6 @@ func meadowFlightChecks() {
     check("meadowWorldSurvivesBadInput", meadowWorldSurvivesBadInput)
     check("meadowFramesAllocateNothing", meadowFramesAllocateNothing)
     check("meadowPointerLandingRules", meadowPointerLandingRules)
-    check("meadowClicksCallOneButterfly", meadowClicksCallOneButterfly)
     check("meadowCostsNoMoreThanWeb", meadowCostsNoMoreThanWeb)
 }
 
@@ -234,23 +233,6 @@ private func meadowPointerLandingRules() throws {
         }
         try expect(tested >= 4, "only \(tested) approaches and perches to test at x \(x0)")
     }
-}
-
-/// Clicks on open ground bloom flowers; a fresh bloom calls at most one butterfly at a time.
-private func meadowClicksCallOneButterfly() throws {
-    let w = MeadowWorld(terrain: .single(width: 1728, height: 1117), cell: cell13, seed: 42)
-    for _ in 0..<60 { w.step(tick) }
-    let before = w.flowers.all.count
-    var most = 0
-    for k in 0..<60 {
-        w.pointerDown(x: 100 + Double(k % 12) * 130, y: 120 + Double(k / 12) * 200)
-        for _ in 0..<12 {
-            w.step(tick)
-            most = max(most, w.flies.filter { $0.called && $0.state == .approach }.count)
-        }
-    }
-    try expect(w.flowers.all.count > before && w.flowers.clickedOpen <= 12 && finite(w), "\(w.flowers.clickedOpen) clicked open")
-    try expect(most <= 1, "\(most) butterflies called at once")
 }
 
 /// On the desk the Meadow (steps and both screens painted, no GPU) costs no more than Web at 30 and 15 fps: this

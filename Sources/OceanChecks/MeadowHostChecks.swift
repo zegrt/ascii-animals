@@ -192,9 +192,8 @@ private func meadowHostLeavesOceanAndWeb() throws {
     }
 }
 
-/// A fresh scene's species split is the line-up's as Settings advertises it, on any seed; a reopened About takes a new
-/// line-up (a live scene takes it in place); the "New" badge shows only to someone upgrading from before 3.1,
-/// decided once.
+/// A fresh scene's species split is the line-up's as Settings advertises it, on any seed; a new line-up is taken in
+/// place, not by a rebuild (the badge's arrival is AppChecks').
 private func meadowHostLineUps() throws {
     var lineUps: [([ButterflyKind], Int)] = MeadowLineUp.all.map { ($0.butterflies, $0.count) }
     lineUps.append(([.monarch, .white], 7))
@@ -212,16 +211,6 @@ private func meadowHostLineUps() throws {
     ocean.meadowButterflies = [.morpho]
     try expect(!Habitats.needsRebuild(old: mixed, new: morphos) && Habitats.needsFreshLook(old: mixed, new: morphos), "a line-up change")
     try expect(!Habitats.needsFreshLook(old: mixed, new: faster) && !Habitats.needsFreshLook(old: Settings.defaults, new: ocean), "a fresh look")
-    let fresh: Arrival = Arrival.decide(stored: nil, savedSettings: false, onboarded: false, handedOver: false)
-    try expect(fresh == .since31 && !fresh.meadowIsNew(Settings.defaults), "a fresh install is \(fresh)")
-    let traces: [(Bool, Bool, Bool)] = [(true, false, false), (false, true, false), (false, false, true)]
-    for (saved, onboarded, handedOver) in traces {
-        let a: Arrival = Arrival.decide(stored: nil, savedSettings: saved, onboarded: onboarded, handedOver: handedOver)
-        try expect(a == .before31, "an upgrade (\(saved), \(onboarded), \(handedOver)) is \(a)")
-    }
-    let later: Arrival = Arrival.decide(stored: fresh.rawValue, savedSettings: true, onboarded: true, handedOver: false)
-    let upgrade: Arrival = .before31
-    try expect(later == .since31 && upgrade.meadowIsNew(Settings.defaults) && !upgrade.meadowIsNew(meadow().sanitized()), "the badge")
 }
 
 /// Once warm, a hosted desk steps without allocating: one scene across it, one per screen, and a scene whose

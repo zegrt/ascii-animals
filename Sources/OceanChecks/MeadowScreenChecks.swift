@@ -77,7 +77,7 @@ private func watchGaps(_ w: MeadowWorld, _ t: Terrain, seconds: Double, _ what: 
 private func probeSteps(_ w: MeadowWorld, _ b: Butterfly, _ t: Terrain, _ n: Int, _ what: String) throws {
     for s in 0..<n {
         let (px, py) = (b.x, b.y)
-        w.probeStep(b)
+        w.stepFly(b, OceanClock.step)
         try expect(!crossesGap(t, px, py, b.x, b.y), "\(what): step \(s) from (\(px), \(py)) through the gap to (\(b.x), \(b.y))")
     }
 }
@@ -98,7 +98,7 @@ private func meadowGapGeometry() throws {
     try probeSteps(w, b, hairline, 120, "an approach")
 
     let c = MeadowWorld(terrain: cornerPair, cell: cell13, seed: 3)
-    try expect(c.probeInGap(1460, 900) && c.segmentEntersGap(1460, 899, 1459.999, 901.773) && c.segmentEntersGap(1450, 890, 1470, 910),
+    try expect(c.inGap(1460, 900) && c.segmentEntersGap(1460, 899, 1459.999, 901.773) && c.segmentEntersGap(1450, 890, 1470, 910),
                "the corner gap is not seen")
     try expect(!c.segmentEntersGap(1400, 890, 1430, 899) && !c.segmentEntersGap(1500, 1000, 1500, 901), "a step on a screen enters the corner gap")
     guard let cb = c.flies.first else { throw CheckFailure(detail: "no butterflies") }
@@ -133,7 +133,7 @@ private func meadowGapsNeverEntered() throws {
         let d = MeadowWorld(terrain: wideGap, cell: cell13, seed: seed)
         guard let b = d.flies.first else { throw CheckFailure(detail: "no butterflies") }
         d.probeFly(b, x: 1439, y: 450, vx: 1, vy: 0)
-        d.probeSendAway(b)
+        d.sendAway(b)
         var last = (b.x, b.y)
         for s in 0..<(120 * 60) where d.flies.contains(where: { $0 === b }) {
             d.step(tick)
@@ -195,7 +195,7 @@ private func meadowRelayoutKeepsEveryoneOn() throws {
         w.layout(terrain: touching, cell: cell13)
         guard let b = w.flies.first else { throw CheckFailure(detail: "no butterflies") }
         w.probeFly(b, x: 1441, y: 450, vx: 100, vy: 0)
-        if leaving { w.probeSendAway(b) }
+        if leaving { w.sendAway(b) }
         w.layout(terrain: one, cell: cell13)
         try expect(on(one, b.x, b.y), "seed \(seed): after the unplug the flyer (leaving \(leaving)) is at (\(b.x), \(b.y))")
 
