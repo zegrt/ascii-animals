@@ -174,6 +174,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      108 MB. Answers: (a) a plain window covering the desktop pauses the app (0 frames); a full-screen app untested.
      (b) WindowServer's added cost follows the area drawn (quarter area ≈ quarter of it); our own CPU doesn't
      (5.7 vs 4.9). (c) not run: no 100 Hz external attached today. Session ended; nothing running.
+   - pf1, fixes that change no pixels and where our frame time goes (`briefs/pf1.md`; the director, 2026-12-08:
+     "wat is the fixes?", then "ok"): building, one Claude builder on `perf-pf1` from lean-final @ 2f74775. Then
+     one Codex review (user-facing findings only to the fix round).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
