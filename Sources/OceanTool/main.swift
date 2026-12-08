@@ -14,7 +14,7 @@
 //   OceanTool bench [--habitat ocean|web|meadow]
 //   OceanTool bench --desk [--habitat ocean|web|meadow] [--separate] [--laptop WxH] [--density D] [--seconds S]
 //     CPU per second on the owner's desk (Bench.swift): both viewports drawn as the app draws them, at 30 and 15 fps.
-//   OceanTool meadow-sheet <out.png> <W>x<H> --sheet flowers|flies [--z Z] [--light] [--calm] [--seed N] [--scale N]
+//   OceanTool meadow-sheet <out.png> <W>x<H> --sheet flowers|flies [--z Z] [--light] [--calm] [--no-grid] [--seed N] [--scale N]
 //     The Meadow sketch's ?sheet=flowers|flies at the same seed and size: one bloom of each kind, or each species at
 //     four wing phases at height Z (default 0.5), drawn at load.
 //   OceanTool meadow-desk <dir> [--seconds S] [--fps F] [--warmup S] [--seed N] [--scale N] [--light]
@@ -157,6 +157,7 @@ case "meadow-sheet":
     s.habitat = .meadow
     if flag("--light") { s.appearance = .light }
     if flag("--calm") { s.calm = true }
+    if flag("--no-grid") { s.grid = false }
     let seed = UInt64(option("--seed") ?? "4242") ?? 4242
     let scaleText = option("--scale") ?? "1"
     let z = checked("--z", "0.5", "0…1", ToolInput.unit)

@@ -74,13 +74,9 @@ Fish menu → Help → **Uninstall ASCII Animals…** puts your wallpaper back a
 - Made by **[XERO WORKS](https://xeroworks.org)**. Set in [Geist Mono](https://github.com/vercel/geist-font). MIT licensed, keeping both originals' copyright notices ([`LICENSE`](LICENSE)).
 - Curious how it's built? **[docs/DEVELOPING.md](docs/DEVELOPING.md)**.
 
-<p align="center"><sub>
-<pre>
-       ;'                .oooo
-        %%'    .t;.       %8S8.
-  t'   ''XSSS8SSX%XX8#.   %XSX%
-   ::%t%%%S%:;StS%ttSS%tSXSt88@@%8%
-&nbsp;
-            ~ swim safe ~
-</pre>
-</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/footer-light.png">
+    <img src="docs/media/footer-dark.png" width="480" alt="A shark, an orb-weaver spider and a swallowtail butterfly, as the app draws them in letters on coloured cells">
+  </picture>
+</p>
