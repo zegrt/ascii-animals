@@ -141,7 +141,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      CPU slightly down; the 60 s table matches before and after on four seeds; Ocean, Web and timelines identical,
      a few Meadow frames differ; 322 checks GPU, 299 without). Noticed: with the per-area count on (as the app runs),
      89e83ce fails two kept checks on some seeds (a leaver stuck off screen after a relayout; a gap corner crossed).
-     Pushed; CI-only draft PR. In review: one Codex review (`review-lm`).
+     CI on PR #14 green (Swift 6.3.3); PR #14 closed. Reviewed: review-lm @ aeb3361: no
+     finding a user would hit, so no fix round; Ocean, Web and timelines identical; CPU down. Noticed, both already in
+     89e83ce, for 3.1.1: after a relayout a leaving butterfly can stay off screen up to ~3 s before it returns; a
+     flight chord under 4 pt can clip a gap's corner (both ends outside it). Pending: the director's look at the films
+     and approval of lm. Totals at f0d9274: app 6,468, OceanKit 14,718, checks 7,502, OceanTool 665, Golden 859,
+     Tools 1,810 (32,022, from 35,746 at 706d418).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
