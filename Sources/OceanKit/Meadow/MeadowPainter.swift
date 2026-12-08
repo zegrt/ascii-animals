@@ -1,13 +1,9 @@
 import CoreGraphics
 import Foundation
 
-// The sketch's drawing (Tools/meadow-sketch/meadow.html: the cell writers and palettes, `buildGround`, `drawGround`,
-// `drawMotes`, `drawDust`, `render`, `blit`) onto the family's `CellCanvas`. Flowers are FlowerPainter.swift, the
-// butterflies ButterflyPainter.swift.
-//
-// The sketch draws every cell every frame; the port touches only the cells something is drawn on: the ground and
-// grass are cached per screen, each flower's cells are recorded and replayed until its head moves a quarter cell (or
-// it grows, fades or dims), and the air is read on its grid once a frame. Nothing allocates per frame once warm.
+// The drawing in Tools/meadow-sketch/meadow.html (cell writers, palettes, ground, motes, dust, blit) onto a
+// `CellCanvas`. The port touches only the cells something is drawn on: ground and grass are cached per screen, flowers
+// recorded and replayed, the air read on its grid once a frame. Nothing allocates per frame once warm.
 
 /// The sketch's glyphs (`GL`), as `GlyphAtlas` indices.
 enum MG {
@@ -66,7 +62,7 @@ enum PlantInk {
     static let mustard = MeadowRGB(232, 200, 70), mustardBud = MeadowRGB(150, 160, 64)
     static let dandelion = MeadowRGB(236, 196, 52), dandelionEye = MeadowRGB(196, 128, 26)
     static let gold = MeadowRGB(232, 200, 90)
-    static let paper = MeadowRGB(247, 246, 243), ink = MeadowRGB(35, 35, 35)
+    static let paper = MeadowRGB(247, 246, 243)
     static let groundPaper = MeadowRGB(236, 240, 229), goldPaper = MeadowRGB(150, 124, 40)
     static let paperGrass = MeadowRGB(126, 144, 112), paperGrassStirred = MeadowRGB(98, 124, 80)
     static let accents: [MeadowRGB] = [MeadowRGB(224, 137, 44), MeadowRGB(224, 58, 50), MeadowRGB(180, 74, 224), MeadowRGB(51, 200, 204),
@@ -114,27 +110,12 @@ struct FlowerOp {
     }
 
     var key: UInt32 { w0 }
-    var tick: Int32 {
-        get { Int32(bitPattern: w1) }
-        set { w1 = UInt32(bitPattern: newValue) }
-    }
-    var roll: Float {
-        get { Float(bitPattern: w2) }
-        set { w2 = newValue.bitPattern }
-    }
+    var tick: Int32 { get { Int32(bitPattern: w1) } set { w1 = UInt32(bitPattern: newValue) } }
+    var roll: Float { get { Float(bitPattern: w2) } set { w2 = newValue.bitPattern } }
     /// A block's colour pushed back (`far`), for the push its cache's `farKey` names.
-    var fr: Float {
-        get { Float(bitPattern: w0) }
-        set { w0 = newValue.bitPattern }
-    }
-    var fg: Float {
-        get { Float(bitPattern: w1) }
-        set { w1 = newValue.bitPattern }
-    }
-    var fb: Float {
-        get { Float(bitPattern: w2) }
-        set { w2 = newValue.bitPattern }
-    }
+    var fr: Float { get { Float(bitPattern: w0) } set { w0 = newValue.bitPattern } }
+    var fg: Float { get { Float(bitPattern: w1) } set { w1 = newValue.bitPattern } }
+    var fb: Float { get { Float(bitPattern: w2) } set { w2 = newValue.bitPattern } }
 }
 
 /// A flower's recorded cells on one screen and what they were drawn at; a slot, reused once the flower has gone.
@@ -203,19 +184,6 @@ struct WingMark {
     var rimW: Float = 0
     static let rec0 = MemoryLayout<WingMark>.offset(of: \WingMark.rec)!, rim0 = MemoryLayout<WingMark>.offset(of: \WingMark.rim)!
     static let wing0 = MemoryLayout<WingMark>.offset(of: \WingMark.wing)!, rimW0 = MemoryLayout<WingMark>.offset(of: \WingMark.rimW)!
-}
-
-struct CellFields {
-    let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
-    let HB: CellField<UInt8>, GI: CellField<UInt8>
-    let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
-    let stamp: CellField<UInt32>
-    init(_ c: UnsafeMutablePointer<MCell>) {
-        BR = CellField(c, MCell.r0); BG = CellField(c, MCell.g0); BB = CellField(c, MCell.b0)
-        HB = CellField(c, MCell.hb0); GI = CellField(c, MCell.gi0)
-        IR = CellField(c, MCell.ir0); IG = CellField(c, MCell.ig0); IB = CellField(c, MCell.ib0); IA = CellField(c, MCell.ia0)
-        stamp = CellField(c, MCell.stamp0)
-    }
 }
 
 /// One grass tuft: its cell, glyph, ink `k`, line place `m`, `hash3(c, r, 13)` (whether it lies over in a gust), and
@@ -389,6 +357,15 @@ struct Cells {
     let ground: UnsafeMutablePointer<SIMD4<Float>>
     let frame: UInt32
 
+    init(_ c: UnsafeMutablePointer<MCell>, touched: UnsafeMutablePointer<Int32>, ground: UnsafeMutablePointer<SIMD4<Float>>,
+         frame: UInt32) {
+        BR = CellField(c, MCell.r0); BG = CellField(c, MCell.g0); BB = CellField(c, MCell.b0)
+        HB = CellField(c, MCell.hb0); GI = CellField(c, MCell.gi0)
+        IR = CellField(c, MCell.ir0); IG = CellField(c, MCell.ig0); IB = CellField(c, MCell.ib0); IA = CellField(c, MCell.ia0)
+        stamp = CellField(c, MCell.stamp0)
+        self.touched = touched; self.ground = ground; self.frame = frame
+    }
+
     /// The cell's first write this frame starts it from the ground (`n` counts the cells touched).
     @inline(__always) func touch(_ i: Int, _ n: inout Int) {
         if stamp[i] != frame {
@@ -451,16 +428,13 @@ struct MeadowFrame {
     let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
     let HB: CellField<UInt8>, GI: CellField<UInt8>
     let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
-    let stamp: CellField<UInt32>, touched: UnsafeMutablePointer<Int32>
     let recMark: Field<WingMark, UInt32>, recList: UnsafeMutablePointer<Int32>
     let rimMark: Field<WingMark, UInt32>, rimW: Field<WingMark, Float>, rimList: UnsafeMutablePointer<Int32>
     let wingStamp: Field<WingMark, UInt32>
-    var ground: UnsafeMutablePointer<SIMD4<Float>>
     var cells: Cells
     let spans: WingSpans
     let veins: UnsafeMutablePointer<VeinSeg>
     let edges: UnsafeMutablePointer<EdgeSeg>, edgeN: UnsafeMutablePointer<Int>
-    let frame: UInt32
     var touchedN = 0
     var recStamp: UInt32, rimStamp: UInt32, wingStampN: UInt32
     var REC = false
@@ -474,7 +448,6 @@ struct MeadowFrame {
     let LIGHT: Bool
     let calm: Bool
     let bright: Double
-    let tuning: MeadowTuning
     let simT: Double
     let sparkleRate: Double
     let viewPaints: Int
@@ -490,20 +463,16 @@ struct MeadowFrame {
         self.world = world
         self.v = v
         n = p.n
-        let cf = CellFields(p.cellBuf.p)
+        let cf = Cells(p.cellBuf.p, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
         BR = cf.BR; BG = cf.BG; BB = cf.BB; HB = cf.HB; GI = cf.GI
         IR = cf.IR; IG = cf.IG; IB = cf.IB; IA = cf.IA
-        stamp = cf.stamp; touched = p.touched.p
         recMark = Field(p.marks.p, WingMark.rec0); recList = p.recList.p
         rimMark = Field(p.marks.p, WingMark.rim0); rimW = Field(p.marks.p, WingMark.rimW0); rimList = p.rimList.p
         wingStamp = Field(p.marks.p, WingMark.wing0)
-        ground = v.gRGB.p
-        cells = Cells(BR: cf.BR, BG: cf.BG, BB: cf.BB, HB: cf.HB, GI: cf.GI, IR: cf.IR, IG: cf.IG, IB: cf.IB, IA: cf.IA,
-                      stamp: cf.stamp, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
+        cells = cf
         spans = p.spans
         veins = p.veins.p
         edges = p.edges.p; edgeN = p.edgeN.p
-        frame = p.frame
         recStamp = p.recStamp; rimStamp = p.rimStamp; wingStampN = p.wingStampN
         self.cols = cols
         self.rows = rows
@@ -517,7 +486,6 @@ struct MeadowFrame {
         LIGHT = t.light
         bright = Double(t.brightness)
         calm = bright < 1
-        tuning = world.tuning
         sparkleRate = calm ? 0.35 : 1
         simT = world.time
         viewPaints = v.paints
@@ -682,9 +650,8 @@ struct MeadowFrame {
         v.cols = cols; v.rows = rows; v.cw = cw; v.ch = ch; v.light = LIGHT; v.bright = bright; v.unit = S
         let count = cols * rows
         v.gRGB.ensure(count); v.packed.ensure(count)
-        ground = v.gRGB.p
-        cells = Cells(BR: BR, BG: BG, BB: BB, HB: HB, GI: GI, IR: IR, IG: IG, IB: IB, IA: IA, stamp: stamp, touched: touched,
-                      ground: ground, frame: frame)
+        let ground = v.gRGB.p
+        cells = Cells(painter.cellBuf.p, touched: cells.touched, ground: ground, frame: cells.frame)
         let packed = v.packed.p
         v.tufts.removeAll(keepingCapacity: true)
         v.airRows = -1
@@ -747,7 +714,7 @@ struct MeadowFrame {
     /// The grass marks that ripple and lie over in the gusts, then the motes.
     mutating func drawGround() {
         let b = world.breeze
-        farPush(MeadowTuning.depth)
+        farPush(1)
         let ref: Double = max(1, 26 * S * MeadowTuning.breeze)
         let gr = PlantInk.grass, st = PlantInk.stirred
         let pg = PlantInk.paperGrass, pz = PlantInk.paperGrassStirred
@@ -834,7 +801,7 @@ struct MeadowFrame {
         let g = LIGHT ? PlantInk.goldPaper : PlantInk.gold
         let tick = floor(simT * 2.4)
         let accent: Double = calm ? 0.35 : 1
-        let o = b.origin
+        let o = b.origin, stamp = cells.stamp, frame = cells.frame
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
@@ -893,7 +860,7 @@ struct MeadowFrame {
     func blit(_ canvas: CellCanvas) {
         let count = cols * rows
         let pr: SIMD3<Float> = LIGHT ? SIMD3(247, 246, 243) : .zero
-        let br = Float(bright)
+        let br = Float(bright), touched = cells.touched
         canvas.withGround { ground in
             ground.baseAddress!.update(from: v.packed.p, count: count)
             canvas.block.withUnsafeMutableBufferPointer { block in

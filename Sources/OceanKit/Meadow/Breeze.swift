@@ -6,37 +6,23 @@ import Foundation
 
 /// The air at one point, in pt/s (ocean space, y down).
 public struct MeadowAir: Equatable, Sendable {
-    /// All the air: what grass, flowers, pollen and a flying butterfly's drift feel.
-    public var x = 0.0
-    public var y = 0.0
-    /// What a landed butterfly feels: the breeze and the pointer's stir, not the wings' downwash.
-    public var landedX = 0.0
-    public var landedY = 0.0
-    /// The pointer's stir alone.
-    public var pointerX = 0.0
-    public var pointerY = 0.0
-    /// The gust, 0…1.
-    public var gust = 0.0
-    public var speed = 0.0
+    /// All the air (grass, flowers, a flying butterfly's drift); what a landed butterfly feels (no downwash); the
+    /// pointer's stir alone; the gust, 0…1.
+    public var x = 0.0, y = 0.0
+    public var landedX = 0.0, landedY = 0.0
+    public var pointerX = 0.0, pointerY = 0.0
+    public var gust = 0.0, speed = 0.0
 
     public init() {}
 }
 
-/// A slowly turning wind with gust bands rolling downwind, plus two fields on a coarse grid (the pointer's stir and
-/// the wings' downwash) that decay with a half-life of about 0.43 s. Stepped at `OceanClock.step` only.
-///
-/// The host calls `pointerMoved` as the pointer moves over the meadow and `pointerLeft` when it leaves or pauses;
-/// each step stirs the way from the last step's position to the latest. The port's one addition: the way the pointer
-/// went between the last step and leaving is still stirred, by the next step.
+/// A slowly turning wind with gust bands, plus the pointer's stir and the wings' downwash on a coarse grid, decaying
+/// with a half-life of about 0.43 s. Stepped at `OceanClock.step` only. Each step stirs the pointer's way since the
+/// last; the way it went before leaving is still stirred, by the next step (the port's one addition).
 public final class Breeze {
-    public private(set) var time = 0.0
-    public private(set) var steps = 0
-    /// The wind's direction (unit) and base speed this step.
-    public private(set) var directionX = 1.0
-    public private(set) var directionY = 0.0
-    public private(set) var base = 0.0
-    /// `S`: sketch points per point.
-    public private(set) var unit = 1.0
+    public private(set) var time = 0.0, steps = 0
+    /// The wind's direction (unit) and base speed this step; `S`, sketch points per point.
+    public private(set) var directionX = 1.0, directionY = 0.0, base = 0.0, unit = 1.0
 
     /// The grid never holds more than this many samples: a huge viewport widens the spacing instead.
     public static let maxSamples = 1 << 20
@@ -44,16 +30,13 @@ public final class Breeze {
     public private(set) var spacing = 48.0
     private var originX = 0.0, originY = 0.0
     public var origin: SIMD2<Double> { SIMD2(originX, originY) }
-    public private(set) var columns = 0
-    public private(set) var rows = 0
+    public private(set) var columns = 0, rows = 0
     // Float, as the sketch's Float32Arrays, so the rounding is the same.
     private var pfx: [Float] = [], pfy: [Float] = []
     private var dwx: [Float] = [], dwy: [Float] = []
 
-    public private(set) var pointerActive = false
-    private var pointerX = 0.0, pointerY = 0.0
-    private var stirredX = 0.0, stirredY = 0.0
-    private var leftWay = false
+    private var pointerActive = false, leftWay = false
+    private var pointerX = 0.0, pointerY = 0.0, stirredX = 0.0, stirredY = 0.0
     private var leftFromX = 0.0, leftFromY = 0.0, leftToX = 0.0, leftToY = 0.0
     private var lastReal = OceanClock.step
 
@@ -68,8 +51,7 @@ public final class Breeze {
         let bx = Double(b.minX), by = Double(b.minY), bw = Double(b.width), bh = Double(b.height)
         originX = bx.isFinite ? bx : 0
         originY = by.isFinite ? by : 0
-        let W = bw.isFinite ? max(0, bw) : 0
-        let H = bh.isFinite ? max(0, bh) : 0
+        let W = bw.isFinite ? max(0, bw) : 0, H = bh.isFinite ? max(0, bh) : 0
         var pg: Double = 48 * unit
         func cells(_ pg: Double) -> (Int, Int) {
             let c: Double = min(1e9, ceil(W / pg) + 1)
@@ -81,13 +63,9 @@ public final class Breeze {
             pg = pg > 0 && pg.isFinite ? pg * 2 : 1
             (c, r) = cells(pg)
         }
-        spacing = pg
-        columns = c
-        rows = r
+        (spacing, columns, rows) = (pg, c, r)
         pfx = [Float](repeating: 0, count: c * r)
-        pfy = pfx
-        dwx = pfx
-        dwy = pfx
+        (pfy, dwx, dwy) = (pfx, pfx, pfx)
         leftWay = false
     }
 
@@ -95,14 +73,9 @@ public final class Breeze {
     public func pointerMoved(x: Double, y: Double) {
         guard x.isFinite && y.isFinite else { return }
         let lim = MeadowTuning.coordinateLimit
-        let px: Double = clamp(x, -lim, lim)
-        let py: Double = clamp(y, -lim, lim)
-        if !pointerActive {
-            stirredX = px
-            stirredY = py
-        }
-        pointerX = px
-        pointerY = py
+        pointerX = clamp(x, -lim, lim)
+        pointerY = clamp(y, -lim, lim)
+        if !pointerActive { stirredX = pointerX; stirredY = pointerY }
         pointerActive = true
     }
 
@@ -115,12 +88,8 @@ public final class Breeze {
             stirWay(fromX: leftFromX, fromY: leftFromY, toX: leftToX, toY: leftToY, dt: OceanClock.step, real: lastReal)
         }
         leftWay = true
-        leftFromX = stirredX
-        leftFromY = stirredY
-        leftToX = pointerX
-        leftToY = pointerY
-        stirredX = pointerX
-        stirredY = pointerY
+        (leftFromX, leftFromY, leftToX, leftToY) = (stirredX, stirredY, pointerX, pointerY)
+        (stirredX, stirredY) = (pointerX, pointerY)
     }
 
     /// One step: the wind turns and the fields decay, then the pointer stirs. `speed` is the app's speed setting (the
@@ -131,8 +100,7 @@ public final class Breeze {
         time += dt
         steps += 1
         let dir: Double = 0.35 + 1.1 * MeadowMath.n1(time * 0.013, 91)
-        directionX = cos(dir)
-        directionY = sin(dir)
+        (directionX, directionY) = (cos(dir), sin(dir))
         let swing: Double = 0.75 + 0.35 * MeadowMath.n1(time * 0.05, 17)
         base = 26 * unit * MeadowTuning.breeze * swing
         let k: Double = exp(-1.6 * dt)
@@ -148,8 +116,7 @@ public final class Breeze {
         }
         guard pointerActive else { return }
         stirWay(fromX: stirredX, fromY: stirredY, toX: pointerX, toY: pointerY, dt: dt, real: real)
-        stirredX = pointerX
-        stirredY = pointerY
+        (stirredX, stirredY) = (pointerX, pointerY)
     }
 
     private static func decay(_ a: inout [Float], _ k: Double) {
@@ -160,12 +127,10 @@ public final class Breeze {
 
     /// One stir per grid spacing of the way, at the pointer's speed (each axis held to ±1500 pt/s).
     private func stirWay(fromX: Double, fromY: Double, toX: Double, toY: Double, dt: Double, real: Double) {
-        let dx: Double = toX - fromX
-        let dy: Double = toY - fromY
+        let dx: Double = toX - fromX, dy: Double = toY - fromY
         if dx == 0 && dy == 0 { return }
         let k: Double = 60 * dt
-        let vx: Double = clamp(dx / real, -1500, 1500) * k
-        let vy: Double = clamp(dy / real, -1500, 1500) * k
+        let vx: Double = clamp(dx / real, -1500, 1500) * k, vy: Double = clamp(dy / real, -1500, 1500) * k
         let way: Double = (dx * dx + dy * dy).squareRoot() / spacing
         let n = Int(max(1, min(100_000, ceil(way))))
         let nd = Double(n)
@@ -175,55 +140,43 @@ public final class Breeze {
         }
     }
 
-    /// A grid index held to −1…count; the loops skip the samples outside.
-    @inline(__always) private static func index(_ v: Double, _ count: Int) -> Int {
-        Int(min(Double(count), max(-1, v)))
+    /// Each grid sample within `reach` samples of (x, y): its index and its offset from (x, y) in samples.
+    @inline(__always) private func around(_ x: Double, _ y: Double, _ reach: Double, _ body: (Int, Double, Double) -> Void) {
+        func index(_ v: Double, _ count: Int) -> Int { Int(min(Double(count), max(-1, v))) }
+        let cx: Double = (x - originX) / spacing
+        let cy: Double = (y - originY) / spacing
+        let r0 = index(floor(cy - reach), rows), r1 = index(ceil(cy + reach), rows)
+        let c0 = index(floor(cx - reach), columns), c1 = index(ceil(cx + reach), columns)
+        guard r0 <= r1 && c0 <= c1 else { return }
+        for r in r0...r1 {
+            for c in c0...c1 where c >= 0 && r >= 0 && c < columns && r < rows {
+                body(r * columns + c, Double(c) - cx, Double(r) - cy)
+            }
+        }
     }
 
     /// The pointer's push within 3 grid cells, weight `(1 − d)² · 0.16`, each sample held to ±260 pt/s.
     public func stir(_ x: Double, _ y: Double, _ vx: Double, _ vy: Double) {
         guard x.isFinite && y.isFinite && vx.isFinite && vy.isFinite, !pfx.isEmpty else { return }
-        let cx: Double = (x - originX) / spacing
-        let cy: Double = (y - originY) / spacing
-        let r0 = Breeze.index(floor(cy - 3), rows), r1 = Breeze.index(ceil(cy + 3), rows)
-        let c0 = Breeze.index(floor(cx - 3), columns), c1 = Breeze.index(ceil(cx + 3), columns)
-        guard r0 <= r1 && c0 <= c1 else { return }
-        for r in r0...r1 {
-            for c in c0...c1 {
-                if c < 0 || r < 0 || c >= columns || r >= rows { continue }
-                let ox: Double = Double(c) - cx
-                let oy: Double = Double(r) - cy
-                let d: Double = (ox * ox + oy * oy).squareRoot() / 3
-                if d >= 1 { continue }
-                let w: Double = (1 - d) * (1 - d) * 0.16
-                let i = r * columns + c
-                pfx[i] = Float(clamp(Double(pfx[i]) + vx * w, -260, 260))
-                pfy[i] = Float(clamp(Double(pfy[i]) + vy * w, -260, 260))
-            }
+        around(x, y, 3) { i, ox, oy in
+            let d: Double = (ox * ox + oy * oy).squareRoot() / 3
+            if d >= 1 { return }
+            let w: Double = (1 - d) * (1 - d) * 0.16
+            pfx[i] = Float(clamp(Double(pfx[i]) + vx * w, -260, 260))
+            pfy[i] = Float(clamp(Double(pfy[i]) + vy * w, -260, 260))
         }
     }
 
     /// Pushes the air out from (x, y): `v` at the centre falling to 0 at `radius` pt, each sample held to ±200 pt/s.
     public func wash(_ x: Double, _ y: Double, _ v: Double, _ radius: Double) {
         guard x.isFinite && y.isFinite && v.isFinite && radius.isFinite && radius > 0, !dwx.isEmpty else { return }
-        let cx: Double = (x - originX) / spacing
-        let cy: Double = (y - originY) / spacing
         let rr: Double = min(radius / spacing, 1e4)
-        let r0 = Breeze.index(floor(cy - rr), rows), r1 = Breeze.index(ceil(cy + rr), rows)
-        let c0 = Breeze.index(floor(cx - rr), columns), c1 = Breeze.index(ceil(cx + rr), columns)
-        guard r0 <= r1 && c0 <= c1 else { return }
-        for r in r0...r1 {
-            for c in c0...c1 {
-                if c < 0 || r < 0 || c >= columns || r >= rows { continue }
-                let ox: Double = Double(c) - cx
-                let oy: Double = Double(r) - cy
-                let d: Double = (ox * ox + oy * oy).squareRoot()
-                if d >= rr || d < 1e-3 { continue }
-                let w: Double = 1 - d / rr
-                let i = r * columns + c
-                dwx[i] = Float(clamp(Double(dwx[i]) + ox / d * v * w, -200, 200))
-                dwy[i] = Float(clamp(Double(dwy[i]) + oy / d * v * w, -200, 200))
-            }
+        around(x, y, rr) { i, ox, oy in
+            let d: Double = (ox * ox + oy * oy).squareRoot()
+            if d >= rr || d < 1e-3 { return }
+            let w: Double = 1 - d / rr
+            dwx[i] = Float(clamp(Double(dwx[i]) + ox / d * v * w, -200, 200))
+            dwy[i] = Float(clamp(Double(dwy[i]) + oy / d * v * w, -200, 200))
         }
     }
 
@@ -273,44 +226,30 @@ public final class Breeze {
             let gx: Double = clamp((x - originX) / spacing, 0, max(0, Double(columns) - 1.001))
             let gy: Double = clamp((y - originY) / spacing, 0, max(0, Double(rows) - 1.001))
             let ix = Int(gx), iy = Int(gy)
-            let fx: Double = gx - Double(ix)
-            let fy: Double = gy - Double(iy)
+            let fx: Double = gx - Double(ix), fy: Double = gy - Double(iy)
             let i = iy * columns + ix
             let i1 = ix + 1 < columns ? i + 1 : i
             let i2 = iy + 1 < rows ? i + columns : i
             let i3 = ix + 1 < columns ? i2 + 1 : i2
-            let a: Double = (1 - fx) * (1 - fy)
-            let b: Double = fx * (1 - fy)
-            let c: Double = (1 - fx) * fy
-            let d: Double = fx * fy
-            px = Double(pfx[i]) * a + Double(pfx[i1]) * b + Double(pfx[i2]) * c + Double(pfx[i3]) * d
-            py = Double(pfy[i]) * a + Double(pfy[i1]) * b + Double(pfy[i2]) * c + Double(pfy[i3]) * d
-            dx = Double(dwx[i]) * a + Double(dwx[i1]) * b + Double(dwx[i2]) * c + Double(dwx[i3]) * d
-            dy = Double(dwy[i]) * a + Double(dwy[i1]) * b + Double(dwy[i2]) * c + Double(dwy[i3]) * d
+            let a: Double = (1 - fx) * (1 - fy), b: Double = fx * (1 - fy), c: Double = (1 - fx) * fy, d: Double = fx * fy
+            func at(_ f: [Float]) -> Double { Double(f[i]) * a + Double(f[i1]) * b + Double(f[i2]) * c + Double(f[i3]) * d }
+            (px, py, dx, dy) = (at(pfx), at(pfy), at(dwx), at(dwy))
         }
-        out.pointerX = px
-        out.pointerY = py
-        out.landedX = directionX * m + px
-        out.landedY = directionY * m + py
-        out.x = out.landedX + dx
-        out.y = out.landedY + dy
+        (out.pointerX, out.pointerY) = (px, py)
+        (out.landedX, out.landedY) = (directionX * m + px, directionY * m + py)
+        (out.x, out.y) = (out.landedX + dx, out.landedY + dy)
         out.gust = g
         out.speed = (out.x * out.x + out.y * out.y).squareRoot()
         guard out.x.isFinite && out.y.isFinite && out.speed.isFinite else { return MeadowAir() }
         return out
     }
 
-    /// The stir field at grid sample (c, r), pt/s.
-    public func stirSample(_ c: Int, _ r: Int) -> SIMD2<Double> {
-        guard c >= 0 && r >= 0 && c < columns && r < rows else { return SIMD2(0, 0) }
-        let i = r * columns + c
-        return SIMD2(Double(pfx[i]), Double(pfy[i]))
-    }
+    /// The stir and downwash fields at grid sample (c, r), pt/s.
+    public func stirSample(_ c: Int, _ r: Int) -> SIMD2<Double> { field(pfx, pfy, c, r) }
+    public func washSample(_ c: Int, _ r: Int) -> SIMD2<Double> { field(dwx, dwy, c, r) }
 
-    /// The downwash field at grid sample (c, r), pt/s.
-    public func washSample(_ c: Int, _ r: Int) -> SIMD2<Double> {
-        guard c >= 0 && r >= 0 && c < columns && r < rows else { return SIMD2(0, 0) }
-        let i = r * columns + c
-        return SIMD2(Double(dwx[i]), Double(dwy[i]))
+    private func field(_ fx: [Float], _ fy: [Float], _ c: Int, _ r: Int) -> SIMD2<Double> {
+        guard c >= 0 && r >= 0 && c < columns && r < rows else { return SIMD2<Double>(0, 0) }
+        return SIMD2<Double>(Double(fx[r * columns + c]), Double(fy[r * columns + c]))
     }
 }

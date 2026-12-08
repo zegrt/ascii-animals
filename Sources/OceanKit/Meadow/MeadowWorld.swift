@@ -11,24 +11,18 @@ public struct MeadowDust: Sendable {
     public var spark: Bool
 }
 
-/// The air, the flowers, the butterflies, the pointer and the pollen, stepped at `OceanClock.step`. Two random
-/// streams from one seed: the meadow's own, and the input's for everything a pointer event causes. Nothing allocates
-/// per step once the butterflies are made.
-///
-/// Several screens: where the sketch reads its window, the port reads the screen in question, picked by area (one
-/// screen is the sketch draw for draw). Real edges are the window's edges; an edge two screens share is open; the
-/// space between two screens side by side (a gap) is never entered.
+/// The air, flowers, butterflies, pointer and pollen, stepped at `OceanClock.step`, with two random streams (the
+/// meadow's and the input's). Where the sketch reads its window the port reads the screen in question, picked by
+/// area; an edge two screens share is open, and the gap between screens side by side is never entered.
 public final class MeadowWorld {
     public let breeze: Breeze
     public let flowers: Flowers
     public private(set) var terrain: Terrain
     public private(set) var cell: CGSize
     public var tuning: MeadowTuning
-    /// With `areaCount` on, the most this scene holds: 12, or this screen's share of the desk's 12 when each screen is
-    /// its own scene. Taken at the next `syncFlies`.
+    /// With `areaCount` on, the most this scene holds (its share of the desk's 12); taken at the next `syncFlies`.
     public var countLimit: Int = MeadowTuning.areaCountLimit
-    /// With `areaCount` on, the most this scene may draw now, leaving ones included (the desk's 12 less what its other
-    /// scenes draw). Newcomers wait for room. Unset, 12.
+    /// With `areaCount` on, the most this scene may draw now (the desk's 12 less what its other scenes draw).
     public var room: (() -> Int)?
     /// The app's speed setting (the sketch's Slow motion).
     public var speed = 1.0
@@ -118,8 +112,7 @@ public final class MeadowWorld {
     @inline(__always) var S: Double { breeze.unit }
     @inline(__always) var cw: Double { MeadowTuning.cellWidth(Double(cell.width)) }
 
-    /// Every screen at least 1 pt each way, within ±1e7 pt, with real edges. Otherwise the meadow has no screen: the
-    /// butterflies hold still and nothing is planted until a usable layout comes.
+    /// Screens of at least 1 pt within ±1e7 pt; with none, the butterflies hold still and nothing is planted.
     static func usable(_ t: Terrain) -> Bool {
         let lim = MeadowTuning.coordinateLimit
         for r in t.rects {
@@ -212,8 +205,7 @@ public final class MeadowWorld {
         meadowClip(ax, ay, dx, dy, s.minX, s.minY, s.maxX, s.maxY)
     }
 
-    /// Whether the screens together cover the segment a → b from t0 to t1 (a piece of no length only if its point is on
-    /// a screen).
+    /// Whether the screens together cover the segment a → b from t0 to t1.
     func covered(_ ax: Double, _ ay: Double, _ dx: Double, _ dy: Double, _ t0: Double, _ t1: Double) -> Bool {
         if t1 - t0 <= 1e-12 {
             let px: Double = ax + dx * t0, py: Double = ay + dy * t0
@@ -373,9 +365,8 @@ public final class MeadowWorld {
         return b
     }
 
-    /// From a real edge picked by length, 0.15–0.85 along it, just out of sight, heading inward ± 0.6 rad; the best of
-    /// 6 for room. Several screens: only spots off the screens, not in a gap, with a way in that crosses none (up to 48
-    /// draws); with none, over the leftmost screen's left edge.
+    /// From a real edge picked by length, just out of sight, heading inward; the best of 6 for room. Several screens:
+    /// only spots off them with a way in that crosses no gap (up to 48 draws), else over the leftmost's left edge.
     func enterFromEdge(_ b: Butterfly) {
         let out: Double = drawReach(b) + 20 * S
         var best = (x: 0.0, y: 0.0, a: 0.0)
@@ -443,8 +434,7 @@ public final class MeadowWorld {
         aimAtExit(b)
     }
 
-    /// Well past the nearest real edge. Several screens: the nearest whose point past it is off the desk and reached
-    /// without crossing a gap; failing that, any such point; failing that, past the leftmost screen's left edge.
+    /// Well past the nearest real edge reached without crossing a gap, else past the leftmost screen's left edge.
     func aimAtExit(_ b: Butterfly) {
         guard !screens.isEmpty else { return }
         let f1 = footprint(b, 1), f0 = footprint(b, 0)
@@ -533,8 +523,8 @@ public final class MeadowWorld {
         rng = prev
     }
 
-    /// Keeps the number to the setting and the species mix even. At load they start on screen; later newcomers fly in
-    /// from a real edge and spare ones leave through the nearest.
+    /// Keeps the number to the setting and the species mix even: at load on screen, later in from a real edge and out
+    /// through the nearest.
     public func syncFlies(initial: Bool = false) {
         let on = ButterflyKind.allCases.filter { tuning.species[$0.rawValue] }
         if initial { flies.removeAll { !on.contains($0.kind) } }
@@ -651,10 +641,9 @@ public final class MeadowWorld {
         return empty > 0 && empty >= left ? pick : nil
     }
 
-    /// The screens or the cell changed (on the input stream). So everyone stays on a screen: one that was on a screen
-    /// and no longer is, or is over a quarter span off them, or in a gap, goes to the nearest point on one; one not yet
-    /// in comes in again; one leaving aims at an exit of the new screens; waypoints and bask spots off them are chosen
-    /// again; an approach whose way now crosses a gap is given up. With no usable screen the butterflies hold still.
+    /// The screens or the cell changed (on the input stream): one stranded off the screens or in a gap goes to the
+    /// nearest point on one, entrants come in again, leavers aim at a new exit, waypoints and bask spots are chosen
+    /// again and an approach across a gap is given up.
     public func layout(terrain new: Terrain, cell: CGSize) {
         onInput { relayout(new, cell) }
     }
@@ -711,8 +700,7 @@ public final class MeadowWorld {
         if flies.isEmpty { syncFlies(initial: true) } else if tuning.areaCount { syncFlies() }
     }
 
-    /// A move or a drag: a move over 2.5 pt from where it came to rest, or off the screens while one answers it, sends
-    /// off the one on it and restarts the still time.
+    /// A move or a drag: over 2.5 pt from rest, or off the screens, sends off the one on it and restarts the still time.
     public func pointerMoved(x: Double, y: Double) {
         guard x.isFinite && y.isFinite else { return }
         breeze.pointerMoved(x: x, y: y)
