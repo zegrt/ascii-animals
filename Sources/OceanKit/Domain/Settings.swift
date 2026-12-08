@@ -17,7 +17,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var speed: Double = 1.0
     public var appearance: Appearance = .dark
     public var calm = false
-    public var grid = true
+    /// Off by default from 3.1.1 (the director's call); the cell grid is a choice in Settings and the menu.
+    public var grid = false
     public var wakeColor: WakeColor = .cyan
     public var interaction = true
     /// One ocean spanning every display (otherwise one per display).
