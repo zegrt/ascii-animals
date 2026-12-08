@@ -194,7 +194,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      Events for 30 s, then showed them again): `covered meadow 30 70` at f23e782 read paused for all 17 readings, 0
      frames, 13 MB, including the 30 s with the apps hidden. Not yet known whether the hide uncovered the desktop or
      a display paused at launch never resumes (that would be a broken habitat). pf1 held, not approved; the builder
-     investigates offline. The director is busy: no more live steps until they say. After: re-record the Meadow's golden cases for lm (approved).
+     investigates offline. The director is busy: no more live steps until they say.
+     Re-check: perf-pf1 @ 44dc421 (no app change; no path leaves a visible display paused; the covered launch now
+     replayed in `attachToCoveredDeskDraws`, which fails at 2f74775; the live run's display was off: the power log
+     shows it turned off before the run and WindowServer read 1.29%, the covered baseline). Pending: the director's
+     approval of pf1; the live reveal check at the next session. After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
