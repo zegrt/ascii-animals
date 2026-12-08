@@ -97,7 +97,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      lean-l1 @ 3a6e42c, review-l1 @ 097f26e; the manager's double check reran `golden.sh full` at 3a6e42c: identical,
      17,677 frames, 263 s.
    - l2, the Meadow pilot (`briefs/l2.md`, amended 734522a: l1's reference stays fixed): building, one Claude builder
-     on `lean-l2` from lean-l1 @ 3a6e42c. Then one Codex review; then films for the director.
+     on `lean-l2` from lean-l1 @ 3a6e42c. Built: lean-l2 @ f39a14d (done with concerns: Meadow 6,672 → 5,517, over
+     the 4,600 budget and the 5,250 fallback, reasons per file; golden full identical, golden manifests untouched; 382
+     checks GPU, 359 without; 25 new checks each caught a break; sim 1.12 → 0.61 ms/s; `@exclusivity(unchecked)` on
+     the sim's state; films in scratch). Not pushed yet: its report names scratch paths (fix round). In review: one
+     Codex review (`review-l2`).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
