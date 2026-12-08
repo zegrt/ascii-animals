@@ -1151,7 +1151,7 @@ case "$MODE" in
     [ -z "$(real_apps_running)" ] || die "ASCII Animals or ASCII Sharks started during the run -- results invalid"
     sleep 1   # the log is written off the main thread
     R="$(check_readings "$APPLOG" "$TEST_PID" "$LAUNCH_ID" "$FROM" "$TO" "$KIND" "$FPS" "$HABITAT" "$COUNT" "$SETTING")"
-    RUNLABEL="$( [ "$KIND" = covered ] && echo "covered ")$HABITAT $FPS${AREA:+ quarter}"
+    RUNLABEL="$( [ "$KIND" = covered ] && echo "covered " || true)$HABITAT $FPS${AREA:+ quarter}"
     P="$(check_power "$RUN/power.txt" "$FROM" "$TO" "$SECS")"
     read -r APPCPU WSCPU MEM MEMPK <<<"$S"
     echo "$( [ "$KIND" = covered ] && echo "covered ")habitat=$HABITAT fps=$FPS area=${AREA:-full} seconds=$SECS count=$(printf '%s\n' "$R" | sed -n 's/.*count=\([0-9]*\)$/\1/p')"
