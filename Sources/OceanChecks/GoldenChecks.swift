@@ -11,10 +11,12 @@ private func golden(_ file: String) throws -> String {
     return try String(contentsOf: url, encoding: .utf8)
 }
 
-/// The quick set's every frame, stepped without the GPU: each screen's cells digest as recorded.
+/// The quick set's every frame, stepped without the GPU: each screen's cells digest as recorded, and every case in
+/// quick.txt runs with its recorded frame count (a case or group gone from the set fails).
 private func goldenCPUDigestsMatch() throws {
     var misses: [String] = []
     var frames: Int = 0
+    var counts: [String: Int] = [:]
     var recordedOn: Substring = ""
     for group in GoldenMatrix.groups {
         let text: String = try golden("\(group).cpu")
@@ -25,12 +27,21 @@ private func goldenCPUDigestsMatch() throws {
             run.run { f in
                 for line in run.digests(frame: f) {
                     frames += 1
+                    counts[c.name, default: 0] += 1
                     if !recorded.contains(Substring(line)) { misses.append(line) }
                 }
             }
         }
     }
-    try expect(frames > 1000, "only \(frames) frames in the quick set")
+    var pinned: [String: Int] = [:]
+    for line in try golden("quick.txt").split(separator: "\n") {
+        let parts: [Substring] = line.split(separator: " ")
+        if parts.count == 2, let n = Int(parts[1]) { pinned[String(parts[0])] = n }
+    }
+    let names: [String] = Set(pinned.keys).union(counts.keys).sorted()
+    let changed: [String] = names.filter { (n: String) -> Bool in pinned[n] != counts[n] }
+    let shown: [String] = changed.prefix(4).map { (n: String) -> String in "\(n) \(counts[n] ?? 0), pinned \(pinned[n] ?? 0)" }
+    try expect(!pinned.isEmpty && changed.isEmpty, "the quick set's cases differ from quick.txt: \(shown.joined(separator: "; "))")
     try expect(misses.isEmpty, "\(misses.count) of \(frames) frames differ, first \(misses.prefix(3)); "
                + "recorded on \(recordedOn.dropFirst(2)), this Mac \(ProcessInfo.processInfo.operatingSystemVersionString)")
 }

@@ -71,7 +71,8 @@ public enum GoldenMatrix {
         return out
     }
 
-    /// Each habitat's script, 20 s at 15 fps; one 6 s run at 60 fps; the Meadow's input at 30 and 120 Hz too.
+    /// Each habitat's script, 20 s at 15 fps (Calm: dark 1280 x 713 seed 5, light 1800 x 1169 seed 4242); one 6 s
+    /// run at 60 fps; the Meadow's input at 30 and 120 Hz too.
     static func scripted() -> [GoldenCase] {
         var out: [GoldenCase] = []
         for h in habitats {
@@ -82,6 +83,7 @@ public enum GoldenMatrix {
                 looks.append((light, false, seed, "1800x1169", 1800, 1169))
             } }
             looks.append((false, true, 5, "1280x713", 1280, 713))
+            looks.append((true, true, 4242, "1800x1169", 1800, 1169))
             for (light, calm, seed, label, w, ht) in looks {
                 out.append(make("scripted/\(h)-\(look(light, calm))-s\(seed)-\(label)", h, light: light, calm: calm, seed: seed, size(w, ht)) { c in
                     c.script = kind

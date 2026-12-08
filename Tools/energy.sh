@@ -384,11 +384,13 @@ check_readings() { # $1 log, $2 pid, $3 launch id, $4 from, $5 to, $6 kind, $7 f
     function t(s) { return (substr(s, 9, 2) + 0) * 86400 + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + substr(s, 18, 2) }
     function fail(why) { if (bad == "") bad = why; done = 1 }
     function near(x, r, tol) { return x + 0 >= (1 - tol) * r && x + 0 <= (1 + tol) * r }
-    # The asked rate (within 15%), or one of the two rates the panel (hz) can show on either side of it (within 5%).
+    # The asked rate (within 15%), or, when the panel (hz) cannot show it exactly, one of the two rates it can show on
+    # either side of it (within 5%).
     function rate_ok(x, hz,   k) {
       if (near(x, want, 0.15)) return 1
       if (hz + 0 <= 0) return 0
       k = int(hz / want)
+      if (k >= 1 && near(hz / k, want, 0.05)) return 0
       return (k >= 1 && near(x, hz / k, 0.05)) || near(x, hz / (k + 1), 0.05)
     }
     done { next }
@@ -741,6 +743,11 @@ if [ "$MODE" = selftest ]; then
   expect "measure: 60 shown as 50 on a 100 Hz panel" "$(check_readings "$L" 501 $LID $F $TO measure 60 meadow 7)" "*OK 13 readings, 2 displays*"
   minute mode=live60 setting=60 displays=1:b:59.9:120,2:e:50.0:60 >"$L"
   expect "measure: 50 on a 60 Hz panel is not what it can show" "$(check_readings "$L" 501 $LID $F $TO measure 60 meadow 7)" "INVALID display 2 at 50.0 fps*"
+  # A panel that can show the asked rate exactly must show it, not half (l1 review): 60 on a 60 Hz panel read as 30.
+  minute mode=live60 setting=60 attached=1 drawn=1 displays=1:b:30.0:60 >"$L"
+  expect "measure: 60 on a 60 Hz panel read as 30 fails" "$(check_readings "$L" 501 $LID $F $TO measure 60 meadow 7)" "INVALID display 1 at 30.0 fps*"
+  minute attached=1 drawn=1 displays=1:e:33.3:100 >"$L"
+  expect "measure: 30 on a 100 Hz panel alone, read as 33.3" "$(check_readings "$L" 501 $LID $F $TO measure 30 meadow 7)" "*OK 13 readings, 1 displays*"
   minute mode=live25 displays=1:b:24.0:120,2:e:25.0:100 >"$L"
   expect "measure: 25 (24 on 120 Hz, 25 on 100 Hz)" "$(check_readings "$L" 501 $LID $F $TO measure 25 meadow 7 30)" "*OK 13 readings, 2 displays*"
   minute mode=live25 displays=1:b:30.0:120,2:e:25.0:100 >"$L"
