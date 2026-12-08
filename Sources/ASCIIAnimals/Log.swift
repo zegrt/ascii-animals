@@ -40,15 +40,6 @@ enum Log {
             return LogEntries.last(n, in: String(decoding: data, as: UTF8.self))
         }
     }
-
-    /// The last `n` lines, oldest first.
-    static func tail(_ n: Int) -> [String] {
-        queue.sync {
-            _ = started
-            guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-            return Array(text.split(separator: "\n").suffix(n).map(String.init))
-        }
-    }
 }
 
 /// Knows whether the last session ended without a clean quit. The energy-test copy keeps its marker beside its log

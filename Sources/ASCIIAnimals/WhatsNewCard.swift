@@ -60,16 +60,10 @@ enum WhatsNewCard {
         save(s, preview: preview)
     }
 
-    /// Counts a showing once it reached the screen. It writes no energy evidence: the offscreen probe calls it too, and
-    /// only the live presenter logs the card (`showWhenSeen`).
-    static func markShown(preview: Bool) {
-        update(preview: preview) { $0.shown() }
-    }
-
     /// A card that reached the screen: its showing counts, and is saved, once its content is reached
     /// (`WhatsNewSession.contentReached`), not when the panel opens; quitting before that spends nothing.
     static func track(_ session: WhatsNewSession, preview: Bool) {
-        session.onContentReached = { markShown(preview: preview) }
+        session.onContentReached = { update(preview: preview) { $0.shown() } }
     }
 
     /// A card went (`reason`), its content reached or not (`WhatsNewSession.contentReached`): what its showing comes
@@ -346,432 +340,6 @@ enum WhatsNewCard {
             FileHandle.standardError.write(Data("what's-new snapshot failed: \(error)\n".utf8))
         }
     }
-
-    /// Debug: drive a card offscreen and write what it did, one line per probe, to a text file, and exit
-    /// (`--snapshot-whatsnew-probe <txt>`). The panel is built but never ordered onto a screen, and nothing is saved:
-    /// its host is a stand-in. Probes what needs AppKit: Esc closes and still reaches the window it was meant for; a
-    /// closing card lets clicks through; the Keep chip follows the habitat; the preview follows the machine's state.
-    static func probe(to url: URL) {
-        var lines: [String] = []
-        var failed = 0
-        func expect(_ ok: Bool, _ what: String) {
-            if !ok { failed += 1 }
-            lines.append((ok ? "ok    " : "FAIL  ") + what)
-        }
-        guard let device = MTLCreateSystemDefaultDevice(), let renderer = try? OceanRenderer(device: device) else {
-            FileHandle.standardError.write(Data("what's-new probe: no Metal device\n".utf8))
-            return
-        }
-        let visible = CGRect(x: 0, y: 0, width: 1512, height: 949)
-        let icon = CGRect(x: 1298, y: 949, width: 30, height: 33)
-        func make(_ host: WhatsNewHost) -> WhatsNewSession {
-            WhatsNewSession(host: host, renderer: renderer, visible: visible, icon: icon)
-        }
-        let esc: NSEvent? = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                             context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
-                                             isARepeat: false, keyCode: 53)
-        let a: NSEvent? = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                           context: nil, characters: "a", charactersIgnoringModifiers: "a",
-                                           isARepeat: false, keyCode: 0)
-        if let esc, let a {
-            let host = ProbeHost()
-            let card = make(host)
-            expect(card.key(esc, appActive: false) === esc && !card.isClosing, "Esc with another app active: passed on, card stays")
-            expect(card.key(a, appActive: true) === a && !card.isClosing, "another key: passed on, card stays")
-            let back = card.key(esc, appActive: true)
-            expect(back === esc, "Esc while ASCII Animals is active: still delivered (Settings, a sheet)")
-            expect(card.isClosing, "Esc while ASCII Animals is active: closes the card")
-            expect(card.ignoresClicks, "a closing card lets clicks through at once")
-            expect(host.tried == 0, "Esc keeps the habitat")
-            card.close(trying: false, now: true)
-        } else {
-            expect(false, "made the key events")
-        }
-
-        let host = ProbeHost()
-        let card = make(host)
-        expect(!card.ignoresClicks, "an open card takes clicks")
-        expect(card.keepLabel == "Keep the Ocean", "Keep chip on the Ocean: \(card.keepLabel)")
-        var web = host.settings
-        web.habitat = .web
-        card.settingsChanged(web)
-        expect(card.keepLabel == "Keep the Web" && !card.isClosing, "switched to the Web elsewhere: \(card.keepLabel), card stays")
-        var lowPower = PowerInputs()
-        lowPower.lowPowerMode = true
-        card.apply(WhatsNew.preview(PowerInputs()))
-        expect(card.previewState == "live", "the preview is live: \(card.previewState)")
-        card.apply(WhatsNew.preview(lowPower))
-        expect(card.previewState == "still", "Low Power Mode turned on: holds a still (\(card.previewState))")
-        var locked = PowerInputs()
-        locked.screenLocked = true
-        card.apply(WhatsNew.preview(locked))
-        expect(card.previewState == "stopped", "screen locked: stops drawing (\(card.previewState))")
-        card.apply(WhatsNew.preview(PowerInputs()))
-        expect(card.previewState == "live", "unlocked: live again (\(card.previewState))")
-        var meadow = web
-        meadow.habitat = .meadow
-        card.settingsChanged(meadow)
-        expect(card.isClosing && host.tried == 0, "the Meadow picked elsewhere: the card goes, nothing more to set")
-        card.close(trying: false, now: true)
-
-        let tryHost = ProbeHost()
-        let tryCard = make(tryHost)
-        tryCard.close(trying: true)
-        expect(tryHost.tried == 1 && tryCard.ignoresClicks, "Try the Meadow: the habitat changes once, the fading card lets clicks through")
-        tryCard.close(trying: false, now: true)
-
-        // The live preview (ASCII_ANIMALS_PREVIEW_WHATSNEW=1): the same card over a stand-in that changes nothing.
-        // The session holds its host weakly, as it holds the app: each stand-in is kept here while its card is up.
-        let under = ProbeHost()
-        let tryStandIn = PreviewHost(over: under)
-        let previewTry = make(tryStandIn)
-        expect(previewTry.keepLabel == "Keep the Ocean", "preview: Keep chip on the Ocean: \(previewTry.keepLabel)")
-        previewTry.close(trying: true)
-        expect(under.tried == 0 && previewTry.isClosing && previewTry.ignoresClicks,
-               "preview: Try the Meadow only closes the card (the habitat stays)")
-        previewTry.close(trying: false, now: true)
-        tryStandIn.tryMeadow()
-        expect(under.tried == 0, "preview: its host passes nothing on to the app")
-        let keepStandIn = PreviewHost(over: under)
-        let previewKeep = make(keepStandIn)
-        previewKeep.close(trying: false)
-        expect(under.tried == 0 && previewKeep.isClosing, "preview: Keep only closes the card")
-        previewKeep.close(trying: false, now: true)
-        if let esc {
-            let escStandIn = PreviewHost(over: under)
-            let previewEsc = make(escStandIn)
-            _ = previewEsc.key(esc, appActive: true)
-            expect(under.tried == 0 && previewEsc.isClosing, "preview: Esc only closes the card")
-            previewEsc.close(trying: false, now: true)
-            withExtendedLifetime(escStandIn) {}
-        }
-        withExtendedLifetime((tryStandIn, keepStandIn)) {}
-        var onMeadow = under.settings
-        onMeadow.habitat = .meadow
-        under.settings = onMeadow
-        let meadowHost = PreviewHost(over: under)
-        let meadowCard = make(meadowHost)
-        expect(meadowHost.cardSettings.habitat == .ocean && meadowCard.keepLabel == "Keep the Ocean" && !meadowCard.isClosing,
-               "preview on the Meadow: shown as to someone on the Ocean (\(meadowCard.keepLabel))")
-        meadowCard.close(trying: false, now: true)
-        let flag: Any? = UserDefaults.standard.object(forKey: Handover.meadowCardKey)
-        let saved: Data? = UserDefaults.standard.data(forKey: Handover.meadowShowingsKey)
-        let before: WhatsNew.Showings = showings(preview: true)
-        markShown(preview: true)
-        let after: WhatsNew.Showings = showings(preview: true)
-        let flagAfter: Any? = UserDefaults.standard.object(forKey: Handover.meadowCardKey)
-        let flagSame: Bool = (flag == nil) == (flagAfter == nil) && (flag as? Bool) == (flagAfter as? Bool)
-        let savedSame: Bool = UserDefaults.standard.data(forKey: Handover.meadowShowingsKey) == saved
-        expect(before.count == 0 && after.count == 1 && flagSame && savedSame,
-               "preview: a showing kept in memory only (the saved flag and showings untouched: \(flagAfter.map { "\($0)" } ?? "absent"))")
-
-        // Fix round 1: clicks elsewhere leave it be; untouched it goes after 20 s, the pointer over it pauses that.
-        let timed = make(ProbeHost())
-        var reasons: [WhatsNew.CloseReason] = []
-        timed.onClose = { (r: WhatsNew.CloseReason, _: Double) in reasons.append(r) }
-        timed.arm(power: PowerInputs())
-        timed.setHovering(false)
-        func run(_ card: WhatsNewSession, _ seconds: Double) {
-            var left: Double = seconds
-            while left > 0 {
-                let step: Double = min(0.1, left)
-                card.advance(by: step)
-                left -= step
-            }
-        }
-        run(timed, 10)
-        expect(!timed.isClosing && abs(timed.countdownRemaining - 10) < 0.01,
-               "10 s untouched: still up, " + String(format: "%.2f", timed.countdownRemaining) + " s left")
-        timed.setHovering(true)
-        run(timed, 60)
-        expect(!timed.isClosing && abs(timed.countdownRemaining - 10) < 0.01,
-               "the pointer over it for a minute: paused at " + String(format: "%.2f", timed.countdownRemaining) + " s")
-        timed.setHovering(false)
-        timed.advance(by: 30)
-        expect(!timed.isClosing && timed.countdownRemaining > 9.7,
-               "a 30 s stall counts a quarter second at most: " + String(format: "%.2f", timed.countdownRemaining) + " s left")
-        var stopped = PowerInputs()
-        stopped.screenLocked = true
-        timed.apply(WhatsNew.preview(stopped))
-        run(timed, 30)
-        expect(!timed.isClosing, "the screen locked: paused")
-        timed.apply(WhatsNew.preview(PowerInputs()))
-        run(timed, 9.5)
-        expect(!timed.isClosing, "19.5 s of looking: still up")
-        run(timed, 0.6)
-        expect(timed.isClosing && reasons == [.timeout] && timed.ignoresClicks,
-               "20 s untouched: it goes, unanswered (\(reasons.map { (r: WhatsNew.CloseReason) -> String in r.rawValue }))")
-        timed.close(trying: false, now: true)
-
-        let closer = make(ProbeHost())
-        var closeReasons: [WhatsNew.CloseReason] = []
-        closer.onClose = { (r: WhatsNew.CloseReason, _: Double) in closeReasons.append(r) }
-        closer.arm(power: PowerInputs())
-        closer.pressCloseForProbe()
-        expect(closer.isClosing && closeReasons == [.close] && WhatsNew.CloseReason.close.endsForGood,
-               "the close button: it goes for good (\(closeReasons.map { (r: WhatsNew.CloseReason) -> String in r.rawValue }))")
-        closer.close(trying: false, now: true)
-
-        // The return logic as the app runs it: in the preview's memory, the clock faked (a minute a step, as the
-        // app's 30 s looks are capped).
-        func awake(_ minutes: Int, seeable: Bool = true) {
-            for _ in 0..<minutes { update(preview: true) { $0.accrue(60, seeable: seeable) } }
-        }
-        save(WhatsNew.Showings(), preview: true)
-        markShown(preview: true)
-        update(preview: true) { $0.closed(.timeout) }
-        awake(179)
-        expect(!showings(preview: true).due, "a timeout: not back before 3 h")
-        awake(600, seeable: false)
-        expect(!showings(preview: true).due, "locked or asleep time doesn't count")
-        awake(1)
-        expect(showings(preview: true).due, "3 h awake: back")
-        markShown(preview: true)
-        update(preview: true) { $0.closed(.timeout) }
-        awake(180)
-        markShown(preview: true)
-        update(preview: true) { $0.closed(.timeout) }
-        awake(600)
-        let three: WhatsNew.Showings = showings(preview: true)
-        expect(three.count == 3 && three.finished && !three.due, "three showings unanswered: never again (count \(three.count))")
-        save(WhatsNew.Showings(), preview: true)
-        markShown(preview: true)
-        update(preview: true) { $0.closed(.keep) }
-        expect(showings(preview: true).finished, "Keep: never again")
-        save(WhatsNew.Showings(), preview: true)
-        // Fix round 2 (trimmed). 1: a greeting cut short before its content stays owed.
-        let cut = make(ProbeHost())
-        track(cut, preview: true)
-        cut.arm(power: PowerInputs())
-        cut.setHovering(false)
-        run(cut, 0.5)
-        cardWent(.screens, reached: cut.contentReached, preview: true)
-        cut.close(trying: false, now: true)
-        let owed: WhatsNew.Showings = showings(preview: true)
-        expect(owed.due && owed.count == 0,
-               "card: a display change 0.5 s in, before its content: still owed (count \(owed.count), due \(owed.due))")
-        save(WhatsNew.Showings(), preview: true)
-        let read = make(ProbeHost())
-        track(read, preview: true)
-        read.arm(power: PowerInputs())
-        read.setHovering(false)
-        run(read, 5)
-        cardWent(.screens, reached: read.contentReached, preview: true)
-        read.close(trying: false, now: true)
-        let spent: WhatsNew.Showings = showings(preview: true)
-        expect(!spent.due && spent.count == 1, "card: a display change after 5 s seen: the showing counts (count \(spent.count))")
-        save(WhatsNew.Showings(), preview: true)
-
-        // Fix round 3, 2: quitting before the card is readable spends no showing. The card opened as the app opens it
-        // (`track`), seen for `seconds`, then the app quits (no close callback): what the relaunch reads.
-        func relaunchAfterQuit(_ seconds: Double, from start: WhatsNew.Showings) -> WhatsNew.Showings {
-            save(start, preview: true)
-            let quit = make(ProbeHost())
-            track(quit, preview: true)
-            quit.arm(power: PowerInputs())
-            quit.setHovering(false)
-            run(quit, seconds)
-            let saved: WhatsNew.Showings = showings(preview: true)
-            quit.close(trying: false, now: true)
-            return saved
-        }
-        let thirdDue = WhatsNew.Showings(count: 2, ended: false, awake: WhatsNew.Showings.returnAfter)
-        let firstUnread: WhatsNew.Showings = relaunchAfterQuit(0.5, from: WhatsNew.Showings())
-        expect(firstUnread.count == 0 && firstUnread.due,
-               "card: quit 0.5 s into the first showing: the relaunch still owes it (count \(firstUnread.count), due \(firstUnread.due))")
-        let thirdUnread: WhatsNew.Showings = relaunchAfterQuit(0.5, from: thirdDue)
-        expect(thirdUnread.count == 2 && thirdUnread.due && !thirdUnread.finished,
-               "card: quit 0.5 s into the third showing: not gone for good (count \(thirdUnread.count), due \(thirdUnread.due), finished \(thirdUnread.finished))")
-        let firstRead: WhatsNew.Showings = relaunchAfterQuit(5, from: WhatsNew.Showings())
-        expect(firstRead.count == 1 && !firstRead.due, "card: quit after 5 s seen: the showing counts (count \(firstRead.count))")
-        let thirdRead: WhatsNew.Showings = relaunchAfterQuit(5, from: thirdDue)
-        expect(thirdRead.count == 3 && thirdRead.finished, "card: the third read, then quit: never again (count \(thirdRead.count))")
-        save(WhatsNew.Showings(), preview: true)
-        let dismissed = make(ProbeHost())
-        track(dismissed, preview: true)
-        dismissed.onClose = { [weak dismissed] (r: WhatsNew.CloseReason, _: Double) in
-            cardWent(r, reached: dismissed?.contentReached ?? false, preview: true)
-        }
-        dismissed.arm(power: PowerInputs())
-        dismissed.setHovering(false)
-        run(dismissed, 0.5)
-        dismissed.pressCloseForProbe()
-        expect(showings(preview: true).finished, "card: closed 0.5 s in: saved as answered at once, before it has faded")
-        dismissed.close(trying: false, now: true)
-        save(WhatsNew.Showings(), preview: true)
-
-        // 3: nothing ticks for a card nobody can see.
-        let hidden = make(ProbeHost())
-        hidden.arm(power: PowerInputs())
-        var asleep = PowerInputs()
-        asleep.displaysAsleep = true
-        hidden.apply(power: asleep)
-        expect(hidden.runningTimers == 0, "card: the displays asleep: no countdown, typing or blink ticking (\(hidden.runningTimers) timers)")
-        hidden.apply(power: PowerInputs())
-        expect(hidden.runningTimers >= 1, "card: awake again: its countdown runs (\(hidden.runningTimers) timers)")
-        hidden.close(trying: false, now: true)
-
-        // 4: the card's preview at the desktop's rate, and its look following light and dark.
-        let rated = make(ProbeHost())
-        var battery = PowerInputs()
-        battery.onBattery = true
-        rated.arm(power: battery)
-        expect(rated.previewState == "live" && rated.liveFPS == 15, "card on battery: live at 15 fps (\(rated.previewState), \(rated.liveFPS) fps)")
-        var reduce = PowerInputs()
-        reduce.reduceMotion = true
-        rated.apply(power: reduce)
-        expect(rated.previewState == "still", "card with Reduce Motion: holds a still (\(rated.previewState))")
-        rated.close(trying: false, now: true)
-        let systemHost = ProbeHost()
-        systemHost.settings.appearance = .system
-        let appearanceBefore: NSAppearance? = NSApp.appearance
-        NSApp.appearance = NSAppearance(named: .aqua)
-        let themed = make(systemHost)
-        let wasLight: Bool = themed.isLight
-        NSApp.appearance = NSAppearance(named: .darkAqua)
-        themed.themeChanged()
-        expect(wasLight && !themed.isLight, "card: the Mac turned dark: the card follows (light \(wasLight) then \(themed.isLight))")
-        themed.close(trying: false, now: true)
-
-        if Launch.plan.transientSettings {
-            // The welcome's settings are this run's memory (the preview flags): nothing is read or saved. Built, never
-            // ordered onto a screen.
-            let app = AppDelegate()
-            app.store.update { $0.appearance = .system }
-            NSApp.appearance = NSAppearance(named: .aqua)
-            let welcome = OnboardingSession(app: app, renderer: renderer, card: true)
-            var seen = false
-            welcome.onSeen = { seen = true }
-            let welcomeWasLight: Bool = welcome.isLight
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-            welcome.themeChanged()
-            expect(welcomeWasLight && !welcome.isLight, "welcome: the Mac turned dark: the welcome follows")
-            welcome.interrupted(.screens)
-            expect(!seen, "welcome: a display change before its content: still owed (not marked seen)")
-            // 2: a finishing overlay doesn't eat clicks.
-            expect(welcome.ignoresClicks, "welcome: once it is finishing, its overlay lets clicks through")
-
-            // Fix round 3, 1: a screen nobody can see before the 3 s mark cuts either welcome short, still owed; at
-            // the mark it is acknowledged only on a screen that can be seen.
-            var asleepNow = PowerInputs()
-            asleepNow.displaysAsleep = true
-            var saverNow = PowerInputs()
-            saverNow.screensaverRunning = true
-            var lockedNow = PowerInputs()
-            lockedNow.screenLocked = true
-            var batteryNow = PowerInputs()
-            batteryNow.onBattery = true
-            let hiddenStates: [(String, PowerInputs)] = [("the displays asleep", asleepNow), ("the screensaver", saverNow),
-                                                         ("the screen locked", lockedNow)]
-            for isCard in [false, true] {
-                let name: String = isCard ? "Sharks Web welcome" : "welcome"
-                for (what, inputs) in hiddenStates {
-                    let w = OnboardingSession(app: app, renderer: renderer, card: isCard)
-                    var wSeen = false
-                    w.onSeen = { wSeen = true }
-                    w.powerChanged(inputs)
-                    w.deadlineReached(active: true, key: true, seeable: true)
-                    expect(!wSeen && w.ignoresClicks, "\(name): \(what) before its 3 s mark: it goes, still owed (seen \(wSeen))")
-                }
-                let unseen = OnboardingSession(app: app, renderer: renderer, card: isCard)
-                var unseenSeen = false
-                unseen.onSeen = { unseenSeen = true }
-                unseen.deadlineReached(active: true, key: true, seeable: false)
-                expect(!unseenSeen, "\(name): at its 3 s mark on a screen that can't be seen: not acknowledged")
-                let fine = OnboardingSession(app: app, renderer: renderer, card: isCard)
-                var fineSeen = false
-                fine.onSeen = { fineSeen = true }
-                fine.powerChanged(batteryNow)
-                fine.deadlineReached(active: true, key: true, seeable: true)
-                expect(fineSeen && !fine.ignoresClicks, "\(name): on battery, in front at its 3 s mark: seen, and it stays")
-                fine.finish(fast: true)
-            }
-
-            // Fix round 3, 4: the tour never asks for an effect the habitat can't show. Low Power alone: live during
-            // the tour; Reduce Motion: the pointer and splash steps are skipped.
-            var lowPowerNow = PowerInputs()
-            lowPowerNow.lowPowerMode = true
-            var reduceNow = PowerInputs()
-            reduceNow.reduceMotion = true
-            let tour = OnboardingSession(app: app, renderer: renderer, card: false)
-            tour.powerChanged(lowPowerNow)
-            expect(tour.habitatFPS == 15, "tour in Low Power Mode: its habitat live at 15 fps (\(tour.habitatFPS) fps)")
-            tour.finish(fast: true)
-            let webCard = OnboardingSession(app: app, renderer: renderer, card: true)
-            webCard.powerChanged(lowPowerNow)
-            expect(webCard.habitatFPS == 0, "Sharks Web welcome in Low Power Mode: a still, as the previews (\(webCard.habitatFPS) fps)")
-            webCard.finish(fast: true)
-            func walk(_ i: PowerInputs) -> [OnboardingBeat] {
-                var beats: [OnboardingBeat] = [.habitat]
-                while let n = beats.last?.next(i) { beats.append(n) }
-                return beats
-            }
-            let stillWalk: [OnboardingBeat] = walk(reduceNow)
-            expect(!stillWalk.contains(.pointer) && !stillWalk.contains(.splash) && stillWalk.last == .dive,
-                   "tour with Reduce Motion: \(stillWalk.map { (b: OnboardingBeat) -> Int in b.rawValue }) (no pointer or splash step, ends at the dive)")
-            let lowWalk: [OnboardingBeat] = walk(lowPowerNow)
-            expect(lowWalk == OnboardingBeat.allCases, "tour in Low Power Mode: every step (\(lowWalk.count) of 7)")
-            withExtendedLifetime(app) {}
-        } else {
-            expect(false, "welcome: run the probe with the preview flags (its settings in memory)")
-        }
-        NSApp.appearance = appearanceBefore
-
-        // The probe is offscreen: it never writes the live card evidence energy.sh waits for, and has no launch id.
-        let cardLine: String = "energy-card: pid=\(getpid()) "
-        let logged: Bool = Log.tail(4000).contains { (l: String) -> Bool in l.contains(cardLine) }
-        expect(!logged && Launch.plan.launchID == nil, "probe: no live card line logged, no launch id")
-
-        lines.append("\(lines.count) probes, \(failed) failed")
-        try? (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-        print(lines.joined(separator: "\n"))
-    }
-
-    /// Debug: the preview's drawn check on the real card, offscreen, and exit (`--snapshot-whatsnew-drawn <png>`).
-    /// The card is built as the live one is (the live Meadow in it), placed far off every display (nothing shows),
-    /// ordered in, faded in, and after `drawnCheckDelay` its window's own image is measured the way the live preview
-    /// measures it (`measureDrawn`) and saved to the PNG. `ASCII_ANIMALS_SNAPSHOT_BLANK=1` hides its content after the
-    /// fade-in, the failure the director saw live, to show the check catches it. Prints the line the preview logs. Run it
-    /// with the displays awake and the screen unlocked: the window server draws no window otherwise (it says so).
-    /// `ASCII_ANIMALS_SNAPSHOT_ICON_HIDDEN=1`: the card with no arrow (the icon hidden).
-    static func drawnProbe(to url: URL) {
-        NSApp.setActivationPolicy(.accessory)
-        guard let device = MTLCreateSystemDefaultDevice(), let renderer = try? OceanRenderer(device: device) else {
-            FileHandle.standardError.write(Data("what's-new drawn probe: no Metal device\n".utf8))
-            exit(1)
-        }
-        let blank: Bool = ProcessInfo.processInfo.environment["ASCII_ANIMALS_SNAPSHOT_BLANK"] != nil
-        // Far from every display: the window server still keeps its image, and nobody sees it.
-        let visible = CGRect(x: -30000, y: -30000, width: 1800, height: 1130)
-        let iconHidden: Bool = ProcessInfo.processInfo.environment["ASCII_ANIMALS_SNAPSHOT_ICON_HIDDEN"] != nil
-        let icon: CGRect? = iconHidden ? nil : CGRect(x: visible.minX + 1389, y: visible.maxY + 2, width: 30, height: 37)
-        let host = PreviewHost(over: ProbeHost())
-        let session = WhatsNewSession(host: host, renderer: renderer, visible: visible, icon: icon)
-        _ = session.orderFront()
-        session.arm(power: PowerInputs())
-        if blank {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { session.hideContentForProbe() }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + drawnCheckDelay + (blank ? 0.5 : 0)) {
-            guard let d = session.measureDrawn(savingTo: url) else {
-                FileHandle.standardError.write(Data("what's-new drawn probe: no image of the card\n".utf8))
-                exit(1)
-            }
-            // The window server draws no window while the displays sleep or the screen is locked: say so, so a 0
-            // then is not read as the card's fault (the live card waits for a screen that can be seen).
-            let asleep: Bool = NSScreen.screens.contains { (screen: NSScreen) -> Bool in
-                let id: UInt32 = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
-                return CGDisplayIsAsleep(id) != 0
-            }
-            let locked: Bool = SystemSignals.sessionTruth().screenLocked
-            let state: String = asleep || locked ? "; NOT MEANINGFUL: the displays are asleep or the screen is locked" : ""
-            print("\(EnergyLog.cardDrawn(pid: getpid(), launch: nil, share: d.share, width: d.width, height: d.height)) "
-                  + "(\(d.source)\(blank ? ", content hidden" : "")\(state); wrote \(url.path))")
-            withExtendedLifetime(host) {}
-            exit(0)
-        }
-        NSApp.run()
-    }
 }
 
 /// A greeting (the card, the welcome) waiting for a screen that can be seen: it looks when told something changed
@@ -819,7 +387,7 @@ final class GreetingLooker {
     }
 }
 
-/// What a card needs from the app: its settings, the Meadow when tried. The app is one; the probe has a stand-in.
+/// What a card needs from the app: its settings, the Meadow when tried. The app is one; the preview has a stand-in.
 protocol WhatsNewHost: AnyObject {
     var cardSettings: OceanKit.Settings { get }
     func tryMeadow()
@@ -842,14 +410,6 @@ final class PreviewHost: WhatsNewHost {
     }
     /// "Try the Meadow" in the preview: the card closes and nothing else happens.
     func tryMeadow() {}
-}
-
-/// The probe's host: settings in memory, nothing saved.
-private final class ProbeHost: WhatsNewHost {
-    var settings: OceanKit.Settings = .defaults
-    var tried = 0
-    var cardSettings: OceanKit.Settings { settings }
-    func tryMeadow() { tried += 1 }
 }
 
 // MARK: - Model
@@ -1114,21 +674,16 @@ final class WhatsNewSession {
     }
 
     /// The countdown moves on by `seconds`: paused while the pointer is over the card or nothing is drawn (the screen
-    /// can't be seen); run out, the card goes, unanswered (`CloseReason.timeout`). The probe drives it directly.
-    func advance(by seconds: Double) {
+    /// can't be seen); run out, the card goes, unanswered (`CloseReason.timeout`).
+    private func advance(by seconds: Double) {
         guard !closing else { return }
         countdown.advance(by: seconds, paused: hovering || preview == .stopped)
-        if WhatsNew.Countdown.duration - countdown.remaining >= WhatsNew.contentAfter { contentReached = true }
+        if countdown.contentReached { contentReached = true }
         let f: Double = countdown.fraction
         if abs(model.remaining - f) >= 0.001 || f == 0 { model.remaining = f }
         if countdown.expired { close(trying: false, reason: .timeout) }
     }
 
-    /// The probe's stand-ins for the pointer moving over the card and off it, and for a click on its close button.
-    func setHovering(_ inside: Bool) { hovering = inside }
-    func pressCloseForProbe() { model.onClose() }
-
-    var countdownRemaining: Double { countdown.remaining }
     /// The machine's state changed: the preview for it, live at the previews' rate (`PowerPolicy.preview`).
     func apply(power i: PowerInputs) {
         if case .live(let fps) = PowerPolicy.preview(i), !closing { live.run(.live(fps: fps)) }
@@ -1148,15 +703,9 @@ final class WhatsNewSession {
         }
     }
 
-    var isLight: Bool { model.light }
-    var liveFPS: Int { live.fps }
-
-    /// The card's own timers still firing (the countdown, the typing, the cursor's blink).
-    var runningTimers: Int { [ticker, typer, blinker].filter { (t: Timer?) -> Bool in t?.isValid == true }.count }
-
     /// A key typed while the card is up: Esc closes it when ASCII Animals is the active app. The event always goes on
     /// to the window it was meant for (Esc still cancels a sheet or closes Settings).
-    func key(_ e: NSEvent, appActive: Bool) -> NSEvent {
+    private func key(_ e: NSEvent, appActive: Bool) -> NSEvent {
         if e.keyCode == 53, appActive, !closing { close(trying: false, reason: .esc) }
         return e
     }
@@ -1195,16 +744,6 @@ final class WhatsNewSession {
     }
 
     var isClosing: Bool { closing }
-    var ignoresClicks: Bool { panel.ignoresMouseEvents }
-    var keepLabel: String { WhatsNewCard.keepTitle(model.keep) }
-    var previewState: String {
-        switch preview {
-        case .live?: return model.cover ? "live, covered" : "live"
-        case .still?: return model.cover && model.still != nil ? "still" : "still, missing"
-        case .stopped?: return model.cover ? "stopped" : "stopped, uncovered"
-        case nil: return "none"
-        }
-    }
 
     /// `trying`: "Try the Meadow". The desktop dissolves to it (the director's habitat change) as the card fades.
     /// From the moment it starts closing, clicks go through it to whatever is under it. `now`: gone at once, no fade
@@ -1282,13 +821,6 @@ final class WhatsNewSession {
         let includingWindow: UInt32 = 1 << 3          // kCGWindowListOptionIncludingWindow
         let options: UInt32 = (1 << 0) | (1 << 3)     // kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution
         return create(CGRect.null, includingWindow, id, options)?.takeRetainedValue()
-    }
-
-    /// The drawn probe's stand-in for a card that draws empty: its content hidden at once, no animation.
-    func hideContentForProbe() {
-        var t = Transaction()
-        t.disablesAnimations = true
-        withTransaction(t) { model.contentVisible = false }
     }
 
     private var tornDown = false

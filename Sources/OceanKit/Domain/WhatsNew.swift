@@ -291,6 +291,8 @@ public enum WhatsNew {
         /// 1 when it starts, 0 when it has run out.
         public var fraction: Double { remaining / Countdown.duration }
         public var expired: Bool { remaining <= 0 }
+        /// `contentAfter` seconds of it looked at: the card's content has been in front of the person.
+        public var contentReached: Bool { Countdown.duration - remaining >= WhatsNew.contentAfter }
     }
 
     /// The share of pixels drawn in an 8-bit RGBA bitmap (alpha last, `bytesPerRow` = width × 4): those whose alpha

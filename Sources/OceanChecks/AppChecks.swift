@@ -307,7 +307,7 @@ func handoverChecks() {
     }
     check("meadowCardForAnUpgraderWhoNeverFinishedTheTour", meadowCardForAnUpgraderWhoNeverFinishedTheTour)
     whatsNewCardChecks()
-    cardDrawnChecks()
+    readingTimerChecks()
     check("handoverLoginItemOnlyFromAnInstalledCopy") {
         try expect(Handover.canAddLoginItem(bundlePath: "/Applications/ASCII Animals.app", onReadOnlyVolume: false), "Applications")
         try expect(Handover.canAddLoginItem(bundlePath: "/Users/x/Applications/ASCII Animals.app", onReadOnlyVolume: false), "~/Applications")
@@ -317,102 +317,9 @@ func handoverChecks() {
     }
 }
 
-/// t9 fix round 1: the what's-new card's rules that need no screen (`WhatsNew`): when a waiting card opens and is
-/// marked, where it goes, what its preview does, and how its still is framed.
+/// The what's-new card's placement and its still (`WhatsNew`); its waiting, marking and preview rules are in
+/// GreetingChecks.
 func whatsNewCardChecks() {
-    let clear = WhatsNew.Moment(seeable: true, screens: 1, shown: false, habitat: .ocean, tried: false, welcomeUp: false,
-                                canDraw: true)
-
-    /// A launch's card driven look by look: `moments` the state at each look; `opens` whether each opening reaches
-    /// a usable display. Returns each look's step, how many times it opened and how many times it was marked.
-    func run(_ moments: [WhatsNew.Moment], opens: [Bool] = []) -> (steps: [WhatsNew.Step], opened: Int, marked: Int) {
-        var i = 0, opened = 0, marked = 0, tries = 0
-        var shown = false
-        // The app's looks are a second apart (`WhatsNew.Presenter.nextLook`).
-        var t: Double = 0
-        let p = WhatsNew.Presenter(moment: {
-            var m = moments[min(i, moments.count - 1)]
-            m.shown = m.shown || shown
-            return m
-        }, open: {
-            let ok: Bool = tries < opens.count ? opens[tries] : true
-            tries += 1
-            if ok { opened += 1 }
-            return ok
-        }, mark: {
-            marked += 1
-            shown = true
-        }, clock: { t })
-        var steps: [WhatsNew.Step] = []
-        while i < moments.count + 2 {
-            let st: WhatsNew.Step = p.look()
-            steps.append(st)
-            i += 1
-            t += 1
-            if st != .keepWaiting { break }
-        }
-        return (steps, opened, marked)
-    }
-
-    func whatsNewOpensAtOnceWhenClear() throws {
-        let r = run([clear])
-        try expect(r.steps == [.open] && r.opened == 1 && r.marked == 1, "first look clear: opened and marked once \(r)")
-    }
-    check("whatsNewOpensAtOnceWhenClear", whatsNewOpensAtOnceWhenClear)
-
-    func whatsNewWaitsOutARelock() throws {
-        // Finding 1: locked at launch, a wake that relocks within the second spends nothing.
-        var locked = clear
-        locked.seeable = false
-        let r = run([locked, locked, clear, locked, clear, clear])
-        try expect(r.steps == [.keepWaiting, .keepWaiting, .keepWaiting, .keepWaiting, .keepWaiting, .open],
-                   "opens only after a full clear second: \(r.steps)")
-        try expect(r.opened == 1 && r.marked == 1, "once: \(r)")
-        let never = run([locked, clear, locked, clear, locked])
-        try expect(never.opened == 0 && never.marked == 0, "a screen that keeps relocking: never opened, never marked \(never)")
-    }
-    check("whatsNewWaitsOutARelock", whatsNewWaitsOutARelock)
-
-    func whatsNewMarksOnlyWhatReachedTheScreen() throws {
-        // Finding 1: an opening that didn't reach a usable display (it went at once) is not marked; it waits again.
-        let r = run([clear, clear, clear, clear], opens: [false, true])
-        try expect(r.steps == [.keepWaiting, .keepWaiting, .open], "failed, then a clear second, then open: \(r.steps)")
-        try expect(r.opened == 1 && r.marked == 1, "marked once, for the one that reached the screen: \(r)")
-        let none = run([clear, clear, clear], opens: [false, false, false, false])
-        try expect(none.marked == 0, "never reached the screen: never marked \(none)")
-    }
-    check("whatsNewMarksOnlyWhatReachedTheScreen", whatsNewMarksOnlyWhatReachedTheScreen)
-
-    func whatsNewWaitsWithNoScreens() throws {
-        var noScreens = clear
-        noScreens.screens = 0
-        try expect(WhatsNew.verdict(noScreens) == .wait, "no displays: wait")
-        let r = run([noScreens, noScreens, clear, clear])
-        try expect(r.opened == 1 && r.steps.last == .open, "a display attached: opens \(r.steps)")
-        var noRenderer = clear
-        noRenderer.canDraw = false
-        try expect(WhatsNew.verdict(noRenderer) == .drop, "nothing to draw with: a later launch")
-    }
-    check("whatsNewWaitsWithNoScreens", whatsNewWaitsWithNoScreens)
-
-    func whatsNewYieldsToTheWelcome() throws {
-        // Finding 2: the welcome from Help is up: the card waits; the welcome marks the flag: it never comes.
-        var welcome = clear
-        welcome.welcomeUp = true
-        var after = clear
-        after.shown = true
-        let r = run([welcome, welcome, after])
-        try expect(r.steps == [.keepWaiting, .keepWaiting, .stop] && r.opened == 0, "never over or after the welcome: \(r.steps)")
-        var meadow = clear
-        meadow.habitat = .meadow
-        meadow.tried = true
-        try expect(run([meadow]).steps == [.stop], "the Meadow picked meanwhile: nothing to tell")
-        let p = WhatsNew.Presenter(moment: { clear }, open: { true }, mark: {})
-        p.cancel()
-        try expect(p.look() == .stop, "cancelled (the welcome opened): no more looks")
-    }
-    check("whatsNewYieldsToTheWelcome", whatsNewYieldsToTheWelcome)
-
     func whatsNewPlacement() throws {
         // Finding 6. A laptop screen and a narrow one beside it, in AppKit's bottom-left coordinates.
         let main: (frame: CGRect, visible: CGRect) = (CGRect(x: 0, y: 0, width: 1512, height: 982),
@@ -459,36 +366,6 @@ func whatsNewCardChecks() {
         }
     }
     check("whatsNewPlacement", whatsNewPlacement)
-
-    func whatsNewPreviewFollowsTheMachine() throws {
-        // Finding 4.
-        let calm = PowerInputs()
-        try expect(WhatsNew.preview(calm) == .live, "live")
-        var low = calm
-        low.lowPowerMode = true
-        try expect(WhatsNew.preview(low) == .still, "Low Power Mode: a still")
-        low.lowPowerAnimates = true
-        try expect(WhatsNew.preview(low) == .live, "Low Power Mode, kept animating in Settings: live")
-        var hot = calm
-        hot.thermal = .critical
-        try expect(WhatsNew.preview(hot) == .still, "too hot: a still")
-        let hidden: [(String, (inout PowerInputs) -> Void)] = [
-            ("locked", { $0.screenLocked = true }), ("displays asleep", { $0.displaysAsleep = true }),
-            ("screensaver", { $0.screensaverRunning = true }), ("another session", { $0.sessionActive = false }),
-        ]
-        for (what, change) in hidden {
-            var i = calm
-            change(&i)
-            try expect(WhatsNew.preview(i) == .stopped, "\(what): stops drawing")
-            i.lowPowerMode = true
-            try expect(WhatsNew.preview(i) == .stopped, "\(what) in Low Power Mode: stops drawing")
-        }
-        var paused = calm
-        paused.userPaused = true
-        paused.anyWindowVisible = false
-        try expect(WhatsNew.preview(paused) == .live, "a paused or covered desktop doesn't stop a card being read")
-    }
-    check("whatsNewPreviewFollowsTheMachine", whatsNewPreviewFollowsTheMachine)
 
     func whatsNewStillFramesAButterflyAndABloom() throws {
         // Finding 7: for each line-up, a whole butterfly with open wings, most of a bloom, no other butterfly cut,
@@ -544,71 +421,8 @@ func whatsNewCardChecks() {
     check("whatsNewStillFramesAButterflyAndABloom", whatsNewStillFramesAButterflyAndABloom)
 }
 
-/// t11: the live preview's evidence (the card's drawn check and why it went, `EnergyLog.cardDrawn`, `cardClosed`) and
-/// the test copy's readings in the run loop's common modes (`CommonTimer`), so an open menu no longer pauses them.
-func cardDrawnChecks() {
-    let root: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    func source(_ path: String) -> String {
-        (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-    }
-
-    func cardDrawnLogShapes() throws {
-        // energy.sh's selftest parses these exact lines; a change here must change it too.
-        let drawn: String = EnergyLog.cardDrawn(pid: 501, launch: "0a1b2c3d4e5f6789", share: 0.97666, width: 460, height: 333)
-        try expect(drawn == "energy-card: pid=501 launch=0a1b2c3d4e5f6789 drawn=0.977 size=460x333", drawn)
-        let empty: String = EnergyLog.cardDrawn(pid: 501, launch: nil, share: 0, width: 460, height: 333)
-        try expect(empty == "energy-card: pid=501 launch=none drawn=0.000 size=460x333", empty)
-        let wild: String = EnergyLog.cardDrawn(pid: 501, launch: nil, share: Double.nan, width: 1, height: 1)
-        try expect(wild.contains(" drawn=0.000 "), "a share that is not a number logs as 0: \(wild)")
-        let over: String = EnergyLog.cardDrawn(pid: 501, launch: nil, share: 1.5, width: 1, height: 1)
-        try expect(over.contains(" drawn=1.000 "), "a share over 1 logs as 1: \(over)")
-        let closed: String = EnergyLog.cardClosed(pid: 501, launch: "0a1b2c3d4e5f6789", reason: .timeout, after: 20.4)
-        try expect(closed == "energy-card: pid=501 launch=0a1b2c3d4e5f6789 closed=timeout after=20s", closed)
-        let reasons: [String] = WhatsNew.CloseReason.allCases.map { (r: WhatsNew.CloseReason) -> String in r.rawValue }
-        let wordy: Bool = reasons.allSatisfy { (r: String) -> Bool in
-            !r.isEmpty && r.unicodeScalars.allSatisfy { (c: Unicode.Scalar) -> Bool in (c >= "a" && c <= "z") || c == "-" }
-        }
-        try expect(wordy && Set(reasons).count == reasons.count, "close reasons are distinct lowercase words: \(reasons)")
-        let energy: String = source("Tools/energy.sh")
-        try expect(energy.contains("drawn=0.977 size=460x333") && energy.contains("closed=timeout after=20s"),
-                   "energy.sh's selftest uses the same drawn and closed shapes")
-    }
-    check("cardDrawnLogShapes", cardDrawnLogShapes)
-
-    func cardDrawnShare() throws {
-        let clear: [UInt8] = [UInt8](repeating: 0, count: 4 * 100)
-        try expect(WhatsNew.drawnShare(rgba: clear) == 0, "a transparent bitmap: nothing drawn")
-        try expect(WhatsNew.drawnShare(rgba: []) == 0, "an empty bitmap: nothing drawn")
-        var quarter: [UInt8] = clear
-        for i in 0..<25 { quarter[i * 4 + 3] = 255 }
-        try expect(WhatsNew.drawnShare(rgba: quarter) == 0.25, "a quarter opaque: \(WhatsNew.drawnShare(rgba: quarter))")
-        var faint: [UInt8] = clear
-        for i in 0..<100 { faint[i * 4 + 3] = 8 }
-        try expect(WhatsNew.drawnShare(rgba: faint) == 0, "alpha at the threshold (8 of 255) does not count")
-        var colourOnly: [UInt8] = clear
-        for i in 0..<100 { colourOnly[i * 4] = 255; colourOnly[i * 4 + 1] = 255 }
-        try expect(WhatsNew.drawnShare(rgba: colourOnly) == 0, "colour with no alpha is not drawn")
-    }
-    check("cardDrawnShare", cardDrawnShare)
-
-    func cardPreviewWiring() throws {
-        let card: String = source("Sources/ASCIIAnimals/WhatsNewCard.swift")
-        try expect(card.contains("if preview { watchPreview(session) }"), "the live preview measures and watches the card it opened")
-        try expect(card.contains("EnergyLog.cardDrawn(pid: pid, launch: launch"), "the preview logs the drawn line with its launch id")
-        try expect(card.contains("EnergyLog.cardClosed(pid: pid, launch: launch"), "the preview logs why the card went")
-        // Every way the card goes names its reason (the probe's and a failed opening's teardown need none).
-        let reasons: [String] = ["reason: .timeout", "reason: .close", "reason: .screens", "reason: .esc", "reason: .meadow",
-                                 "reason: .tryMeadow", "reason: .keep", "reason: .welcome"]
-        for r in reasons { try expect(card.contains(r), "a close with \(r)") }
-        // Fix round 1: a click elsewhere no longer closes it.
-        try expect(!card.contains("addGlobalMonitorForEvents"), "no global click monitor on the card")
-        let energy: String = source("Tools/energy.sh")
-        try expect(energy.contains("launch_test 0 1 0 preview bg") && energy.contains("exec open ${5:+-g} "),
-                   "the preview opens the test copy in the background (the director answers without a click)")
-        try expect(energy.contains("card_drawn_check \"$APPLOG\" \"$TEST_PID\" \"$LAUNCH_ID\""), "the preview checks the drawn line before asking")
-    }
-    check("cardPreviewWiring", cardPreviewWiring)
-
+/// The test copy's readings in the run loop's common modes (`CommonTimer`), so an open menu doesn't pause them.
+func readingTimerChecks() {
     func readingTimerCommonModes() throws {
         // A stand-in for AppKit's event-tracking mode (a menu open): a mode of its own, made common.
         let loop: RunLoop = RunLoop.current
@@ -624,8 +438,6 @@ func cardDrawnChecks() {
         b.invalidate()
         try expect(common >= 3, "a common-mode timer fires while the loop tracks (\(common) times)")
         try expect(plain == 0, "a default-mode timer waits while the loop tracks (\(plain) times): the old gap")
-        let app: String = source("Sources/ASCIIAnimals/main.swift")
-        try expect(app.contains("frameMeter = CommonTimer.repeating(every: 5)"), "the test copy's readings use the common modes")
     }
     check("readingTimerCommonModes", readingTimerCommonModes)
     cardLifetimeChecks()
@@ -767,10 +579,6 @@ func cardLifetimeChecks() {
         try expect(MenuBarIcon.place(icon: onLaptop, screens: screens, focused: nil)?.screen == 0, "no screen in focus known: the first")
         try expect(MenuBarIcon.place(icon: onLaptop, screens: screens, focused: 7)?.screen == 0, "a stale index: the first")
         try expect(MenuBarIcon.place(icon: onLaptop, screens: [], focused: 0) == nil, "no screens: nowhere")
-        let source: String = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("ASCIIAnimals/OnboardingController.swift"), encoding: .utf8)) ?? ""
-        try expect(source.contains("MenuBarIcon.place(icon: icon, screens: bars, focused: focused)"),
-                   "the welcome takes its screen and icon from the same rule")
     }
     check("cardAndWelcomeOnTheScreenInFocus", cardAndWelcomeOnTheScreenInFocus)
 }

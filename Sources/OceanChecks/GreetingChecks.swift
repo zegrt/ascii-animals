@@ -1,13 +1,155 @@
 import Foundation
 import OceanKit
 
-/// t11 fix round 2 (trimmed): the greetings (the welcome, the Sharks Web welcome, the Meadow card) and their live
-/// previews, the rules that need no screen. The app's side is in `--snapshot-whatsnew-probe`.
+/// The greetings (the welcome, the Sharks Web welcome, the Meadow card) and their live previews: the rules that need
+/// no screen. What needs AppKit (Esc, clicks through a closing card, timers stopping) is checked live.
 func greetingChecks() {
     let clear = WhatsNew.Moment(seeable: true, screens: 1, shown: false, habitat: .ocean, tried: false, welcomeUp: false,
                                 canDraw: true)
 
-    // 1. A greeting that never reached the person stays owed.
+    /// A launch's card driven look by look, a second apart: `moments` the state at each look; `opens` whether each
+    /// opening reaches a usable display. Each look's step, and how many times it opened and was marked.
+    func run(_ moments: [WhatsNew.Moment], opens: [Bool] = []) -> (steps: [WhatsNew.Step], opened: Int, marked: Int) {
+        var i = 0, opened = 0, marked = 0, tries = 0
+        var shown = false
+        var t: Double = 0
+        let p = WhatsNew.Presenter(moment: {
+            var m = moments[min(i, moments.count - 1)]
+            m.shown = m.shown || shown
+            return m
+        }, open: {
+            let ok: Bool = tries < opens.count ? opens[tries] : true
+            tries += 1
+            if ok { opened += 1 }
+            return ok
+        }, mark: {
+            marked += 1
+            shown = true
+        }, clock: { t })
+        var steps: [WhatsNew.Step] = []
+        while i < moments.count + 2 {
+            let st: WhatsNew.Step = p.look()
+            steps.append(st)
+            i += 1
+            t += 1
+            if st != .keepWaiting { break }
+        }
+        return (steps, opened, marked)
+    }
+
+    // A waiting card opens on a clear second, is marked only once it reached a screen, waits for a display and never
+    // comes over or after the welcome.
+    func greetingCardWaitsAndMarksOnce() throws {
+        let r = run([clear])
+        try expect(r.steps == [.open] && r.opened == 1 && r.marked == 1, "first look clear: opened and marked once \(r)")
+        var locked = clear
+        locked.seeable = false
+        let relock = run([locked, locked, clear, locked, clear, clear])
+        try expect(relock.steps == [.keepWaiting, .keepWaiting, .keepWaiting, .keepWaiting, .keepWaiting, .open],
+                   "locked at launch: opens only after a full clear second: \(relock.steps)")
+        try expect(relock.opened == 1 && relock.marked == 1, "once: \(relock)")
+        let never = run([locked, clear, locked, clear, locked])
+        try expect(never.opened == 0 && never.marked == 0, "a screen that keeps relocking: never opened, never marked \(never)")
+        let failed = run([clear, clear, clear, clear], opens: [false, true])
+        try expect(failed.steps == [.keepWaiting, .keepWaiting, .open], "an opening that didn't reach a display waits again: \(failed.steps)")
+        try expect(failed.opened == 1 && failed.marked == 1, "marked once, for the one that reached the screen: \(failed)")
+        let none = run([clear, clear, clear], opens: [false, false, false, false])
+        try expect(none.marked == 0, "never reached the screen: never marked \(none)")
+        var noScreens = clear
+        noScreens.screens = 0
+        try expect(WhatsNew.verdict(noScreens) == .wait, "no displays: wait")
+        let attached = run([noScreens, noScreens, clear, clear])
+        try expect(attached.opened == 1 && attached.steps.last == .open, "a display attached: opens \(attached.steps)")
+        var noRenderer = clear
+        noRenderer.canDraw = false
+        try expect(WhatsNew.verdict(noRenderer) == .drop, "nothing to draw with: a later launch")
+        var welcome = clear
+        welcome.welcomeUp = true
+        var after = clear
+        after.shown = true
+        let yields = run([welcome, welcome, after])
+        try expect(yields.steps == [.keepWaiting, .keepWaiting, .stop] && yields.opened == 0,
+                   "never over or after the welcome: \(yields.steps)")
+        var meadow = clear
+        meadow.habitat = .meadow
+        meadow.tried = true
+        try expect(run([meadow]).steps == [.stop], "the Meadow picked meanwhile: nothing to tell")
+        let p = WhatsNew.Presenter(moment: { clear }, open: { true }, mark: {})
+        p.cancel()
+        try expect(p.look() == .stop, "cancelled (the welcome opened): no more looks")
+    }
+    check("greetingCardWaitsAndMarksOnce", greetingCardWaitsAndMarksOnce)
+
+    func whatsNewPreviewFollowsTheMachine() throws {
+        let calm = PowerInputs()
+        try expect(WhatsNew.preview(calm) == .live, "live")
+        var low = calm
+        low.lowPowerMode = true
+        try expect(WhatsNew.preview(low) == .still, "Low Power Mode: a still")
+        low.lowPowerAnimates = true
+        try expect(WhatsNew.preview(low) == .live, "Low Power Mode, kept animating in Settings: live")
+        var hot = calm
+        hot.thermal = .critical
+        try expect(WhatsNew.preview(hot) == .still, "too hot: a still")
+        let hidden: [(String, (inout PowerInputs) -> Void)] = [
+            ("locked", { $0.screenLocked = true }), ("displays asleep", { $0.displaysAsleep = true }),
+            ("screensaver", { $0.screensaverRunning = true }), ("another session", { $0.sessionActive = false }),
+        ]
+        for (what, change) in hidden {
+            var i = calm
+            change(&i)
+            try expect(WhatsNew.preview(i) == .stopped, "\(what): stops drawing")
+            i.lowPowerMode = true
+            try expect(WhatsNew.preview(i) == .stopped, "\(what) in Low Power Mode: stops drawing")
+        }
+        var paused = calm
+        paused.userPaused = true
+        paused.anyWindowVisible = false
+        try expect(WhatsNew.preview(paused) == .live, "a paused or covered desktop doesn't stop a card being read")
+    }
+    check("whatsNewPreviewFollowsTheMachine", whatsNewPreviewFollowsTheMachine)
+
+
+    // The card's showing counts once its content has been in front of the person for `contentAfter` seconds of its
+    // countdown, and not before: cut short or quit sooner, it is still owed.
+    func greetingCardContentReached() throws {
+        /// A card up for `seconds` (30 ticks a second, the pointer off it), then gone for `reason` (nil: the app quit),
+        /// from `start`: what is saved. The showing is counted when its content is reached, as the app does.
+        func showing(_ seconds: Double, then reason: WhatsNew.CloseReason?, from start: WhatsNew.Showings = WhatsNew.Showings()) -> WhatsNew.Showings {
+            var s: WhatsNew.Showings = start
+            var c = WhatsNew.Countdown()
+            var counted = false
+            for _ in 0..<Int((seconds * 30).rounded()) {
+                c.advance(by: 1.0 / 30, paused: false)
+                if c.contentReached, !counted { counted = true; s.shown() }
+            }
+            if let reason, counted || reason.endsForGood { s.closed(reason, reached: counted) }
+            return s
+        }
+        var paused = WhatsNew.Countdown()
+        paused.advance(by: 10, paused: true)
+        try expect(!paused.contentReached, "the pointer over it or the screen locked: the countdown waits, nothing seen yet")
+        let cut: WhatsNew.Showings = showing(0.5, then: .screens)
+        try expect(cut.due && cut.count == 0, "a display change 0.5 s in, before its content: still owed (count \(cut.count))")
+        let read: WhatsNew.Showings = showing(5, then: .screens)
+        try expect(!read.due && read.count == 1, "a display change after 5 s seen: the showing counts (count \(read.count))")
+        let thirdDue = WhatsNew.Showings(count: 2, ended: false, awake: WhatsNew.Showings.returnAfter)
+        let quitFirst: WhatsNew.Showings = showing(0.5, then: nil)
+        try expect(quitFirst.count == 0 && quitFirst.due, "quit 0.5 s into the first showing: the relaunch still owes it")
+        let quitThird: WhatsNew.Showings = showing(0.5, then: nil, from: thirdDue)
+        try expect(quitThird.count == 2 && quitThird.due && !quitThird.finished, "quit 0.5 s into the third: not gone for good")
+        let readFirst: WhatsNew.Showings = showing(5, then: nil)
+        try expect(readFirst.count == 1 && !readFirst.due, "quit after 5 s seen: the showing counts (count \(readFirst.count))")
+        let readThird: WhatsNew.Showings = showing(5, then: nil, from: thirdDue)
+        try expect(readThird.count == 3 && readThird.finished, "the third read, then quit: never again (count \(readThird.count))")
+        let closed: WhatsNew.Showings = showing(0.5, then: .close)
+        try expect(closed.finished, "closed 0.5 s in: an answer, at once")
+        let timedOut: WhatsNew.Showings = showing(20, then: .timeout)
+        try expect(timedOut.count == 1 && !timedOut.due && !timedOut.finished, "20 s untouched: counted, back in 3 h")
+    }
+    check("greetingCardContentReached", greetingCardContentReached)
+
+    // A greeting that never reached the person stays owed.
     func greetingCutShortStaysOwed() throws {
         var s = WhatsNew.Showings()
         s.shown()
@@ -32,7 +174,7 @@ func greetingChecks() {
     }
     check("greetingCutShortStaysOwed", greetingCutShortStaysOwed)
 
-    // 3. Nothing ticks for a card nobody can see: no 1 s poll while it waits.
+    // Nothing ticks for a card nobody can see: no 1 s poll while it waits.
     func greetingWaitingCardHasNoPoll() throws {
         var locked: WhatsNew.Moment = clear
         locked.seeable = false
@@ -47,7 +189,7 @@ func greetingChecks() {
         now = clear
         let second: WhatsNew.Step = p.look()
         try expect(second == .keepWaiting && p.nextLook == 1, "unlocked: one look a second later (\(second), next \(String(describing: p.nextLook)))")
-        // Fix round 3: a second wake notification at the same moment is not a clear second (round 2 expected .open).
+        // A second wake notification at the same moment is not a clear second.
         let third: WhatsNew.Step = p.look()
         try expect(third == .keepWaiting && p.nextLook == 1, "a second clear look at the same moment: still waiting (\(third))")
         t = 41
@@ -56,8 +198,7 @@ func greetingChecks() {
     }
     check("greetingWaitingCardHasNoPoll", greetingWaitingCardHasNoPoll)
 
-    // Fix round 3, 3: only a full second of clear screen opens a greeting that waited; a lock cancels the pending
-    // confirmation.
+    // Only a full second of clear screen opens a greeting that waited; a lock cancels the pending confirmation.
     func greetingWaitsAFullClearSecond() throws {
         var locked: WhatsNew.Moment = clear
         locked.seeable = false
@@ -95,7 +236,7 @@ func greetingChecks() {
     }
     check("greetingWaitsAFullClearSecond", greetingWaitsAFullClearSecond)
 
-    // Fix round 3, 4: the tour finishes in every power state without asking for an effect the habitat can't show.
+    // The tour finishes in every power state without asking for an effect the habitat can't show.
     func greetingTourShowsNoInvisibleStep() throws {
         var lowPower = PowerInputs()
         lowPower.lowPowerMode = true
@@ -130,7 +271,7 @@ func greetingChecks() {
     }
     check("greetingTourShowsNoInvisibleStep", greetingTourShowsNoInvisibleStep)
 
-    // 4. Previews respect the person: Low Power and Reduce Motion as the desktop has them, at the desktop's rate.
+    // Previews respect the person: Low Power and Reduce Motion as the desktop has them, at the desktop's rate.
     func greetingPreviewsFollowThePowerPolicy() throws {
         var rm = PowerInputs()
         rm.reduceMotion = true

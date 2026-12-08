@@ -494,9 +494,6 @@ final class OnboardingSession: NSObject {
         }
     }
 
-    /// The overlay lets clicks through to what is under it.
-    var ignoresClicks: Bool { window.ignoresMouseEvents }
-
     /// The Mac's light or dark look changed: the habitat behind and the words follow (`pickLook` too).
     func themeChanged() {
         guard !finishing else { return }
@@ -523,11 +520,6 @@ final class OnboardingSession: NSObject {
     private func habitatMode(_ i: PowerInputs) -> RunMode {
         card ? PowerPolicy.preview(i) : Tour.mode(i)
     }
-
-    /// The habitat behind's live rate (0 when it holds a still or draws nothing).
-    var habitatFPS: Int { ocean.fps }
-
-    var isLight: Bool { model.light }
 
     func focus() {
         NSApp.activate(ignoringOtherApps: true)
