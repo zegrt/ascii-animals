@@ -161,6 +161,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      app 5.6%, WindowServer 49.2%, 164 MB; quarter area: app 4.75%, WindowServer 43.4%, 108 MB. So the Aerial seems to
      keep animating under our window; our own added cost is within the noise. energy.sh fixed on lean-final @ 2f74775
      (a live run's label ended the script silently under set -e).
+     The director, 2026-12-08: "ok sure" to a still wallpaper for clean numbers, then "do it with codex computer use":
+     a Codex agent switches the real wallpaper to a still built-in picture for this round only (the director's
+     explicit ask, over the standing "never change the real wallpaper" rule), notes the Aerial it replaces, and
+     restores it after.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
