@@ -35,8 +35,9 @@ final class OceanScreen: NSObject {
     private(set) var oceanRect: CGRect
     private(set) var link: CADisplayLink?
     /// From the window's occlusion state; ignored until the first frame shows.
-    private(set) var visible = true
-    private(set) var presented = false
+    private(set) var sight = ScreenSight()
+    var visible: Bool { sight.visible }
+    var presented: Bool { sight.presented }
     /// `.still`: draw one settled frame, then stop.
     var stillPending = false
     let onTick: (OceanScreen, CADisplayLink) -> Void
@@ -106,13 +107,15 @@ final class OceanScreen: NSObject {
 
     /// Runs the link only when there is something to draw.
     func setRunning(_ running: Bool) {
-        let run = running && (visible || !presented)
+        let run = running && sight.seen
         if link?.isPaused == run { link?.isPaused = !run }
     }
 
-    func markPresented() {
-        guard !presented else { return }
-        presented = true
+    /// The first frame showed: fade in, and read the occlusion again. True when the screen is covered (it was before
+    /// its first frame, notice or not): the caller applies the mode again so it pauses.
+    func markPresented() -> Bool {
+        guard !presented else { return false }
+        let covered = sight.firstFrameShown(visible: window.occlusionState.contains(.visible))
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
@@ -120,12 +123,13 @@ final class OceanScreen: NSObject {
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
         view.metalLayer.opacity = 1
         view.metalLayer.add(fade, forKey: "fade")
+        return covered
     }
 
     @objc private func tick(_ link: CADisplayLink) { onTick(self, link) }
 
     @objc private func occlusionChanged() {
-        visible = window.occlusionState.contains(.visible)
+        sight.occluded(visible: window.occlusionState.contains(.visible))
         onVisibility()
     }
 

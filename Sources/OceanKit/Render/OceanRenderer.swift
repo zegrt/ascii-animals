@@ -97,6 +97,11 @@ public final class ViewportRenderer {
     /// Canvas habitats: the CPU grid and, per ring slot, its upload (block, ink, glyph, overlay ink and glyph).
     private var canvas: CellCanvas?
     private var canvasTextures: [(block: MTLTexture, ink: MTLTexture, glyph: MTLTexture, overInk: MTLTexture, overGlyph: MTLTexture)] = []
+    /// The canvas's overlay is empty (cleared, and painted since only by a painter that draws none), and, per ring
+    /// slot, that slot's overlay textures hold that empty overlay. A painter without an overlay (the Meadow) then
+    /// neither clears nor uploads it.
+    private var overlayEmpty = false
+    private var overlayUploaded: [Bool] = []
     /// Per ring slot, the canvas's ground; made the first time a canvas here has one (grow-only: kept until the grid
     /// changes), so a habitat without a ground allocates and uploads nothing more. If making them fails, that is
     /// logged once and frames draw without a ground until the next resize.
@@ -160,6 +165,8 @@ public final class ViewportRenderer {
         needsClear = true
         canvas = nil
         canvasTextures = []
+        overlayEmpty = false
+        overlayUploaded = []
         groundTextures = []
         groundTexturesFailed = false
     }
@@ -202,14 +209,16 @@ public final class ViewportRenderer {
     private func encode(painter: CellPainter, viewport: CGRect?, theme: ThemeParams, reveal: Float,
                         target: MTLTexture, commandBuffer cb: MTLCommandBuffer) {
         let area = viewport ?? CGRect(origin: .zero, size: pointSize)
+        let drawsOverlay = painter.drawsOverlay
         let c: CellCanvas
         if let existing = canvas {
             c = existing
-            c.clear()
+            c.clear(ground: !painter.fillsGround, overlay: !overlayEmpty)
         } else {
             c = CellCanvas(cols: grid.cols, rows: grid.rows)
             canvas = c
         }
+        overlayEmpty = !drawsOverlay
         painter.paint(viewport: area, grid: grid, theme: theme, into: c)
 
         semaphore.wait()
@@ -225,6 +234,7 @@ public final class ViewportRenderer {
                      try texture(.rgba8Unorm, grid.cols, grid.rows, .shaderRead, "canvas over ink \(i)"),
                      try texture(.r8Uint, grid.cols, grid.rows, .shaderRead, "canvas over glyph \(i)"))
                 }
+                overlayUploaded = [Bool](repeating: false, count: ViewportRenderer.inFlight)
             } catch {
                 clear(target, cb)
                 return
@@ -235,8 +245,11 @@ public final class ViewportRenderer {
         c.block.withUnsafeBytes { t.block.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols * 4) }
         c.ink.withUnsafeBytes { t.ink.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols * 4) }
         c.glyph.withUnsafeBytes { t.glyph.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols) }
-        c.overInk.withUnsafeBytes { t.overInk.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols * 4) }
-        c.overGlyph.withUnsafeBytes { t.overGlyph.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols) }
+        if !(overlayEmpty && overlayUploaded[ring]) {
+            c.overInk.withUnsafeBytes { t.overInk.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols * 4) }
+            c.overGlyph.withUnsafeBytes { t.overGlyph.replace(region: region, mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: grid.cols) }
+            overlayUploaded[ring] = overlayEmpty
+        }
         var groundTexture: MTLTexture? = nil
         if c.hasGround {
             if groundTextures.isEmpty && !groundTexturesFailed {

@@ -103,6 +103,7 @@ final class UpdateService: NSObject, UNUserNotificationCenterDelegate, UpdateHos
             self?.engine?.tick()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in self?.engine?.tick() }
+        timer?.tolerance = 60   // an hourly look a minute late changes nothing; the system can batch the wake-up
     }
 
     func fetchFeed(etag: String?, done: @escaping (FeedResponse) -> Void) {

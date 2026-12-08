@@ -47,6 +47,8 @@ final class SystemSignals {
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.set { $0 = PowerPolicy.reconcile($0, session: SystemSignals.sessionTruth()) }
         }
+        // A backstop for a missed notice, not a clock: a few seconds late changes nothing, and lets the system batch it.
+        timer?.tolerance = 5
     }
 
     deinit {

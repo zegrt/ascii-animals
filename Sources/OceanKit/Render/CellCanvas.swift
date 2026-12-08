@@ -48,18 +48,22 @@ public final class CellCanvas {
     }
 
     /// Empties every cell, its ground included (keeps `background` and
-    /// `gridColor`), in place.
-    public func clear() {
+    /// `gridColor`), in place. `ground: false` keeps the ground (and `hasGround`)
+    /// for a painter that rewrites all of it; `overlay: false` keeps the overlay,
+    /// for one known to be empty already.
+    public func clear(ground clearGround: Bool = true, overlay: Bool = true) {
         // Only `putGround` and `withGround` write the ground, and both set `hasGround`.
-        if hasGround {
+        if clearGround && hasGround {
             ground.withUnsafeMutableBufferPointer { $0.update(repeating: CellCanvas.noGround) }
             hasGround = false
         }
         block.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         ink.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         glyph.withUnsafeMutableBufferPointer { $0.update(repeating: CellCanvas.noGlyph) }
-        overGlyph.withUnsafeMutableBufferPointer { $0.update(repeating: CellCanvas.noGlyph) }
-        overInk.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        if overlay {
+            overGlyph.withUnsafeMutableBufferPointer { $0.update(repeating: CellCanvas.noGlyph) }
+            overInk.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        }
     }
 
     /// Sets one cell: `glyph` in `ink` (a = opacity) over `block` (nil: no
@@ -117,4 +121,14 @@ public final class CellCanvas {
 /// the canvas for `viewport` (habitat space) already cleared, every frame.
 public protocol CellPainter: HabitatSim {
     func paint(viewport: CGRect, grid: GridSpec, theme: ThemeParams, into canvas: CellCanvas)
+    /// `paint` writes every cell of the ground, every frame (`withGround`): the renderer needn't clear it first.
+    var fillsGround: Bool { get }
+    /// `paint` may write the overlay (`putOver`, `overGlyph`, `overInk`). A painter that never does lets the renderer
+    /// keep the overlay empty without clearing and uploading it each frame.
+    var drawsOverlay: Bool { get }
+}
+
+extension CellPainter {
+    public var fillsGround: Bool { false }
+    public var drawsOverlay: Bool { true }
 }

@@ -42,6 +42,31 @@ public enum RunMode: Equatable, Sendable {
     case paused
 }
 
+/// Whether one display's wallpaper can be seen (`OceanScreen`), from its window's occlusion. Until its first frame
+/// shows, a display counts as seen whatever the occlusion says, so it draws that frame. Once it shows, the occlusion
+/// is read again: a display covered before its first frame then pauses like one covered later.
+public struct ScreenSight: Equatable, Sendable {
+    public private(set) var visible = true
+    public private(set) var presented = false
+
+    public init() {}
+
+    /// Counts toward `PowerInputs.anyWindowVisible`; the display's link runs only while this holds.
+    public var seen: Bool { visible || !presented }
+
+    /// An occlusion notice.
+    public mutating func occluded(visible v: Bool) { visible = v }
+
+    /// The first frame showed, and the window's occlusion now is `visible`. True when that leaves the display unseen
+    /// (covered before its first frame): the host must apply the mode again, or the display keeps drawing.
+    public mutating func firstFrameShown(visible v: Bool) -> Bool {
+        guard !presented else { return false }
+        presented = true
+        visible = v
+        return !seen
+    }
+}
+
 public enum PowerPolicy {
     /// Frame cap on battery, in Low Power Mode and under thermal pressure. Measured:
     /// most of a live wallpaper's cost is WindowServer recompositing the desktop

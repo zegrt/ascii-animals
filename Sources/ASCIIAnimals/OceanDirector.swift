@@ -85,7 +85,7 @@ final class OceanDirector {
     }
 
     private func visibilityChanged() {
-        signals.setWindowVisibility(screens.contains { $0.visible || !$0.presented })
+        signals.setWindowVisibility(screens.contains { $0.sight.seen })
         // A screen that became visible while live needs its link back.
         apply(PowerPolicy.mode(signals.inputs))
     }
@@ -121,9 +121,8 @@ final class OceanDirector {
         }
         s.viewport.encode(habitat: sim, viewport: s.oceanRect, theme: theme, reveal: reveal, target: drawable.texture, commandBuffer: cb)
         cb.present(drawable)
-        let first = !s.presented
-        cb.addScheduledHandler { [weak self] _ in
-            if first { DispatchQueue.main.async { self?.firstFrame(s) } }
+        if !s.presented {
+            cb.addScheduledHandler { [weak self] _ in DispatchQueue.main.async { self?.firstFrame(s) } }
         }
         cb.commit()
         framesDrawn += 1
@@ -136,7 +135,8 @@ final class OceanDirector {
 
     private func firstFrame(_ s: OceanScreen) {
         if OceanDirector.debug { NSLog("first frame on %u", s.displayID) }
-        s.markPresented()
+        // Covered before its first frame: it drew that frame anyway; now it pauses like a screen covered later.
+        if s.markPresented() { visibilityChanged() }
         if screens.allSatisfy(\.presented) { onLooksSettled?() }
     }
 

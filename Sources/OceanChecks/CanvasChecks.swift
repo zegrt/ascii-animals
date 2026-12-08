@@ -237,6 +237,7 @@ func canvasRenderChecks() {
     }
     check("canvasGroundDraws") { try canvasGroundDraws(device: device, theme: theme) }
     check("canvasGroundRing") { try canvasGroundRing(device: device, theme: theme) }
+    check("canvasSkipsUnusedClearAndOverlay") { try canvasSkipsUnusedClearAndOverlay(device: device, theme: theme) }
     check("canvasOverlayGlyph") {
         // A "-" overlay over a "|" base (as dew over silk): both show, the overlay on top where they cross; an
         // overlay alone draws too.
@@ -568,4 +569,67 @@ private func canvasGroundRing(device: MTLDevice, theme: ThemeParams) throws {
     let cornerX: Int = Int(7 * groundCell.width * 2) + 4, cornerY: Int = Int(2 * groundCell.height * 2) + 4
     try expect(p.shows(cornerX, cornerY, bg) && p.shows(1, ch / 2, bg), "ground left after the resizes: \(p.px(cornerX, cornerY))")
     try expect(vp.groundUploads == last, "a frame without ground uploaded one after the resizes")
+}
+
+/// As the Meadow paints: the whole ground every frame, no overlay (`fillsGround`, `drawsOverlay` false).
+private final class LawnPainter: CellPainter {
+    var shade: Float = 0
+    var fillsGround: Bool { true }
+    var drawsOverlay: Bool { false }
+    var kind: HabitatKind { .meadow }
+    var time: Double { 0 }
+    var stepCount: Int { 0 }
+    func layout(terrain: Terrain, cell: CGSize, settings: Settings) {}
+    func step(_ dt: Double) {}
+    func pointerMoved(_ x: Double, _ y: Double) {}
+    func pointerLeft() {}
+    func pointerDown(_ x: Double, _ y: Double) {}
+    func update(settings: Settings) {}
+    func settle() {}
+    func paint(viewport: CGRect, grid: GridSpec, theme: ThemeParams, into canvas: CellCanvas) {
+        canvas.background = TestPainter.background
+        canvas.gridColor = TestPainter.grid
+        canvas.put(1, 0, glyph: "x", ink: SIMD4<Float>(TestPainter.ink, 1))
+        let full: UInt32 = CellCanvas.pack(SIMD4<Float>(shade, 1 - shade, 0.3, 1))
+        canvas.withGround { g in for i in 0..<g.count { g[i] = full } }
+    }
+}
+
+/// As the Web paints: an overlay (dew over silk), no ground.
+private final class DewPainter: CellPainter {
+    var kind: HabitatKind { .web }
+    var time: Double { 0 }
+    var stepCount: Int { 0 }
+    func layout(terrain: Terrain, cell: CGSize, settings: Settings) {}
+    func step(_ dt: Double) {}
+    func pointerMoved(_ x: Double, _ y: Double) {}
+    func pointerLeft() {}
+    func pointerDown(_ x: Double, _ y: Double) {}
+    func update(settings: Settings) {}
+    func settle() {}
+    func paint(viewport: CGRect, grid: GridSpec, theme: ThemeParams, into canvas: CellCanvas) {
+        canvas.background = TestPainter.background
+        canvas.gridColor = TestPainter.grid
+        canvas.put(1, 1, glyph: "|", ink: SIMD4<Float>(TestPainter.ink, 1))
+        canvas.putOver(1, 1, glyph: "-", ink: SIMD4<Float>(1, 0.2, 0.2, 1))
+        canvas.putOver(3, 2, glyph: "-", ink: SIMD4<Float>(1, 0.2, 0.2, 1))
+    }
+}
+
+/// A painter that fills the ground and draws no overlay (the Meadow) skips clearing the ground and clearing and
+/// uploading the overlay; switching with one that draws an overlay and no ground (the Web) on the same viewport,
+/// through every ring slot, every frame is byte for byte what a fresh viewport draws.
+private func canvasSkipsUnusedClearAndOverlay(device: MTLDevice, theme: ThemeParams) throws {
+    let r = try OceanRenderer(device: device)
+    let vp = try r.makeViewport(pointSize: groundSize, scale: groundScale, cell: groundCell)
+    let lawn = LawnPainter(), dew = DewPainter()
+    let order: [Bool] = [true, true, true, true, false, false, true, true, true, true, false, true, true, true, true]
+    for (i, isLawn) in order.enumerated() {
+        lawn.shade = Float(20 + 15 * i) / 255
+        let painter: CellPainter = isLawn ? lawn : dew
+        let fresh = try r.makeViewport(pointSize: groundSize, scale: groundScale, cell: groundCell)
+        let want: Readback = try renderFrame(r, fresh, painter, theme: theme)
+        let got: Readback = try renderFrame(r, vp, painter, theme: theme)
+        try expect(got.bytes == want.bytes, "frame \(i) (\(isLawn ? "lawn" : "dew")) differs from a fresh viewport")
+    }
 }

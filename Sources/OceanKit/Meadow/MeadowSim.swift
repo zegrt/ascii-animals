@@ -118,4 +118,8 @@ public final class MeadowSim: CellPainter {
     public func paint(viewport: CGRect, grid: GridSpec, theme: ThemeParams, into canvas: CellCanvas) {
         painter.paint(world, viewport: viewport, grid: grid, theme: theme, into: canvas)
     }
+
+    /// The blit copies the whole cached ground in (`MeadowFrame.blit`); nothing draws an overlay.
+    public var fillsGround: Bool { true }
+    public var drawsOverlay: Bool { false }
 }

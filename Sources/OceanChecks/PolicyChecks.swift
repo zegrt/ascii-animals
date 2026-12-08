@@ -115,6 +115,7 @@ func policyChecks() {
         for f in 1...60 { total += c.advance(to: Double(f) / 60, speed: 0.5) }
         try expect(abs(total - 30) <= 1, "half speed gave \(total)")
     }
+    check("screenCoveredBeforeFirstFrame", screenCoveredBeforeFirstFrame)
     check("flipRoundTrips") {
         let r = CGRect(x: 10, y: 20, width: 300, height: 100)
         let f = ScreenGeometry.flip(r, primaryHeight: 1169)
@@ -122,4 +123,76 @@ func policyChecks() {
         try expect(ScreenGeometry.flip(f, primaryHeight: 1169) == r, "not a round trip")
         try expect(ScreenGeometry.flip(CGPoint(x: 5, y: 0), primaryHeight: 1169) == CGPoint(x: 5, y: 1169), "point flip")
     }
+}
+
+/// Displays as `OceanDirector` runs them: each link runs while its mode's `HeldFrame.link` says so and its
+/// `ScreenSight` is seen; a notice or a first frame that leaves a display unseen applies the mode again
+/// (`visibilityChanged`).
+private struct SightDesk {
+    var sights: [ScreenSight]
+    var inputs = PowerInputs()
+    var running: [Bool]
+
+    init(_ n: Int) {
+        sights = [ScreenSight](repeating: ScreenSight(), count: n)
+        running = [Bool](repeating: false, count: n)
+        apply()
+    }
+
+    var mode: RunMode { PowerPolicy.mode(inputs) }
+    func runs(_ i: Int) -> Bool { running[i] && sights[i].seen }
+
+    mutating func apply() {
+        inputs.anyWindowVisible = sights.contains { (s: ScreenSight) -> Bool in s.seen }
+        for i in running.indices { running[i] = HeldFrame.link(mode, stillPending: false, userPaused: inputs.userPaused).running }
+    }
+
+    mutating func notice(_ i: Int, visible: Bool) {
+        sights[i].occluded(visible: visible)
+        apply()
+    }
+
+    /// The first frame showed on display `i`, its window's occlusion now `visible`.
+    mutating func firstFrame(_ i: Int, visible: Bool) {
+        if sights[i].firstFrameShown(visible: visible) { apply() }
+    }
+}
+
+/// A display covered before its first frame (a notice first, or born covered with none, or locked too) draws that
+/// frame, then pauses like one covered later, and draws again once shown. One visible at its first frame applies
+/// nothing again (a Low Power still is not drawn twice).
+private func screenCoveredBeforeFirstFrame() throws {
+    var one = SightDesk(1)
+    one.notice(0, visible: false)
+    try expect(one.runs(0) && one.mode == .live(fps: 30), "covered before its first frame: no first frame drawn")
+    one.firstFrame(0, visible: false)
+    try expect(!one.runs(0) && one.mode == .paused, "covered before its first frame: still drawing after it (\(one.mode))")
+    one.notice(0, visible: true)
+    try expect(one.runs(0) && one.mode == .live(fps: 30), "shown again: not drawing (\(one.mode))")
+
+    var born = SightDesk(1)
+    born.firstFrame(0, visible: false)
+    try expect(!born.runs(0) && born.mode == .paused, "born covered, no notice: still drawing (\(born.mode))")
+
+    var two = SightDesk(2)
+    two.notice(1, visible: false)
+    two.firstFrame(0, visible: true)
+    two.firstFrame(1, visible: false)
+    try expect(two.runs(0) && !two.runs(1) && two.mode == .live(fps: 30), "two displays, one covered: \(two.runs(0)) \(two.runs(1))")
+    two.notice(1, visible: true)
+    try expect(two.runs(1), "the covered display, shown again, not drawing")
+
+    var locked = SightDesk(1)
+    locked.inputs.screenLocked = true
+    locked.notice(0, visible: false)
+    try expect(!locked.runs(0), "locked before its first frame: drawing")
+    locked.inputs.screenLocked = false
+    locked.apply()
+    try expect(locked.runs(0), "unlocked: its first frame not drawn")
+    locked.firstFrame(0, visible: false)
+    try expect(!locked.runs(0) && locked.mode == .paused, "unlocked under a cover: still drawing after its first frame")
+
+    var sight = ScreenSight()
+    try expect(!sight.firstFrameShown(visible: true), "a visible first frame asks to apply the mode again")
+    try expect(!sight.firstFrameShown(visible: false) && sight.visible, "a second first frame changed the sight")
 }
