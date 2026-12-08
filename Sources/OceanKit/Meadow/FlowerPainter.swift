@@ -2,7 +2,7 @@ import Foundation
 
 // The flowers from above, after `headSample`, `leafSample` and `drawFlower` in Tools/meadow-sketch/meadow.html.
 // A flower's cells are recorded once and replayed each frame until its head moves a quarter cell, it grows, fades,
-// its visit dim changes or it is resized.
+// its visit dim changes or it is resized (the recording is a CPU cache).
 
 private enum PaperPlants {
     static let leaf = PaperPart(MeadowRGB(120, 158, 104), 0.17, MeadowRGB(108, 132, 96), 0.5)
@@ -54,11 +54,6 @@ extension MeadowFrame {
 
     mutating func drawFlowers() {
         let vx1: Double = ox + Double(cols) * cw, vy1: Double = oy + Double(rows) * ch
-        // At most 3 writes a cell over the box a flower's reach covers.
-        let reachB: Double = world.flowers.reachBound
-        let boxC: Double = min(Double(cols), 2 * reachB / cw + 2), boxR: Double = min(Double(rows), 2 * reachB / ch + 2)
-        let opsN: Int = boxC.isFinite && boxR.isFinite ? 3 * Int(boxC.rounded(.up)) * Int(boxR.rounded(.up)) : 0
-        v.ensureSlots(world.flowers.most, ops: opsN)
         for f in world.flowers.all {
             let fk: Double = f.fading ? ease01(clamp(f.fade, 0, 1)) : 1
             if fk <= 0 { continue }
@@ -68,12 +63,13 @@ extension MeadowFrame {
             let leafGrow: Double = (f.age >= 1 ? 1 : clamp(f.age * 1.6, 0, 1)) * (0.85 + 0.15 * fk)
             let vd: Double = (f.visitDim * 50).rounded() / 50
             let hx = f.x + f.ox, hy = f.y + f.oy
-            let cache = v.slot(f.id, paint: viewPaints)
+            // Room for 3 writes a cell over the box its reach covers.
+            let box: Double = min(Double(cols), 2 * reach / cw + 2) * min(Double(rows), 2 * reach / ch + 2)
+            let cache = v.recording(f.id, ops: box.isFinite ? 3 * Int(box.rounded(.up)) : 0)
             cache.used = viewPaints
             let moved = !(abs(hx - cache.hx) <= 0.25 * cw && abs(hy - cache.hy) <= 0.25 * ch)
             if moved || cache.grow != grow || cache.leafGrow != leafGrow || cache.fk != fk || cache.vd != vd || cache.radius != f.radius {
                 cache.ops.removeAll(keepingCapacity: true)
-                cache.farKey = SIMD4(.nan, .nan, .nan, .nan)
                 recording = cache
                 drawFlowerCells(f, hx, hy, grow, leafGrow, vd, fk)
                 recording = nil
@@ -82,73 +78,49 @@ extension MeadowFrame {
             }
             INK_K = fk
             farPush(1 - 0.45 * f.lift)
-            let accK: Double = 0.03 * 0.5 * sparkleRate, fleckK: Double = 0.05 * 0.5 * sparkleRate
-            // Blocks are pushed back once per push; glyphs as they are replayed.
-            let farKey = SIMD4<Double>(FAR, FAR_DIM, FAR_SAT, LIGHT ? 1 : 0)
-            let pushed = FAR != 0
-            if pushed && cache.farKey != farKey {
-                cache.farKey = farKey
-                cache.ops.withUnsafeMutableBufferPointer { ops in
-                    for k in 0..<ops.count where ops[k].kind == .block {
-                        var r = Double(ops[k].r), g = Double(ops[k].g), b = Double(ops[k].b)
-                        far(&r, &g, &b)
-                        ops[k].fr = Float(r); ops[k].fg = Float(g); ops[k].fb = Float(b)
-                    }
-                }
-            }
-            let C = cells
-            let inkK = INK_K, flat = FAR_FLAT, faint = FAR_FAINT, light = LIGHT
-            var tn = touchedN
-            cache.ops.withUnsafeMutableBufferPointer { ops in
-                for k in 0..<ops.count {
-                    let i = Int(ops[k].cell)
-                    switch ops[k].kind {
-                    case .block:
-                        C.touch(i, &tn)
-                        if pushed { C.block(i, Double(ops[k].fr), Double(ops[k].fg), Double(ops[k].fb), Double(ops[k].a) * inkK) }
-                        else { C.block(i, Double(ops[k].r), Double(ops[k].g), Double(ops[k].b), Double(ops[k].a) * inkK) }
-                    case .glyph:
-                        C.touch(i, &tn)
-                        if pushed {
-                            var r = Double(ops[k].r), g = Double(ops[k].g), b = Double(ops[k].b)
-                            far(&r, &g, &b)
-                            C.glyph(i, ops[k].gi, r, g, b, Double(ops[k].a), far: true, flat: flat, faint: faint, inkK: inkK)
-                        }
-                        else { C.glyph(i, ops[k].gi, Double(ops[k].r), Double(ops[k].g), Double(ops[k].b), Double(ops[k].a), far: false, flat: flat, faint: faint, inkK: inkK) }
-                    case .shimmerGlyph:
-                        let key = ops[k].key
-                        let tick = Int32(clamping: Int(floor(simT * 2.4 + Double(key % 997) / 97)))
-                        if ops[k].tick != tick {
-                            ops[k].tick = tick
-                            ops[k].roll = Float(mhash(Double(key), Double(tick), 7))
-                        }
-                        let roll = Double(ops[k].roll)
-                        let s = !LIGHT && roll < accK ? 1 : roll < fleckK ? 2 : 0
-                        if s != 0 {
-                            touchedN = tn
-                            shimmerGlyph(i, ops[k].gi, s, key, false)
-                            tn = touchedN
-                        } else {
-                            C.touch(i, &tn)
-                            if pushed {
-                                var r = Double(ops[k].r), g = Double(ops[k].g), b = Double(ops[k].b)
-                                far(&r, &g, &b)
-                                C.glyph(i, ops[k].gi, r, g, b, Double(ops[k].a), far: true, flat: flat, faint: faint, inkK: inkK)
-                            }
-                            else { C.glyph(i, ops[k].gi, Double(ops[k].r), Double(ops[k].g), Double(ops[k].b), Double(ops[k].a), far: false, flat: flat, faint: faint, inkK: inkK) }
-                        }
-                    case .clearGlyph: C.touch(i, &tn); C.GI[i] = MG.none
-                    case .shade:
-                        let kk = Double(ops[k].a)
-                        if kk > 0 { C.touch(i, &tn); C.shade(i, kk, light: light) }
-                    }
-                }
-            }
-            touchedN = tn
+            replay(cache)
             INK_K = 1
             farPush(0)
         }
-        if viewPaints % ViewportCache.sweepEvery == 0 { v.sweep(viewPaints, keepLast: false) }
+        if viewPaints % ViewportCache.sweepEvery == 0 { v.sweep(viewPaints) }
+    }
+
+    /// A recording drawn: pushed back for the flower's depth, faded by `INK_K`, each shimmer rolled 2.4 times a second.
+    mutating func replay(_ cache: FlowerCache) {
+        let C = cells, pushed = FAR != 0, inkK = INK_K, flat = FAR_FLAT, faint = FAR_FAINT, light = LIGHT
+        let accK: Double = 0.015 * sparkleRate, fleckK: Double = 0.025 * sparkleRate
+        var tn = touchedN
+        cache.ops.withUnsafeMutableBufferPointer { ops in
+            for k in 0..<ops.count {
+                let i = Int(ops[k].cell)
+                switch ops[k].kind {
+                case .clear: C.touch(i, &tn); C.c[i].gi = MG.none; continue
+                case .shade: C.touch(i, &tn); C.shade(i, Double(ops[k].a), light: light); continue
+                case .shimmer:
+                    let key = ops[k].key
+                    let tick = Int32(clamping: Int(floor(simT * 2.4 + Double(key % 997) / 97)))
+                    if ops[k].tick != tick {
+                        ops[k].tick = tick
+                        ops[k].roll = Float(mhash(Double(key), Double(tick), 7))
+                    }
+                    let roll = Double(ops[k].roll)
+                    let s = !light && roll < accK ? 1 : roll < fleckK ? 2 : 0
+                    if s != 0 {
+                        touchedN = tn
+                        shimmerGlyph(i, ops[k].gi, s, key, false)
+                        tn = touchedN
+                        continue
+                    }
+                case .block, .glyph: break
+                }
+                var r = Double(ops[k].r), g = Double(ops[k].g), b = Double(ops[k].b)
+                if pushed { far(&r, &g, &b) }
+                C.touch(i, &tn)
+                if ops[k].kind == .block { C.block(i, r, g, b, Double(ops[k].a) * inkK) }
+                else { C.glyph(i, ops[k].gi, r, g, b, Double(ops[k].a), far: pushed, flat: flat, faint: faint, inkK: inkK) }
+            }
+        }
+        touchedN = tn
     }
 
     mutating func drawFlowerCells(_ f: Flower, _ hx: Double, _ hy: Double, _ grow: Double, _ leafGrow: Double, _ vd: Double, _ fk: Double) {
@@ -212,8 +184,9 @@ extension MeadowFrame {
                         if LIGHT { blockAt(i, pp.block.0, pp.block.1, pp.block.2, 1) }
                         else if h.lit || lum(sr, sg, sb) > 110 { wBlock(i, sr, sg, sb, 1) } else { sBlock(i, sr, sg, sb, 1) }
                         if gi != MG.none {
-                            if LIGHT { recordShimmer(i, gi, pp.ink.x, pp.ink.y, pp.ink.z, pp.alpha * min(1, h.ia + 0.1), key) }
-                            else { recordShimmer(i, gi, h.ir, h.ig, h.ib, h.ia, key) }
+                            let op = LIGHT ? FlowerOp(.shimmer, i, pp.ink.x, pp.ink.y, pp.ink.z, pp.alpha * min(1, h.ia + 0.1), gi: gi, key: key)
+                                : FlowerOp(.shimmer, i, h.ir, h.ig, h.ib, h.ia, gi: gi, key: key)
+                            recording?.ops.append(op)
                         } else { clearGlyph(i) }
                     } else {
                         let e: UInt8 = cov >= 0.5 ? MG.heavy[Int((key >> 8) & 1)] : MG.lightEdge[Int((key >> 8) & 3)]
@@ -242,11 +215,6 @@ extension MeadowFrame {
                 if shadowK > 0 { shade(i, min(0.85, shadowK) * fk) }
             }
         }
-    }
-
-    /// Only while recording: the glyph's shimmer is rolled as the cache replays.
-    @inline(__always) func recordShimmer(_ i: Int, _ gi: UInt8, _ r: Double, _ g: Double, _ b: Double, _ a: Double, _ key: UInt32) {
-        recording?.ops.append(FlowerOp(kind: .shimmerGlyph, gi: gi, cell: Int32(i), r: Float(r), g: Float(g), b: Float(b), a: Float(a), key: key))
     }
 
     mutating func headSample(_ f: Flower, _ dx: Double, _ dy: Double, _ grow: Double) {

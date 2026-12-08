@@ -3,6 +3,8 @@ import Foundation
 // The butterflies as the sketch defines them (Tools/meadow-sketch/meadow.html: `SHAPES`, `SPECIES`, `wingInks`,
 // `PAPER_WINGS`, `VEINS`, `makeFly`).
 
+let DEG = Double.pi / 180
+
 /// In the sketch's `SPECIES_LIST` order.
 public enum ButterflyKind: Int, CaseIterable, Sendable {
     case monarch, morpho, swallowtail, white
@@ -17,30 +19,10 @@ public struct WingOutline: Sendable {
     public enum Edge: Int8, Sendable { case root = 0, costa = 1, outer = 2, inner = 3 }
     public let points: [SIMD2<Double>]
     public let kinds: [Edge]
-    public let minY: Double, maxY: Double, maxX: Double
 
     init(_ pts: [(Double, Double)], _ kinds: [Edge]) {
         points = pts.map { SIMD2($0.0, $0.1) }
         self.kinds = kinds
-        minY = pts.map { $0.1 }.min() ?? 0
-        maxY = pts.map { $0.1 }.max() ?? 0
-        maxX = max(0, pts.map { $0.0 }.max() ?? 0)
-    }
-
-    /// Even-odd point in polygon.
-    @inline(__always) public func contains(_ x: Double, _ y: Double) -> Bool {
-        if y < minY || y > maxY || x > maxX { return false }
-        var c = false
-        var j = points.count - 1
-        for i in 0..<points.count {
-            let a = points[i], b = points[j]
-            if (a.y > y) != (b.y > y) {
-                let xc: Double = a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)
-                if x < xc { c.toggle() }
-            }
-            j = i
-        }
-        return c
     }
 }
 
@@ -102,8 +84,6 @@ public struct ButterflySpecies: Sendable {
         let w = flowers[k.rawValue]
         return w != 0 ? w : 0.5
     }
-
-    static let DEG = Double.pi / 180
 
     private static let FK: [WingOutline.Edge] = [.costa, .costa, .costa, .outer, .outer, .outer, .inner, .inner, .root]
     private static let HK: [WingOutline.Edge] = [.costa, .costa, .outer, .outer, .outer, .outer, .inner, .inner, .root]
@@ -194,7 +174,6 @@ public struct ButterflySpecies: Sendable {
         veins: [],
         cursorWeight: 2)
 }
-
 
 /// What a butterfly is doing.
 public enum ButterflyState: Sendable {

@@ -93,44 +93,28 @@ struct FlowerHit {
     }
 }
 
-/// One recorded cell write of a flower, replayed until the flower is drawn again. 36 bytes: the last three words are a
-/// shimmer's key, last roll and its tick, or a block's colour pushed back.
+/// One recorded cell write of a flower, replayed until the flower is drawn again; a shimmer keeps its key, last roll
+/// and the tick it was rolled on.
 struct FlowerOp {
-    enum Kind: UInt8 { case block, glyph, shimmerGlyph, clearGlyph, shade }
+    enum Kind: UInt8 { case block, glyph, shimmer, clear, shade }
     var kind: Kind
-    var gi: UInt8
+    var gi: UInt8 = 0
     var cell: Int32
     var r: Float, g: Float, b: Float, a: Float
-    private var w0: UInt32, w1: UInt32, w2: UInt32
+    var key: UInt32 = 0, tick = Int32.min, roll: Float = 1
 
-    init(kind: Kind, gi: UInt8, cell: Int32, r: Float, g: Float, b: Float, a: Float, key: UInt32) {
-        self.kind = kind; self.gi = gi; self.cell = cell
-        self.r = r; self.g = g; self.b = b; self.a = a
-        w0 = key; w1 = UInt32(bitPattern: Int32.min); w2 = Float(1).bitPattern
+    init(_ kind: Kind, _ i: Int, _ r: Double = 0, _ g: Double = 0, _ b: Double = 0, _ a: Double = 0, gi: UInt8 = 0, key: UInt32 = 0) {
+        self.kind = kind; self.gi = gi; cell = Int32(i); self.key = key
+        self.r = Float(r); self.g = Float(g); self.b = Float(b); self.a = Float(a)
     }
-
-    var key: UInt32 { w0 }
-    var tick: Int32 { get { Int32(bitPattern: w1) } set { w1 = UInt32(bitPattern: newValue) } }
-    var roll: Float { get { Float(bitPattern: w2) } set { w2 = newValue.bitPattern } }
-    /// A block's colour pushed back (`far`), for the push its cache's `farKey` names.
-    var fr: Float { get { Float(bitPattern: w0) } set { w0 = newValue.bitPattern } }
-    var fg: Float { get { Float(bitPattern: w1) } set { w1 = newValue.bitPattern } }
-    var fb: Float { get { Float(bitPattern: w2) } set { w2 = newValue.bitPattern } }
 }
 
-/// A flower's recorded cells on one screen and what they were drawn at; a slot, reused once the flower has gone.
+/// A flower's recorded cells on one screen and what they were drawn at.
 final class FlowerCache {
     var ops: [FlowerOp] = []
     var hx = Double.nan, hy = Double.nan
     var grow = -1.0, leafGrow = -1.0, fk = -1.0, vd = -1.0, radius = -1.0
     var used = 0
-    var farKey = SIMD4<Double>(.nan, .nan, .nan, .nan)
-    func reset() {
-        ops.removeAll(keepingCapacity: true)
-        farKey = SIMD4(.nan, .nan, .nan, .nan)
-        hx = .nan; hy = .nan
-        grow = -1; leafGrow = -1; fk = -1; vd = -1; radius = -1
-    }
 }
 
 /// Grow-only raw storage, read and written through plain pointers, so the hot loops carry no exclusivity or uniqueness
@@ -151,39 +135,20 @@ struct MBuf<T> {
     func free() { p.deallocate() }
 }
 
-/// One cell this frame (the sketch's `BR`…`IA` and the frame it was last touched), side by side so a cell's reads and
-/// writes land on one cache line.
+/// One cell this frame: the sketch's `BR`…`IA`, the frame it was last touched, `hb` (1 a block, 2 shaded ground, 0
+/// neither) and the glyph.
 struct MCell {
     var r: Float = 0, g: Float = 0, b: Float = 0
     var ir: Float = 0, ig: Float = 0, ib: Float = 0, ia: Float = 0
     var stamp: UInt32 = 0
     var hb: UInt8 = 0, gi: UInt8 = MG.none
-
-    static let r0 = MemoryLayout<MCell>.offset(of: \MCell.r)!, g0 = MemoryLayout<MCell>.offset(of: \MCell.g)!
-    static let b0 = MemoryLayout<MCell>.offset(of: \MCell.b)!, ir0 = MemoryLayout<MCell>.offset(of: \MCell.ir)!
-    static let ig0 = MemoryLayout<MCell>.offset(of: \MCell.ig)!, ib0 = MemoryLayout<MCell>.offset(of: \MCell.ib)!
-    static let ia0 = MemoryLayout<MCell>.offset(of: \MCell.ia)!, stamp0 = MemoryLayout<MCell>.offset(of: \MCell.stamp)!
-    static let hb0 = MemoryLayout<MCell>.offset(of: \MCell.hb)!, gi0 = MemoryLayout<MCell>.offset(of: \MCell.gi)!
 }
-
-/// One field of every record in a buffer, indexed as an array (`BR[i]`).
-struct Field<Record, T> {
-    let p: UnsafeMutableRawPointer
-    init(_ records: UnsafeMutablePointer<Record>, _ offset: Int) { p = UnsafeMutableRawPointer(records) + offset }
-    @inline(__always) subscript(i: Int) -> T {
-        get { p.load(fromByteOffset: i &* MemoryLayout<Record>.stride, as: T.self) }
-        nonmutating set { p.storeBytes(of: newValue, toByteOffset: i &* MemoryLayout<Record>.stride, as: T.self) }
-    }
-}
-typealias CellField<T> = Field<MCell, T>
 
 /// A cell's marks while the butterflies are drawn: the butterfly that recorded it, the rim round it and its weight, the
 /// wing that drew it.
 struct WingMark {
     var rec: UInt32 = 0, rim: UInt32 = 0, wing: UInt32 = 0
     var rimW: Float = 0
-    static let rec0 = MemoryLayout<WingMark>.offset(of: \WingMark.rec)!, rim0 = MemoryLayout<WingMark>.offset(of: \WingMark.rim)!
-    static let wing0 = MemoryLayout<WingMark>.offset(of: \WingMark.wing)!, rimW0 = MemoryLayout<WingMark>.offset(of: \WingMark.rimW)!
 }
 
 /// One grass tuft: its cell, glyph, ink `k`, line place `m`, `hash3(c, r, 13)` (whether it lies over in a gust), and
@@ -213,58 +178,26 @@ final class ViewportCache {
     var tufts: [Tuft] = []
     var airKey = SIMD4<Double>(.nan, .nan, .nan, .nan)
     var airRows = -1
-    /// The flowers' recordings by id, in reused slots sized by `Flowers.most`, so a click takes one without
-    /// allocating; slots of flowers not drawn go back every `sweepEvery` of this screen's paints.
+    /// The flowers' recordings by id; those of flowers not drawn go every `sweepEvery` of this screen's paints.
     var flowers: [Int: FlowerCache] = [:]
-    var slots: [FlowerCache] = []
-    var free: [FlowerCache] = []
     var sweepIds: [Int] = []
-    var opsRoom = 0
     var paints = 0
     var used = 0
     static let sweepEvery = 60
 
-    func releaseFlowers() {
-        for (_, c) in flowers { c.reset(); free.append(c) }
-        flowers.removeAll(keepingCapacity: true)
-    }
-
-    /// Allocates only when the bound grows.
-    func ensureSlots(_ count: Int, ops: Int) {
-        if ops > opsRoom {
-            opsRoom = ops
-            for c in slots where c.ops.capacity < ops { c.ops.reserveCapacity(ops) }
-        }
-        guard slots.count < count else { return }
-        flowers.reserveCapacity(count)
-        free.reserveCapacity(count)
-        sweepIds.reserveCapacity(count)
-        slots.reserveCapacity(count)
-        while slots.count < count {
-            let c = FlowerCache()
-            c.ops.reserveCapacity(opsRoom)
-            slots.append(c)
-            free.append(c)
-        }
-    }
-
-    func slot(_ id: Int, paint: Int) -> FlowerCache {
+    /// Flower `id`'s recording, a new one with room for `ops` writes.
+    func recording(_ id: Int, ops: Int) -> FlowerCache {
         if let c = flowers[id] { return c }
-        if free.isEmpty { sweep(paint, keepLast: true) }
-        if free.isEmpty { sweep(paint, keepLast: false) }
-        let c: FlowerCache
-        if let f = free.popLast() { c = f } else { c = FlowerCache(); c.ops.reserveCapacity(opsRoom); slots.append(c) }
+        let c = FlowerCache()
+        c.ops.reserveCapacity(ops)
         flowers[id] = c
         return c
     }
 
-    /// Hands back the slots of flowers not drawn this paint (with `keepLast`, nor the last).
-    func sweep(_ paint: Int, keepLast: Bool) {
-        let oldest = keepLast ? paint - 1 : paint
-        for (id, c) in flowers where c.used < oldest { sweepIds.append(id) }
-        for id in sweepIds {
-            if let c = flowers.removeValue(forKey: id) { c.reset(); free.append(c) }
-        }
+    /// Drops the recordings of flowers not drawn in `paint`.
+    func sweep(_ paint: Int) {
+        for (id, c) in flowers where c.used < paint { sweepIds.append(id) }
+        for id in sweepIds { flowers.removeValue(forKey: id) }
         sweepIds.removeAll(keepingCapacity: true)
     }
 
@@ -315,7 +248,7 @@ public final class MeadowPainter {
         for v in views where v.used < oldest.used { oldest = v }
         oldest.rect = rect
         oldest.built = false
-        oldest.releaseFlowers()
+        oldest.flowers.removeAll()
         return oldest
     }
 
@@ -347,47 +280,28 @@ public final class MeadowPainter {
     }
 }
 
-/// This frame's cells as plain pointers, with the cell writers' arithmetic. A hot loop copies it into a local so the
-/// pointers stay in registers.
+/// This frame's cells, with the cell writers' arithmetic. A hot loop copies it into a local so the pointers stay in
+/// registers.
 struct Cells {
-    let BR: CellField<Float>, BG: CellField<Float>, BB: CellField<Float>
-    let HB: CellField<UInt8>, GI: CellField<UInt8> // HB: 1 a block, 2 shaded ground, 0 neither
-    let IR: CellField<Float>, IG: CellField<Float>, IB: CellField<Float>, IA: CellField<Float>
-    let stamp: CellField<UInt32>, touched: UnsafeMutablePointer<Int32>
-    let ground: UnsafeMutablePointer<SIMD4<Float>>
+    let c: UnsafeMutablePointer<MCell>, touched: UnsafeMutablePointer<Int32>, ground: UnsafeMutablePointer<SIMD4<Float>>
     let frame: UInt32
-
-    init(_ c: UnsafeMutablePointer<MCell>, touched: UnsafeMutablePointer<Int32>, ground: UnsafeMutablePointer<SIMD4<Float>>,
-         frame: UInt32) {
-        BR = CellField(c, MCell.r0); BG = CellField(c, MCell.g0); BB = CellField(c, MCell.b0)
-        HB = CellField(c, MCell.hb0); GI = CellField(c, MCell.gi0)
-        IR = CellField(c, MCell.ir0); IG = CellField(c, MCell.ig0); IB = CellField(c, MCell.ib0); IA = CellField(c, MCell.ia0)
-        stamp = CellField(c, MCell.stamp0)
-        self.touched = touched; self.ground = ground; self.frame = frame
-    }
 
     /// The cell's first write this frame starts it from the ground (`n` counts the cells touched).
     @inline(__always) func touch(_ i: Int, _ n: inout Int) {
-        if stamp[i] != frame {
-            stamp[i] = frame
+        if c[i].stamp != frame {
             touched[n] = Int32(i)
             n += 1
-            let gc = ground[i]
-            BR[i] = gc.x; BG[i] = gc.y; BB[i] = gc.z
-            HB[i] = 0
-            GI[i] = MG.none
-            IA[i] = 0
+            let g = ground[i]
+            c[i] = MCell(r: g.x, g: g.y, b: g.z, stamp: frame)
         }
     }
 
-    /// `put`'s block: colour pushed back already, alpha with the ink's fade applied.
+    /// `put`'s block, its alpha with the ink's fade applied.
     @inline(__always) func block(_ i: Int, _ r: Double, _ g: Double, _ b: Double, _ a: Double) {
-        if a >= 1 {
-            BR[i] = Float(r); BG[i] = Float(g); BB[i] = Float(b); HB[i] = 1
-        } else if a > 0 {
-            let fa = Float(a)
-            BR[i] += (Float(r) - BR[i]) * fa; BG[i] += (Float(g) - BG[i]) * fa; BB[i] += (Float(b) - BB[i]) * fa; HB[i] = 1
-        }
+        guard a > 0 else { return }
+        let k = Float(min(1, a))
+        c[i].r += (Float(r) - c[i].r) * k; c[i].g += (Float(g) - c[i].g) * k; c[i].b += (Float(b) - c[i].b) * k
+        c[i].hb = 1
     }
 
     /// `putGlyph`'s glyph: when `far`, flattened toward a block under it or fainter with none; faded by `inkK`.
@@ -395,25 +309,24 @@ struct Cells {
                                  flat: Double, faint: Double, inkK: Double) {
         var r = r0, g = g0, b = b0, a = a0
         if far {
-            if HB[i] == 1 {
-                let fl = flat
-                r += (Double(BR[i]) - r) * fl; g += (Double(BG[i]) - g) * fl; b += (Double(BB[i]) - b) * fl
+            if c[i].hb == 1 {
+                r += (Double(c[i].r) - r) * flat; g += (Double(c[i].g) - g) * flat; b += (Double(c[i].b) - b) * flat
             } else {
                 a *= faint
             }
         }
-        GI[i] = gi
-        IR[i] = Float(r); IG[i] = Float(g); IB[i] = Float(b); IA[i] = Float(a * inkK)
+        c[i].gi = gi
+        c[i].ir = Float(r); c[i].ig = Float(g); c[i].ib = Float(b); c[i].ia = Float(a * inkK)
     }
 
     /// `shade`, the cell touched and k > 0.
     @inline(__always) func shade(_ i: Int, _ k: Double, light: Bool) {
-        if HB[i] == 0 { HB[i] = 2 }
+        if c[i].hb == 0 { c[i].hb = 2 }
         if light {
-            BR[i] *= Float(1 - 0.24 * k); BG[i] *= Float(1 - 0.21 * k); BB[i] *= Float(1 - 0.15 * k); IA[i] *= Float(1 - 0.5 * k)
+            c[i].r *= Float(1 - 0.24 * k); c[i].g *= Float(1 - 0.21 * k); c[i].b *= Float(1 - 0.15 * k); c[i].ia *= Float(1 - 0.5 * k)
         } else {
             let m = Float(1 - k)
-            BR[i] *= m; BG[i] *= m; BB[i] *= m; IA[i] *= Float(1 - 0.9 * k)
+            c[i].r *= m; c[i].g *= m; c[i].b *= m; c[i].ia *= Float(1 - 0.9 * k)
         }
     }
 }
@@ -424,9 +337,7 @@ struct MeadowFrame {
     unowned let world: MeadowWorld
     unowned let v: ViewportCache
     let n: Int
-    let recMark: Field<WingMark, UInt32>, recList: UnsafeMutablePointer<Int32>
-    let rimMark: Field<WingMark, UInt32>, rimW: Field<WingMark, Float>, rimList: UnsafeMutablePointer<Int32>
-    let wingStamp: Field<WingMark, UInt32>
+    let marks: UnsafeMutablePointer<WingMark>, recList: UnsafeMutablePointer<Int32>, rimList: UnsafeMutablePointer<Int32>
     var cells: Cells
     let spans: WingSpans
     let veins: UnsafeMutablePointer<VeinSeg>
@@ -459,10 +370,8 @@ struct MeadowFrame {
         self.world = world
         self.v = v
         n = p.n
-        recMark = Field(p.marks.p, WingMark.rec0); recList = p.recList.p
-        rimMark = Field(p.marks.p, WingMark.rim0); rimW = Field(p.marks.p, WingMark.rimW0); rimList = p.rimList.p
-        wingStamp = Field(p.marks.p, WingMark.wing0)
-        cells = Cells(p.cellBuf.p, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
+        marks = p.marks.p; recList = p.recList.p; rimList = p.rimList.p
+        cells = Cells(c: p.cellBuf.p, touched: p.touched.p, ground: v.gRGB.p, frame: p.frame)
         spans = p.spans
         veins = p.veins.p
         edges = p.edges.p; edgeN = p.edgeN.p
@@ -510,57 +419,44 @@ struct MeadowFrame {
     }
 
 
-    @inline(__always) mutating func blockAt(_ i: Int, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
-        if let rc = recording { rc.ops.append(FlowerOp(kind: .block, gi: 0, cell: Int32(i), r: Float(r0), g: Float(g0), b: Float(b0), a: Float(a0), key: 0)); return }
-        put(i, r0, g0, b0, a0)
-    }
-
-    @inline(__always) mutating func put(_ i: Int, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
-        var r = r0, g = g0, b = b0
-        if FAR != 0 { far(&r, &g, &b) }
-        putFarred(i, r, g, b, a0)
-    }
-
-    /// `put` of a colour already pushed back (`far`) when `FAR` is set.
-    @inline(__always) mutating func putFarred(_ i: Int, _ r: Double, _ g: Double, _ b: Double, _ a0: Double) {
+    /// A block (recorded while a flower is recorded). Pushed back flowers are drawn only by `replay`, so a block drawn
+    /// here never is.
+    @inline(__always) mutating func blockAt(_ i: Int, _ r: Double, _ g: Double, _ b: Double, _ a: Double) {
+        if let rc = recording { rc.ops.append(FlowerOp(.block, i, r, g, b, a)); return }
         touch(i)
         if REC { rec(i) }
-        cells.block(i, r, g, b, a0 * INK_K)
+        cells.block(i, r, g, b, a)
     }
 
-    @inline(__always) mutating func glyphAt(_ i: Int, _ gi: UInt8, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
-        if let rc = recording { rc.ops.append(FlowerOp(kind: .glyph, gi: gi, cell: Int32(i), r: Float(r0), g: Float(g0), b: Float(b0), a: Float(a0), key: 0)); return }
-        putGlyph(i, gi, r0, g0, b0, a0)
+    @inline(__always) mutating func glyphAt(_ i: Int, _ gi: UInt8, _ r: Double, _ g: Double, _ b: Double, _ a: Double) {
+        if let rc = recording { rc.ops.append(FlowerOp(.glyph, i, r, g, b, a, gi: gi)); return }
+        putGlyph(i, gi, r, g, b, a)
     }
 
+    /// A glyph now, pushed back while `FAR` is set.
     @inline(__always) mutating func putGlyph(_ i: Int, _ gi: UInt8, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
         var r = r0, g = g0, b = b0
         if FAR != 0 { far(&r, &g, &b) }
-        putGlyphFarred(i, gi, r, g, b, a0)
-    }
-
-    /// `putGlyph` of a colour already pushed back (`far`) when `FAR` is set.
-    @inline(__always) mutating func putGlyphFarred(_ i: Int, _ gi: UInt8, _ r0: Double, _ g0: Double, _ b0: Double, _ a0: Double) {
         touch(i)
-        cells.glyph(i, gi, r0, g0, b0, a0, far: FAR != 0, flat: FAR_FLAT, faint: FAR_FAINT, inkK: INK_K)
+        cells.glyph(i, gi, r, g, b, a0, far: FAR != 0, flat: FAR_FLAT, faint: FAR_FAINT, inkK: INK_K)
     }
 
     @inline(__always) mutating func clearGlyph(_ i: Int) {
-        if let rc = recording { rc.ops.append(FlowerOp(kind: .clearGlyph, gi: 0, cell: Int32(i), r: 0, g: 0, b: 0, a: 0, key: 0)); return }
+        if let rc = recording { rc.ops.append(FlowerOp(.clear, i)); return }
         touch(i)
-        cells.GI[i] = MG.none
+        cells.c[i].gi = MG.none
     }
 
     /// A shadow: darker block, fainter glyph.
     @inline(__always) mutating func shade(_ i: Int, _ k: Double) {
         if k <= 0 { return }
-        if let rc = recording { rc.ops.append(FlowerOp(kind: .shade, gi: 0, cell: Int32(i), r: 0, g: 0, b: 0, a: Float(k), key: 0)); return }
+        if let rc = recording { rc.ops.append(FlowerOp(.shade, i, 0, 0, 0, k)); return }
         touch(i)
         cells.shade(i, k, light: LIGHT)
     }
 
     @inline(__always) mutating func rec(_ i: Int) {
-        if recMark[i] != recStamp { recMark[i] = recStamp; recList[recN] = Int32(i); recN += 1 }
+        if marks[i].rec != recStamp { marks[i].rec = recStamp; recList[recN] = Int32(i); recN += 1 }
     }
 
     // ── the palette ──
@@ -644,11 +540,11 @@ struct MeadowFrame {
         let count = cols * rows
         v.gRGB.ensure(count); v.packed.ensure(count)
         let ground = v.gRGB.p
-        cells = Cells(painter.cellBuf.p, touched: cells.touched, ground: ground, frame: cells.frame)
+        cells = Cells(c: painter.cellBuf.p, touched: cells.touched, ground: ground, frame: cells.frame)
         let packed = v.packed.p
         v.tufts.removeAll(keepingCapacity: true)
         v.airRows = -1
-        v.releaseFlowers()
+        v.flowers.removeAll()
         let bgc: MeadowRGB = LIGHT ? PlantInk.paper : MeadowRGB(0, 0, 0)
         let gc: MeadowRGB = LIGHT ? PlantInk.groundPaper : PlantInk.ground
         for r in 0..<rows {
@@ -769,9 +665,9 @@ struct MeadowFrame {
             if s > 0.45 && Double(t.h) < 0.25 + 0.6 * s { g = meadowLine(wx, wy, Double(t.m)) }
             let col = ink[Int(s * 64 + 0.5)]
             C.touch(i, &tn)
-            C.GI[i] = g
-            C.IR[i] = col.x; C.IG[i] = col.y; C.IB[i] = col.z
-            C.IA[i] = Float(Double(t.k) * (0.42 + 0.58 * s) * alphaK)
+            C.c[i].gi = g
+            C.c[i].ir = col.x; C.c[i].ig = col.y; C.c[i].ib = col.z
+            C.c[i].ia = Float(Double(t.k) * (0.42 + 0.58 * s) * alphaK)
         }
         }
         touchedN = tn
@@ -794,11 +690,11 @@ struct MeadowFrame {
         let g = LIGHT ? PlantInk.goldPaper : PlantInk.gold
         let tick = floor(simT * 2.4)
         let accent: Double = calm ? 0.35 : 1
-        let o = b.origin, stamp = cells.stamp, frame = cells.frame, GI = cells.GI
+        let o = b.origin, C = cells
         for r in 0..<rows {
             for c in 0..<cols {
                 let i = r * cols + c
-                if stamp[i] == frame && GI[i] != MG.none { continue }
+                if C.c[i].stamp == C.frame && C.c[i].gi != MG.none { continue }
                 let x: Double = ox + (Double(c) + 0.5) * cw, y: Double = oy + (Double(r) + 0.5) * ch
                 let gx: Double = clamp((x - o.x) / b.spacing, 0, max(0, Double(b.columns) - 1.001))
                 let gy: Double = clamp((y - o.y) / b.spacing, 0, max(0, Double(b.rows) - 1.001))
@@ -861,16 +757,15 @@ struct MeadowFrame {
                     canvas.glyph.withUnsafeMutableBufferPointer { glyph in
                         for k in 0..<touchedN {
                             let i = Int(touched[k])
-                            let hb = C.HB[i]
-                            if hb == 1 {
-                                block[i] = packTrunc(C.BR[i], C.BG[i], C.BB[i], 1, pr, br)
-                            } else if hb == 2 {
-                                ground[i] = packTrunc(C.BR[i], C.BG[i], C.BB[i], 1, pr, br)
+                            let m = C.c[i]
+                            if m.hb == 1 {
+                                block[i] = packTrunc(m.r, m.g, m.b, 1, pr, br)
+                            } else if m.hb == 2 {
+                                ground[i] = packTrunc(m.r, m.g, m.b, 1, pr, br)
                             }
-                            let gi = C.GI[i]
-                            if gi != MG.none && C.IA[i] > 0.02 {
-                                glyph[i] = gi
-                                ink[i] = packTrunc(C.IR[i], C.IG[i], C.IB[i], C.IA[i], pr, br)
+                            if m.gi != MG.none && m.ia > 0.02 {
+                                glyph[i] = m.gi
+                                ink[i] = packTrunc(m.ir, m.ig, m.ib, m.ia, pr, br)
                             }
                         }
                     }
@@ -970,8 +865,8 @@ struct GustReader {
 }
 
 @_spi(Checks) extension MeadowPainter {
-    /// Per screen painted: slots made, recordings held, and how many are of flowers no longer in `world`.
-    public func probeFlowerCaches(_ world: MeadowWorld) -> [(slots: Int, cached: Int, stale: Int)] {
-        views.map { v in (v.slots.count, v.flowers.count, v.flowers.keys.filter { world.flowers.index(of: $0) == nil }.count) }
+    /// Per screen painted: recordings held, and how many are of flowers no longer in `world`.
+    public func probeFlowerCaches(_ world: MeadowWorld) -> [(cached: Int, stale: Int)] {
+        views.map { v in (v.flowers.count, v.flowers.keys.filter { world.flowers.index(of: $0) == nil }.count) }
     }
 }

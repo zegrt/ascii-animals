@@ -111,9 +111,7 @@ extension MeadowWorld {
             b.gy = best.y
             return
         }
-        b.state = .fly
-        b.goal = .none
-        pickWaypoint(b)
+        wander(b)
     }
 
     /// Hold the pointer still for 3 s and one comes, weighted by species and nearness, and spirals in.
@@ -170,6 +168,17 @@ extension MeadowWorld {
             let s = screens[screen(near: f.x, f.y)]
             return f.x > s.minX + 0.08 * s.w && f.x < s.maxX - 0.08 * s.w && f.y > s.minY + 0.08 * s.h && f.y < s.maxY - 0.08 * s.h
         }
+        /// Already down at the start, partway through its stay.
+        func settle(_ b: Butterfly, _ goal: ButterflyGoal) {
+            b.goal = goal
+            b.z = 0
+            b.zs = 0
+            land(b)
+            b.timer *= rng.range(0.5, 0.9)
+            b.landK = 1
+            b.heading = b.landHeading
+            b.stroke = landedPose(b, 0)
+        }
         var i = 0
         if i < fl.count {
             let nect = fl[i]
@@ -186,14 +195,7 @@ extension MeadowWorld {
                 nect.y = f.y
                 nect.flower = f.id
                 flowers.setBusy(id: f.id, by: nect.id)
-                nect.goal = .nectar
-                nect.z = 0
-                nect.zs = 0
-                land(nect)
-                nect.timer *= rng.range(0.5, 0.9)
-                nect.landK = 1
-                nect.heading = nect.landHeading
-                nect.stroke = landedPose(nect, 0)
+                settle(nect, .nectar)
                 i += 1
             }
         }
@@ -213,15 +215,8 @@ extension MeadowWorld {
             }
             bask.x = best.x; bask.gx = best.x
             bask.y = best.y; bask.gy = best.y
-            bask.goal = .bask
             bask.flower = 0
-            bask.z = 0
-            bask.zs = 0
-            land(bask)
-            bask.timer *= rng.range(0.5, 0.9)
-            bask.landK = 1
-            bask.heading = bask.landHeading
-            bask.stroke = landedPose(bask, 0)
+            settle(bask, .bask)
             i += 1
         }
         if i < fl.count {

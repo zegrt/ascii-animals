@@ -28,7 +28,6 @@ public final class MeadowSim: CellPainter {
         let c = s.sanitized()
         t.species = ButterflyKind.allCases.map { c.meadowButterflies.contains($0) }
         t.count = c.meadowCount
-        t.areaCount = true
         t.cursorLand = s.interaction
         return t
     }

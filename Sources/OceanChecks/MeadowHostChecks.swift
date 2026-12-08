@@ -234,7 +234,7 @@ private func meadowHostAllocatesNothing() throws {
         let d = HostedDesk([monitor, side], shared: shared, meadow(), seed: 61)
         d.frames(600)
         guard let n = allocations({ d.frames(600) }) else { print("  (allocator not watchable here: skipped)"); return }
-        if n > 0 { bad.append("shared \(shared): \(n) (\(allocationSites()))") }
+        if n > 0 { bad.append("shared \(shared): \(n)") }
     }
     let d = HostedDesk([monitor, side], shared: false, meadow(), seed: 61)
     d.frames(600)
@@ -243,6 +243,6 @@ private func meadowHostAllocatesNothing() throws {
     d.frames(120, only: 1)
     let n: Int = allocations({ d.frames(600, only: 1) }) ?? 0
     try expect(d.drawn == [8, 4] && d.staying == [4, 4], "the wait did not last: drawn \(d.drawn), staying \(d.staying)")
-    if n > 0 { bad.append("waiting for room: \(n) (\(allocationSites()))") }
+    if n > 0 { bad.append("waiting for room: \(n)") }
     try expect(bad.isEmpty, bad.joined(separator: "; "))
 }

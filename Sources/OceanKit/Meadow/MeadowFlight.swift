@@ -3,8 +3,6 @@ import Foundation
 // The butterflies' flight and landed life, term for term from the sketch (Tools/meadow-sketch/meadow.html: `stepFly`,
 // `stepLanded`, `landedPose`, `takeOff`, `land`, the glides, `clap`, `relayAlarm`).
 
-private let DEG = Double.pi / 180
-
 /// The shortest signed angle from a to b.
 @inline(__always) func angDiff(_ a: Double, _ b: Double) -> Double { atan2(sin(b - a), cos(b - a)) }
 @inline(__always) func ease01(_ t: Double) -> Double { t * t * (3 - 2 * t) }
@@ -149,21 +147,11 @@ extension MeadowWorld {
         }
     }
 
-    /// Toward the screens once a quarter span past a real edge (several screens: or in a gap at all).
+    /// Toward the screens once a quarter span past a real edge, or in a gap at all.
     @inline(__always) func edgeSteer(_ b: Butterfly, _ span: Double) -> (Double, Double) {
-        let m = 0.25 * span
-        if single {
-            let s = screens[0]
-            var ex = 0.0, ey = 0.0
-            if b.x < s.minX - m { ex = 1 } else if b.x > s.maxX + m { ex = -1 }
-            if b.y < s.minY - m { ey = 1 } else if b.y > s.maxY + m { ey = -1 }
-            return (ex, ey)
-        }
-        let p = SIMD2(b.x, b.y)
         if onScreens(b.x, b.y) { return (0, 0) }
-        let out = signedOutside(b.x, b.y)
-        guard out > m || inGap(b.x, b.y) else { return (0, 0) }
-        let q = terrain.nearestInside(p)
+        guard distanceToScreens(b.x, b.y) > 0.25 * span || inGap(b.x, b.y) else { return (0, 0) }
+        let q = terrain.nearestInside(SIMD2(b.x, b.y))
         let ex: Double = q.x > b.x + 1e-9 ? 1 : q.x < b.x - 1e-9 ? -1 : 0
         let ey: Double = q.y > b.y + 1e-9 ? 1 : q.y < b.y - 1e-9 ? -1 : 0
         return (ex, ey)
@@ -177,12 +165,7 @@ extension MeadowWorld {
         if b.entering {
             let span = spanRef(b)
             let s = screens[screen(near: b.x, b.y)]
-            let ix: Double = min(0.6 * span, 0.15 * s.w), iy: Double = min(0.6 * span, 0.15 * s.h)
-            if single {
-                if b.x > s.minX + ix && b.y > s.minY + iy && b.x < s.maxX - ix && b.y < s.maxY - iy { b.entering = false }
-            } else if signedOutside(b.x, b.y) <= -min(ix, iy) {
-                b.entering = false
-            }
+            if signedOutside(b.x, b.y) <= -min(0.6 * span, 0.15 * s.w, 0.15 * s.h) { b.entering = false }
         }
         if b.landed { stepLanded(b, dt); return }
         // ── wants ──
@@ -196,11 +179,7 @@ extension MeadowWorld {
             tx = b.wx; ty = b.wy
             if outOfSight(b) { b.dead = true; return }
         } else if b.state == .approach {
-            if b.goal == .nectar && flowers.index(of: b.flower) == nil {
-                b.state = .fly; b.goal = .none
-                releaseFlower(b)
-                pickWaypoint(b)
-            }
+            if b.goal == .nectar && flowers.index(of: b.flower) == nil { wander(b) }
             if b.state == .approach { (tx, ty) = target(b) } else { tx = b.wx; ty = b.wy }
         } else {
             tx = b.wx; ty = b.wy
@@ -250,11 +229,7 @@ extension MeadowWorld {
                 if dist < 1.1 * span || b.wpLeft <= 0 { chooseNext(b); return }
             } else {
                 b.timer -= dt
-                if b.timer <= 0 {
-                    releaseFlower(b); b.state = .fly; b.goal = .none; b.spiral = nil
-                    pickWaypoint(b)
-                    return
-                }
+                if b.timer <= 0 { wander(b); return }
             }
             if b.state == .fly && b.energy < 0.3 {
                 b.senseT -= dt
@@ -288,10 +263,7 @@ extension MeadowWorld {
             let side: Double = sin(b.heading - flow) >= 0 ? 1 : -1
             let across: Double = flow + side * rng.range(0.6, 1.3)
             b.jink += angDiff(b.heading, across) * 0.8
-            if b.state == .approach {
-                releaseFlower(b); b.state = .fly; b.goal = .none
-                pickWaypoint(b)
-            }
+            if b.state == .approach { wander(b) }
         }
 
         // ── the heading it wants ──
@@ -413,9 +385,7 @@ extension MeadowWorld {
                     if rng.unit() < 0.25 {
                         b.tagTries += 1
                         if b.tagTries > 1 {
-                            let other = pickFlower(b)
-                            releaseFlower(b)
-                            if let other { goToFlower(b, other) } else { b.state = .fly; b.goal = .none; pickWaypoint(b) }
+                            if let other = pickFlower(b) { goToFlower(b, other) } else { wander(b) }
                             b.tagTries = 2
                             b.tag = 1
                         } else {

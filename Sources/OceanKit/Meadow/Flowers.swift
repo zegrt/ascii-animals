@@ -82,7 +82,7 @@ public enum FlowerClick: Equatable, Sendable {
 
 /// The meadow's flowers: planted in patches per screen, each head a damped spring in the wind, growing in with an
 /// overshoot, lit while fed, dimmed after a visit; clicks touch a bloom or bloom one where there's room, at most 12
-/// open, the oldest fading over 2 s. Step the breeze first. Nothing allocates per step once planted.
+/// open, the oldest fading over 2 s. Step the breeze first. A step allocates nothing.
 public final class Flowers {
     /// Small first (the draw order); clicked blooms on top.
     @exclusivity(unchecked) public private(set) var all: [Flower] = []
@@ -101,11 +101,6 @@ public final class Flowers {
     public var onClosing: ((_ id: Int) -> Void)?
     /// A replant finished: butterflies whose flower is gone leave it.
     public var onReplanted: (() -> Void)?
-
-    // Leaf and floret storage of flowers gone, for the next ones made, so a click allocates nothing.
-    @exclusivity(unchecked) private var spareLeaves: [[FlowerLeaf]] = []
-    @exclusivity(unchecked) private var spareFlorets: [[Floret]] = []
-    private static let leafRoom = 12
 
     private var unit: Double { breeze.unit }
     private var cw: Double { MeadowTuning.cellWidth(Double(cell.width)) }
@@ -136,12 +131,8 @@ public final class Flowers {
         return .daisy
     }
 
-    private func pick(_ p: MeadowTuning.Pick, _ rng: MeadowRandom) -> Double {
-        switch p {
-        case .fixed(let v): return v
-        case .between(let a, let b): return rng.range(a, b)
-        }
-    }
+    /// A recipe's number: drawn from `lo…hi`, or taken as it is when the ends are equal (no draw, as the sketch's).
+    private func pick(_ p: MeadowTuning.Pick, _ rng: MeadowRandom) -> Double { p.lo == p.hi ? p.lo : rng.range(p.lo, p.hi) }
 
     /// Draws size, turn, seed, petals, f0, rosette and florets in the sketch's order, and takes the next id.
     public func make(_ kind: FlowerKind, x: Double, y: Double, grown: Bool, rng: MeadowRandom) -> Flower {
@@ -154,9 +145,7 @@ public final class Flowers {
         let seed = rng.int(1, 1_000_000)
         let petals = rng.int(K.petals.lowerBound, K.petals.upperBound)
         let f0 = rng.range(K.f0.0, K.f0.1)
-        var leaves: [FlowerLeaf] = spareLeaves.popLast() ?? []
-        leaves.removeAll(keepingCapacity: true)
-        leaves.reserveCapacity(Flowers.leafRoom)
+        var leaves: [FlowerLeaf] = []
         let a0 = rng.range(0, TAU)
         func add(_ a: Double, _ length: MeadowTuning.Pick, _ width: MeadowTuning.Pick, _ kind: Int) {
             let len = pick(length, rng) * R0
@@ -171,17 +160,14 @@ public final class Flowers {
                 add(a0 + Double(i) * gap + rng.range(-jitter, jitter), length, width, leafKind)
             }
         case let .cross(main, chance, extra):
-            for l in main { add(a0 + l.offset, l.length, l.width, l.kind) }
+            for l in main { add(a0 + l.offset, l.length, l.width, 0) }
             if rng.unit() < chance {
-                for l in extra { add(a0 + l.offset, l.length, l.width, l.kind) }
+                for l in extra { add(a0 + l.offset, l.length, l.width, 0) }
             }
         }
         var florets: [Floret] = []
         if kind == .mustard {
             // 6–9 four-petalled florets in a loose spiral raceme, the first still a bud.
-            florets = spareFlorets.popLast() ?? []
-            florets.removeAll(keepingCapacity: true)
-            florets.reserveCapacity(9)
             let m = rng.int(6, 9)
             let md = Double(m)
             for i in 0..<m {
@@ -304,60 +290,12 @@ public final class Flowers {
                         cand.rootX = best.x
                         cand.rootY = best.y
                         if !overlapsAny(cand) { all.append(cand); break }
-                        keep(cand)
                     }
                 }
             }
         }
         let order = all.indices.sorted { all[$0].radius < all[$1].radius || (all[$0].radius == all[$1].radius && $0 < $1) }
         all = order.map { all[$0] }
-        plantedOpen = all.reduce(0) { $0 + (!$1.clicked && !$1.fading ? 1 : 0) }
-        all.reserveCapacity(most)
-        spareLeaves.reserveCapacity(most)
-        spareFlorets.reserveCapacity(most)
-        // Storage for every flower clicks can add before the next planting.
-        let extra = most - plantedOpen
-        while spareLeaves.count < extra {
-            var a: [FlowerLeaf] = []
-            a.reserveCapacity(Flowers.leafRoom)
-            spareLeaves.append(a)
-        }
-        while spareFlorets.count < extra {
-            var a: [Floret] = []
-            a.reserveCapacity(9)
-            spareFlorets.append(a)
-        }
-    }
-
-    @exclusivity(unchecked) public private(set) var plantedOpen = 0
-
-    /// The most flowers there can be until the next planting: planted, 30 clicked open, 32 fading.
-    public var most: Int { plantedOpen + 30 + 32 + 1 }
-
-    /// How far any flower can reach from its centre now (pt), for the painter's recordings.
-    public var reachBound: Double {
-        var longest = 0.0
-        for k in FlowerKind.allCases {
-            let K = k.spec
-            let R: Double = K.r * unit * MeadowTuning.flowerSize * 1.18
-            var leaf: Double = 1.15
-            switch K.rosette {
-            case let .ring(_, _, _, length, _, _): leaf = max(leaf, Flowers.top(length))
-            case let .cross(main, _, extra):
-                for l in main { leaf = max(leaf, Flowers.top(l.length)) }
-                for l in extra { leaf = max(leaf, Flowers.top(l.length)) }
-            }
-            longest = max(longest, R * leaf)
-        }
-        for f in all { longest = max(longest, f.reach - 2 * cw) }
-        return longest + 2 * cw
-    }
-
-    private static func top(_ p: MeadowTuning.Pick) -> Double {
-        switch p {
-        case .fixed(let v): return v
-        case .between(let a, let b): return max(a, b)
-        }
     }
 
     private func overlapsAny(_ f: Flower) -> Bool {
@@ -367,23 +305,6 @@ public final class Flowers {
             if (dx * dx + dy * dy).squareRoot() < (o.radius + f.radius) * 1.05 { return true }
         }
         return false
-    }
-
-    /// Keeps `f`'s storage, only into room made at planting, so this never allocates.
-    private func keep(_ f: Flower) {
-        if f.leaves.capacity > 0 && spareLeaves.count < spareLeaves.capacity { spareLeaves.append(f.leaves) }
-        if f.florets.capacity > 0 && spareFlorets.count < spareFlorets.capacity { spareFlorets.append(f.florets) }
-    }
-
-    /// Removes the flowers `gone` picks, in order, keeping their storage.
-    private func remove(where gone: (Flower) -> Bool) {
-        var n = 0
-        for i in all.indices {
-            if gone(all[i]) { keep(all[i]); continue }
-            if n != i { all.swapAt(n, i) }
-            n += 1
-        }
-        all.removeLast(all.count - n)
     }
 
     /// One step: lift, fade, growth, the visited dim and each head's spring in the wind at its centre.
@@ -422,7 +343,7 @@ public final class Flowers {
                 all[i].ox = 0; all[i].oy = 0; all[i].vx = 0; all[i].vy = 0
             }
         }
-        if gone { remove { $0.fading && $0.fade <= 0 } }
+        if gone { all.removeAll { $0.fading && $0.fade <= 0 } }
     }
 
     /// A butterfly's nod: an impulse to the head along (dx, dy), `0.12 R · size · 2π f0 · k` (landing 1, take-off 0.5).
@@ -442,10 +363,6 @@ public final class Flowers {
 
     public func setBusy(id: Int, by butterfly: Int) {
         if let i = index(of: id) { all[i].busy = butterfly }
-    }
-
-    public func setFeeding(id: Int, _ on: Bool) {
-        if let i = index(of: id) { all[i].feeding = on }
     }
 
     public func showOnly(_ list: [Flower]) { all = list }
@@ -484,7 +401,6 @@ public final class Flowers {
             if d - need < 0 && abs(d - o.radius) < bd { bd = abs(d - o.radius); block = i }
         }
         if block >= 0 {
-            keep(f)
             return touch(index: block, x: x, y: y, rng: rng)
         }
         all.append(f)
@@ -577,7 +493,6 @@ public final class Flowers {
                 if k < 0 || all[i].fade < all[k].fade || (all[i].fade == all[k].fade && all[i].id < all[k].id) { k = i }
             }
             guard k >= 0 else { break }
-            keep(all[k])
             all.remove(at: k)
             n -= 1
         }
@@ -631,9 +546,9 @@ public final class Flowers {
     /// overlapping closing; plants the rest. The port keeps every fading flower until its fade ends.
     public func replant(fresh: Bool, rng: MeadowRandom) {
         if fresh {
-            remove { _ in true }
+            all.removeAll()
         } else {
-            remove { f in !(f.fading || (f.clicked && terrain.contains(SIMD2(f.x, f.y)))) }
+            all.removeAll { f in !(f.fading || (f.clicked && terrain.contains(SIMD2(f.x, f.y)))) }
         }
         for i in all.indices { resize(index: i) }
         var mine: [Int] = all.indices.filter { !all[$0].fading }

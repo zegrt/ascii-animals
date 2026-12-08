@@ -32,6 +32,11 @@ func meadowFlightChecks() {
 /// The span the flight's distances use (the sketch's `spanRef`).
 private func spanRef(_ w: MeadowWorld, _ b: Butterfly) -> Double { b.sp.span * 13 * w.breeze.unit * b.size * 0.6 }
 
+/// The butterflies a world on `t` holds at `count`: each screen's by area, at most 12 in all.
+func meadowWanted(_ t: Terrain, _ count: Int = 7) -> Int {
+    min(12, t.rects.reduce(0) { $0 + MeadowTuning.areaCount(count, width: Double($1.width), height: Double($1.height)) })
+}
+
 private func finite(_ w: MeadowWorld) -> Bool {
     for b in w.flies {
         let v: [Double] = [b.x, b.y, b.z, b.heading, b.stroke, b.vx, b.vy, b.bank, b.phase]
@@ -67,7 +72,7 @@ private func meadowLongRunNearTheScreens() throws {
         for s in 1...(minutes * 3600) {
             w.step(tick)
             if s % 600 == 0 {
-                try expect(finite(w) && w.flies.count == 7, "\(t.rects.count) screens: count \(w.flies.count) or not finite at \(s / 60) s")
+                try expect(finite(w) && w.flies.count == meadowWanted(t), "\(t.rects.count) screens: count \(w.flies.count) or not finite at \(s / 60) s")
                 paint(painter, w, vs, s % 1200 == 0 ? dark : paperCalm)
             }
             if s % 10 == 0 && (t == desk || s == minutes * 3600) {
@@ -133,10 +138,12 @@ private func openSpots(_ w: MeadowWorld, _ t: Terrain, room: Double) -> [SIMD2<D
 }
 
 /// Once warm, on the desk: a frame (steps and both screens painted, the pointer moving, in dark and on paper with
-/// Calm), a click and the frames after it (the bloom grows, the one it closed fades and its recording goes back),
-/// and the steps while newcomers arrive and leavers go after a count change allocate nothing.
+/// Calm, after a warm-up with clicks), and the steps while newcomers arrive and leavers go after a count change
+/// allocate nothing. A click itself may allocate (a new flower and its recording).
 private func meadowFramesAllocateNothing() throws {
-    let w = MeadowWorld(terrain: desk, cell: cell13, seed: 5)
+    var three = MeadowTuning.director
+    three.count = 3
+    let w = MeadowWorld(terrain: desk, cell: cell13, tuning: three, seed: 5)
     let painter = MeadowPainter()
     let vs = screens(desk, cell13)
     let spots = openSpots(w, desk, room: 90)
@@ -158,18 +165,14 @@ private func meadowFramesAllocateNothing() throws {
         guard let n = allocations({ for _ in 0..<300 { frame(theme) } }) else { print("  (allocator not watchable here: skipped)"); return }
         counts[theme.light ? "paper frames" : "dark frames"] = n
     }
-    var clicks = 0
-    for _ in 0..<12 { clicks += allocations({ frame(dark, click: true); for _ in 0..<150 { frame(dark) } }) ?? 0 }
-    counts["clicks and the frames after them"] = clicks
-    w.tuning.count = 12
+    w.tuning.count = 7
     w.syncFlies()
     counts["arrivals"] = allocations({ for _ in 0..<1200 { w.step(tick) } }) ?? 0
     try expect(w.flies.filter { !$0.leaving && !$0.entering && $0.wait <= 0 }.count == 12, "the newcomers did not arrive in 20 s")
-    w.tuning.count = 7
+    w.tuning.count = 3
     w.syncFlies()
     counts["departures"] = allocations({ for _ in 0..<1200 { w.step(tick) } }) ?? 0
     let bad = counts.filter { $0.value > 0 }
-    if !bad.isEmpty { print("  where: \(allocationSites())") }
     try expect(bad.isEmpty, "allocations once warm: \(bad)")
 }
 

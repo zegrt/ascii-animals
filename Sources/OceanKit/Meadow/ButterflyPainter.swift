@@ -4,8 +4,6 @@ import Foundation
 // outlines are laid on the screen once a frame; a sample is inside where an odd number of crossings lie to its right
 // (the sketch's even-odd test in the wing's frame; the frame change is affine). Only hits go back to the wing's frame.
 
-private let DEG = Double.pi / 180
-
 /// The four outlines on the screen and their crossings with this row's samples.
 struct WingSpans {
     static let maxPoints = 12
@@ -362,8 +360,8 @@ extension MeadowFrame {
         REC = true
         recN = 0
         recStamp &+= 1
-        if recStamp == 0 { for i in 0..<n { recMark[i] = 0 }; recStamp = 1 }
-        let under = P.under, U = ink.under, ramp = ink.ramp, marks = ink.marks
+        if recStamp == 0 { for i in 0..<n { marks[i].rec = 0 }; recStamp = 1 }
+        let under = P.under, U = ink.under, ramp = ink.ramp, inkMarks = ink.marks
         let white = b.kind == .white
         let fhue: MeadowRGB = ramp[2] + (U - ramp[2]) * under
         let pig: MeadowRGB = pw.pig + (pw.under - pw.pig) * under
@@ -371,7 +369,7 @@ extension MeadowFrame {
         let nVeins = buildVeins(b, P)
         layEdges(sp, P)
         wingStampN &+= 1
-        if wingStampN == 0 { for i in 0..<n { wingStamp[i] = 0 }; wingStampN = 1 }
+        if wingStampN == 0 { for i in 0..<n { marks[i].wing = 0 }; wingStampN = 1 }
         let stampV = wingStampN
         let idKey = Double(b.id * 8)
         for r in r0...r1 {
@@ -424,11 +422,11 @@ extension MeadowFrame {
                         let e = isField ? pedge : pw.markInk
                         putGlyph(i, gi, e.x, e.y, e.z, (0.5 + 0.45 * cov) * (isField ? 1 : 0.8))
                     } else {
-                        edgeGlyph(i, gi, isField ? fhue : marks[2], (70 + 80 * cov) * dim * (isField ? 1 : 0.6))
+                        edgeGlyph(i, gi, isField ? fhue : inkMarks[2], (70 + 80 * cov) * dim * (isField ? 1 : 0.6))
                     }
                     continue
                 }
-                wingStamp[i] = stampV
+                marks[i].wing = stampV
                 let lam = wf.side == 1 ? P.lamR : P.lamL, spec = wf.side == 1 ? P.specR : P.specL
                 let t: Double = clamp(wf.X * 1.2 - 0.12, 0, 1)
                 var shadeV: Double = 0.1 + 0.42 * (lam / 0.72) + 0.28 * t + 0.04 * min(d, 3) - (d < 0.5 ? 0.08 : 0)
@@ -447,19 +445,19 @@ extension MeadowFrame {
                     if under > 0 { let k: Double = 0.55 + 0.6 * shadeV; f = f + (U * k - f) * under }
                     wBlock(i, f.x * dim, f.y * dim, f.z * dim, 1)
                     let vg = region == .field ? veinGlyph(nVeins, part, wf.side, px, py) : MG.none
-                    if vg != MG.none { let m = marks[0]; wGlyph(i, vg, m.x, m.y, m.z, 1); break }
+                    if vg != MG.none { let m = inkMarks[0]; wGlyph(i, vg, m.x, m.y, m.z, 1); break }
                     let gi = MG.skin[Int(clamp(floor((1 - shadeV) * 8.99) + Double((key >> 4) % 3) - 1, 0, 8))]
                     let s = shimmer(key, 0.06, 0.10)
                     if s != 0 { shimmerGlyph(i, gi, s, key, white); break }
-                    if white && (key >> 12) % 10 < 3 { cells.GI[i] = MG.none; break }
+                    if white && (key >> 12) % 10 < 3 { cells.c[i].gi = MG.none; break }
                     carved(i, gi, shadeV)
                 case .mark:
                     let ml = Int(clamp(floor(shadeV * 2.2 + Double((key >> 6) % 100) / 100 - 0.5), 0, 2))
-                    let m = marks[ml], mi = ink.markInk
+                    let m = inkMarks[ml], mi = ink.markInk
                     wBlock(i, m.x * dim, m.y * dim, m.z * dim, 1)
                     wGlyph(i, MG.marks[Int((key >> 8) % UInt32(MG.marks.count))], mi.x * 0.7, mi.y * 0.7, mi.z * 0.7, 1)
                 case .dot:
-                    let m = marks[1], q = ink.dot, k2 = (key >> 10) % 100
+                    let m = inkMarks[1], q = ink.dot, k2 = (key >> 10) % 100
                     wBlock(i, m.x * dim, m.y * dim, m.z * dim, 1)
                     wGlyph(i, k2 < 45 ? MG.mid : k2 < 85 ? MG.deg : MG.o, q.x, q.y, q.z, 0.95)
                 case .spot:
@@ -499,7 +497,7 @@ extension MeadowFrame {
             let gi = MG.skin[Int(clamp(floor((1 - shade) * 8.99) + Double((key >> 4) % 3) - 1, 0, 8))]
             let s = shimmer(key, 0.06, 0.10)
             if s != 0 { shimmerGlyph(i, gi, s, key, white); return }
-            if white && (key >> 12) % 10 < 3 { cells.GI[i] = MG.none; return }
+            if white && (key >> 12) % 10 < 3 { cells.c[i].gi = MG.none; return }
             let k = pw.ink
             glyphAt(i, gi, k.x, k.y, k.z, shade > 0.55 ? 0.78 : 0.92)
         case .mark:
@@ -539,7 +537,7 @@ extension MeadowFrame {
         let k: Double = 0.85 * MeadowMath.smooth(0.18, 0.72, b.z)
         if k <= 0.02 || recN == 0 { return }
         rimStamp &+= 1
-        if rimStamp == 0 { for i in 0..<n { rimMark[i] = 0 }; rimStamp = 1 }
+        if rimStamp == 0 { for i in 0..<n { marks[i].rim = 0 }; rimStamp = 1 }
         let rs = rimStamp
         var m = 0
         for j in 0..<recN {
@@ -552,24 +550,24 @@ extension MeadowFrame {
                     let cc = c + dc
                     if (dr == 0 && dc == 0) || cc < 0 || cc >= cols { continue }
                     let nb = rr * cols + cc
-                    if recMark[nb] == recStamp { continue }
+                    if marks[nb].rec == recStamp { continue }
                     let w: Float = dr != 0 && dc != 0 ? 0.55 : 1
-                    if rimMark[nb] != rs { rimMark[nb] = rs; rimW[nb] = w; rimList[m] = Int32(nb); m += 1 }
-                    else if w > rimW[nb] { rimW[nb] = w }
+                    if marks[nb].rim != rs { marks[nb].rim = rs; marks[nb].rimW = w; rimList[m] = Int32(nb); m += 1 }
+                    else if w > marks[nb].rimW { marks[nb].rimW = w }
                 }
             }
         }
         let t: SIMD3<Float> = LIGHT ? SIMD3(247, 246, 243) : SIMD3(6, 7, 9)
-        let BR = cells.BR, BG = cells.BG, BB = cells.BB, HB = cells.HB, IA = cells.IA
+        let c = cells.c
         for j in 0..<m {
             let nb = Int(rimList[j])
-            let kk = Float(k) * rimW[nb]
+            let kk = Float(k) * marks[nb].rimW
             touch(nb)
-            if LIGHT || lum(Double(BR[nb]), Double(BG[nb]), Double(BB[nb])) > 8 {
-                BR[nb] += (t.x - BR[nb]) * kk; BG[nb] += (t.y - BG[nb]) * kk; BB[nb] += (t.z - BB[nb]) * kk
-                if HB[nb] == 0 { HB[nb] = 2 }
+            if LIGHT || lum(Double(c[nb].r), Double(c[nb].g), Double(c[nb].b)) > 8 {
+                c[nb].r += (t.x - c[nb].r) * kk; c[nb].g += (t.y - c[nb].g) * kk; c[nb].b += (t.z - c[nb].b) * kk
+                if c[nb].hb == 0 { c[nb].hb = 2 }
             }
-            IA[nb] *= 1 - 0.8 * kk
+            c[nb].ia *= 1 - 0.8 * kk
         }
     }
 
@@ -598,7 +596,7 @@ extension MeadowFrame {
             let cx: Double = ox + (Double(i % cols) + 0.5) * cw, cy: Double = oy + (Double(i / cols) + 0.5) * ch
             let g: UInt8 = t > 0.86 ? (eyes ? MG.pct : MG.o) : t > 0.58 ? MG.eight : t < 0.08 ? MG.mid : meadowLine(fx, fy, lineRow(P.cx, P.cy, fx, fy, cx, cy))
             if LIGHT { blockAt(i, paperBody.0, paperBody.1, paperBody.2, 1) } else { wBlock(i, bl.x * dim, bl.y * dim, bl.z * dim, 1) }
-            wingStamp[i] = stampV
+            marks[i].wing = stampV
             let key = keyOf(MeadowMath.round(a / (cw * 0.9)), 0, Double(b.id * 8 + 7))
             let s = t <= 0.86 ? shimmer(key, 0.06, 0.10) : 0
             if s != 0 { shimmerGlyph(i, g, s, key, false) }
@@ -614,7 +612,7 @@ extension MeadowFrame {
                 let i = cellOf(x, y)
                 if i < 0 || i == headCell { continue }
                 if LIGHT { let c = paperWash(MeadowRGB(36, 36, 42), 0.7); blockAt(i, c.0, c.1, c.2, 1) } else { wBlock(i, 12 * dim, 12 * dim, 14 * dim, 1) }
-                wingStamp[i] = stampV
+                marks[i].wing = stampV
                 if LIGHT { glyphAt(i, MG.o, 247, 246, 243, 1) } else { glyphAt(i, MG.o, 154, 160, 173, 1) }
             }
         }
@@ -634,7 +632,7 @@ extension MeadowFrame {
                         let i = cellOf(lx + dxL * s, ly + dyL * s)
                         if i < 0 || i == last { continue }
                         last = i
-                        if wingStamp[i] == stampV { continue }
+                        if marks[i].wing == stampV { continue }
                         let cx: Double = ox + (Double(i % cols) + 0.5) * cw, cy: Double = oy + (Double(i / cols) + 0.5) * ch
                         let kb: Double = lv * 0.34 / fl, kg: Double = lv * 1.12 / fl
                         sBlock(i, fe.x * kb, fe.y * kb, fe.z * kb, 1)
@@ -670,7 +668,7 @@ extension MeadowFrame {
             while s <= 1.05 * cw {
                 defer { s += 0.25 * cw }
                 let i = cellOf(ax + fx * s, ay + fy * s)
-                if i < 0 || i == last || wingStamp[i] == stampV { continue }
+                if i < 0 || i == last || marks[i].wing == stampV { continue }
                 last = i
                 let cx: Double = ox + (Double(i % cols) + 0.5) * cw, cy: Double = oy + (Double(i / cols) + 0.5) * ch
                 lGlyph(i, meadowLine(fx, fy, lineRow(ax, ay, fx, fy, cx, cy)), fe.x * dim, fe.y * dim, fe.z * dim, 0.8)

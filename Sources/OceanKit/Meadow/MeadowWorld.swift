@@ -20,9 +20,9 @@ public final class MeadowWorld {
     @exclusivity(unchecked) public private(set) var terrain: Terrain
     @exclusivity(unchecked) public private(set) var cell: CGSize
     @exclusivity(unchecked) public var tuning: MeadowTuning
-    /// With `areaCount` on, the most this scene holds (its share of the desk's 12); taken at the next `syncFlies`.
+    /// The most this scene holds (its share of the desk's 12); taken at the next `syncFlies`.
     @exclusivity(unchecked) public var countLimit: Int = MeadowTuning.areaCountLimit
-    /// With `areaCount` on, the most this scene may draw now (the desk's 12 less what its other scenes draw).
+    /// The most this scene may draw now (the desk's 12 less what its other scenes draw).
     public var room: (() -> Int)?
     /// The app's speed setting (the sketch's Slow motion).
     @exclusivity(unchecked) public var speed = 1.0
@@ -260,20 +260,9 @@ public final class MeadowWorld {
 
     /// `Terrain.signedOutside` on the world's own copies, without allocating (it runs every step for entrants).
     @_spi(Checks) public func signedOutside(_ x: Double, _ y: Double) -> Double {
+        if screens.isEmpty { return 0 }
+        if !onScreens(x, y) { return distanceToScreens(x, y) }
         let p = SIMD2(x, y)
-        if screens.isEmpty { return terrain.signedOutside(p) }
-        if !onScreens(x, y) {
-            var k = 0
-            var bestD = Double.infinity
-            for (i, s) in screens.enumerated() {
-                let q = SIMD2(min(s.maxX, max(s.minX, x)), min(s.maxY, max(s.minY, y)))
-                let d: Double = simd_length_squared(p - q)
-                if d < bestD { bestD = d; k = i }
-            }
-            let s = screens[k]
-            let near = SIMD2(min(s.maxX, max(s.minX, x)), min(s.maxY, max(s.minY, y)))
-            return simd_length(p - near)
-        }
         var best = Double.infinity
         for e in walls {
             let d = e.b - e.a
@@ -365,8 +354,8 @@ public final class MeadowWorld {
         return b
     }
 
-    /// From a real edge picked by length, just out of sight, heading inward; the best of 6 for room. Several screens:
-    /// only spots off them with a way in that crosses no gap (up to 48 draws), else over the leftmost's left edge.
+    /// From a real edge picked by length, just out of sight, heading inward; the best of 6 for room, only spots off the
+    /// screens with a way in that crosses no gap (up to 48 draws), else over the leftmost's left edge.
     func enterFromEdge(_ b: Butterfly) {
         let out: Double = drawReach(b) + 20 * S
         var best = (x: 0.0, y: 0.0, a: 0.0)
@@ -374,33 +363,17 @@ public final class MeadowWorld {
         var found = 0, draws = 0
         while found < 6 && draws < 48 {
             draws += 1
-            var x = 0.0, y = 0.0, a = 0.0
-            if single {
-                let s = screens[0]
-                let W = s.w, H = s.h
-                let u: Double = rng.unit() * 2 * (W + H)
-                let t = rng.range(0.15, 0.85)
-                if u < W { x = t * W; y = -out; a = .pi / 2 }
-                else if u < 2 * W { x = t * W; y = H + out; a = -.pi / 2 }
-                else if u < 2 * W + H { x = -out; y = t * H; a = 0 }
-                else { x = W + out; y = t * H; a = .pi }
-                x += s.minX
-                y += s.minY
-            } else {
-                guard let last = terrain.edges.last else { break }
-                var u: Double = rng.unit() * wallLength
-                let t = rng.range(0.15, 0.85)
-                var e = last
-                for edge in terrain.edges {
-                    u -= edge.length
-                    if u < 0 { e = edge; break }
-                }
-                let p = e.a + (e.b - e.a) * t
-                x = p.x - e.normal.x * out
-                y = p.y - e.normal.y * out
-                a = atan2(e.normal.y, e.normal.x)
-                if onScreens(x, y) || inGap(x, y) || segmentEntersGap(x, y, p.x, p.y) { continue }
+            guard var e = walls.last else { break }
+            var u: Double = rng.unit() * wallLength
+            let t = rng.range(0.15, 0.85)
+            for edge in walls {
+                u -= edge.length
+                if u < 0 { e = edge; break }
             }
+            let p = e.a + (e.b - e.a) * t
+            let x: Double = p.x - e.normal.x * out, y: Double = p.y - e.normal.y * out
+            let a: Double = atan2(e.normal.y, e.normal.x)
+            if onScreens(x, y) || inGap(x, y) || segmentEntersGap(x, y, p.x, p.y) { continue }
             found += 1
             var d = 1e9
             for o in flies where o !== b {
@@ -440,21 +413,11 @@ public final class MeadowWorld {
         let f1 = footprint(b, 1), f0 = footprint(b, 0)
         let reach: Double = max(f1.l, f1.r, f1.u, f1.d, f0.l, f0.r, f0.u, f0.d)
         let out: Double = max(400 * S, reach + 200 * S)
-        if single {
-            let s = screens[0]
-            let dl = b.x - s.minX, dr = s.maxX - b.x, dtp = b.y - s.minY, db = s.maxY - b.y
-            let m = min(dl, dr, dtp, db)
-            if m == dl { b.wx = s.minX - out; b.wy = b.y }
-            else if m == dr { b.wx = s.maxX + out; b.wy = b.y }
-            else if m == dtp { b.wx = b.x; b.wy = s.minY - out }
-            else { b.wx = b.x; b.wy = s.maxY + out }
-            return
-        }
         let p = SIMD2(b.x, b.y)
         for pass in 0..<2 {
             let routed = pass == 0
             var best = Double.infinity
-            for e in terrain.edges {
+            for e in walls {
                 let d = e.b - e.a
                 let t: Double = min(1, max(0, simd_dot(p - e.a, d) / max(simd_length_squared(d), 1e-12)))
                 let q = e.a + d * t
@@ -475,23 +438,20 @@ public final class MeadowWorld {
         b.wy = clamp(b.y, left.minY, left.maxY)
     }
 
-    /// With `areaCount` on, each screen counts by its area and the scene holds the sum, at most `countLimit`.
+    /// Each screen counts by its area and the scene holds the sum, at most `countLimit`.
     var wantedCount: Int {
-        guard tuning.areaCount, !screens.isEmpty else { return tuning.count }
+        guard !screens.isEmpty else { return tuning.count }
         var n = 0
         for s in screens { n += MeadowTuning.areaCount(tuning.count, width: s.w, height: s.h) }
         return min(countLimit, n)
     }
 
-    /// The most butterflies drawn at once (leaving ones included): `room` with `areaCount` on, else no limit.
-    var drawLimit: Int {
-        guard tuning.areaCount else { return Int.max }
-        return room?() ?? MeadowTuning.areaCountLimit
-    }
+    /// The most butterflies drawn at once (leaving ones included).
+    var drawLimit: Int { room?() ?? MeadowTuning.areaCountLimit }
 
-    /// With `areaCount` on: fewer than the count are staying (newcomers waiting for room on the desk).
+    /// Fewer than the count are staying (newcomers waiting for room on the desk).
     var shortOfCount: Bool {
-        guard tuning.areaCount, !screens.isEmpty, tuning.species.contains(true) else { return false }
+        guard !screens.isEmpty, tuning.species.contains(true) else { return false }
         var active = 0
         for b in flies where !b.leaving { active += 1 }
         return active < wantedCount
@@ -499,7 +459,7 @@ public final class MeadowWorld {
 
     /// For a held frame: takes out every butterfly leaving or not yet in. Whether there were any.
     func dropInTransit() -> Bool {
-        guard tuning.areaCount, !screens.isEmpty else { return false }
+        guard !screens.isEmpty else { return false }
         var any = false
         flies.removeAll { b in
             let gone: Bool = b.leaving || b.wait > 0 || (b.entering && !onScreens(b.x, b.y))
@@ -511,7 +471,7 @@ public final class MeadowWorld {
 
     /// For a held frame: the line-up made up at once, on the screens, within the desk's room.
     func fillAtOnce() {
-        guard tuning.areaCount, !screens.isEmpty else { return }
+        guard !screens.isEmpty else { return }
         onInput { syncFlies(initial: true) }
     }
 
@@ -589,10 +549,10 @@ public final class MeadowWorld {
         var wait = 0.0
         let limit = drawLimit
         while active.count < want {
+            // A fresh line-up takes the species in order (Mixed's 7 is 2, 2, 2, 1).
             var order = on
             rng.shuffle(&order)
-            // The app's fresh line-up takes the species in order (Mixed's 7 is 2, 2, 2, 1).
-            if initial && tuning.areaCount { order = on }
+            if initial { order = on }
             var best = order[0]
             var bc = Int.max
             for k in order {
@@ -697,7 +657,7 @@ public final class MeadowWorld {
                 }
             }
         }
-        if flies.isEmpty { syncFlies(initial: true) } else if tuning.areaCount { syncFlies() }
+        if flies.isEmpty { syncFlies(initial: true) } else { syncFlies() }
     }
 
     /// A move or a drag: over 2.5 pt from rest, or off the screens, sends off the one on it and restarts the still time.
@@ -768,12 +728,9 @@ public final class MeadowWorld {
     }
 
     func giveUpCursor(_ b: Butterfly) {
-        b.state = .fly
-        b.goal = .none
-        b.spiral = nil
         b.boost = max(b.boost, 0.4)
         b.boostK = 1.8
-        pickWaypoint(b)
+        wander(b)
         cursorCd = 3
     }
 
@@ -802,7 +759,7 @@ public final class MeadowWorld {
         for b in flies where b.dead { anyDead = true; releaseFlower(b) }
         if anyDead { flies.removeAll { $0.dead } }
         // Newcomers that waited for room come in once there is (the desk's room asked only while some wait).
-        if tuning.areaCount && !screens.isEmpty && shortOfCount && flies.count < drawLimit { syncFlies() }
+        if shortOfCount && flies.count < drawLimit { syncFlies() }
         stepDust(dt)
     }
 
@@ -834,15 +791,21 @@ public final class MeadowWorld {
         b.called = false
     }
 
-    /// A landed one takes off, one on its way turns away.
-    func leaveFlower(_ b: Butterfly) {
-        if b.landed { takeOff(b); return }
+    /// Back to flying about, nothing in mind.
+    func wander(_ b: Butterfly) {
         releaseFlower(b)
         b.state = .fly
         b.goal = .none
+        b.spiral = nil
+        pickWaypoint(b)
+    }
+
+    /// A landed one takes off, one on its way turns away.
+    func leaveFlower(_ b: Butterfly) {
+        if b.landed { takeOff(b); return }
         b.tag = 0
         b.circleT = 0
-        pickWaypoint(b)
+        wander(b)
     }
 
     /// `f` is an index into `flowers.all`.

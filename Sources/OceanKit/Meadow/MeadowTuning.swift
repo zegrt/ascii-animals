@@ -6,9 +6,8 @@ import Foundation
 
 /// What the app's settings choose. Every other slider is the director's, fixed here or where it is used.
 public struct MeadowTuning: Equatable, Sendable {
+    /// On the director's laptop; each screen counts by its area (`areaCount`).
     public var count = 7
-    /// Each screen counts by its area (on in the app; the sketch's default is off).
-    public var areaCount = false
     /// In `ButterflyKind` order.
     public var species: [Bool] = [true, true, true, true]
     /// Hold the pointer still and one lands on it.
@@ -85,18 +84,10 @@ public struct MeadowTuning: Equatable, Sendable {
         return min(24, max(1, Int(n)))
     }
 
-    /// A recipe's number: `between` draws once, `fixed` draws nothing, so the stream stays the sketch's.
-    public enum Pick: Sendable {
-        case fixed(Double)
-        case between(Double, Double)
-    }
-
-    public struct Leaf: Sendable {
-        public var offset: Double
-        public var length: Pick
-        public var width: Pick
-        public var kind: Int
-    }
+    /// A recipe's number, `lo…hi` (equal ends: fixed).
+    public typealias Pick = (lo: Double, hi: Double)
+    /// A plain leaf at `offset` from the rosette's turn.
+    public typealias Leaf = (offset: Double, length: Pick, width: Pick)
 
     /// A leaf rosette: `count` leaves evenly round (`step` nil) or `step` rad apart, each jittered; or fixed leaves,
     /// then with `chance` the `extra` ones. Leaf kinds: 0 plain, 1 thread, 2 toothed, 3 trefoil, 4 lobed.
@@ -119,28 +110,25 @@ public struct MeadowTuning: Equatable, Sendable {
     public static let kinds: [Kind] = [
         // daisy
         Kind(r: 66, perPatch: 2...4, weight: 1.4, f0: (1.5, 2.2), petals: 10...13,
-             rosette: .ring(count: 4...6, step: nil, jitter: 0.3, length: .between(1.3, 1.6), width: .between(0.24, 0.3), kind: 2)),
+             rosette: .ring(count: 4...6, step: nil, jitter: 0.3, length: (1.3, 1.6), width: (0.24, 0.3), kind: 2)),
         // coneflower
         Kind(r: 72, perPatch: 1...3, weight: 1.2, f0: (0.7, 1.1), petals: 10...12,
-             rosette: .ring(count: 3...4, step: nil, jitter: 0.3, length: .between(1.5, 1.85), width: .between(0.26, 0.32), kind: 0)),
+             rosette: .ring(count: 3...4, step: nil, jitter: 0.3, length: (1.5, 1.85), width: (0.26, 0.32), kind: 0)),
         // milkweed
         Kind(r: 52, perPatch: 1...3, weight: 0.9, f0: (0.8, 1.2), petals: 0...0,
-             rosette: .cross(main: [Leaf(offset: 0, length: .between(1.7, 2.0), width: .fixed(0.5), kind: 0),
-                                    Leaf(offset: Double.pi, length: .between(1.6, 1.9), width: .fixed(0.48), kind: 0)],
-                             chance: 0.6,
-                             extra: [Leaf(offset: Double.pi / 2, length: .fixed(1.4), width: .fixed(0.42), kind: 0),
-                                     Leaf(offset: -Double.pi / 2, length: .fixed(1.35), width: .fixed(0.42), kind: 0)])),
+             rosette: .cross(main: [(0, (1.7, 2.0), (0.5, 0.5)), (Double.pi, (1.6, 1.9), (0.48, 0.48))], chance: 0.6,
+                             extra: [(Double.pi / 2, (1.4, 1.4), (0.42, 0.42)), (-Double.pi / 2, (1.35, 1.35), (0.42, 0.42))])),
         // fennel
         Kind(r: 80, perPatch: 1...2, weight: 0.8, f0: (0.7, 1.0), petals: 6...9,
-             rosette: .ring(count: 7...10, step: nil, jitter: 0.2, length: .between(1.1, 1.45), width: .fixed(0.06), kind: 1)),
+             rosette: .ring(count: 7...10, step: nil, jitter: 0.2, length: (1.1, 1.45), width: (0.06, 0.06), kind: 1)),
         // clover
         Kind(r: 38, perPatch: 3...5, weight: 0.5, f0: (1.8, 2.5), petals: 0...0,
-             rosette: .ring(count: 1...2, step: 2.6, jitter: 0.3, length: .between(1.5, 1.8), width: .fixed(0.9), kind: 3)),
+             rosette: .ring(count: 1...2, step: 2.6, jitter: 0.3, length: (1.5, 1.8), width: (0.9, 0.9), kind: 3)),
         // mustard
         Kind(r: 52, perPatch: 1...3, weight: 0.5, f0: (1.2, 1.8), petals: 0...0,
-             rosette: .ring(count: 3...4, step: nil, jitter: 0.3, length: .between(1.4, 1.7), width: .between(0.3, 0.36), kind: 2)),
+             rosette: .ring(count: 3...4, step: nil, jitter: 0.3, length: (1.4, 1.7), width: (0.3, 0.36), kind: 2)),
         // dandelion
         Kind(r: 50, perPatch: 2...4, weight: 1, f0: (1.6, 2.4), petals: 30...36,
-             rosette: .ring(count: 6...8, step: nil, jitter: 0.2, length: .between(1.5, 1.9), width: .between(0.2, 0.24), kind: 4)),
+             rosette: .ring(count: 6...8, step: nil, jitter: 0.2, length: (1.5, 1.9), width: (0.2, 0.24), kind: 4)),
     ]
 }

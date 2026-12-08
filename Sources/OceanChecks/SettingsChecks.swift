@@ -205,7 +205,7 @@ private func meadowCountByArea() throws {
     var s = Settings.defaults
     s.habitat = .meadow; s.meadowButterflies = [.morpho]; s.meadowCount = 5; s.interaction = false
     let t = MeadowSim.tuning(.director, s)
-    try expect(t.species == [false, true, false, false] && t.count == 5 && t.areaCount && !t.cursorLand, "tuning \(t)")
+    try expect(t.species == [false, true, false, false] && t.count == 5 && !t.cursorLand, "tuning \(t)")
     let sim = MeadowSim(settings: s, seed: 3)
     let screens = [CGRect(x: 0, y: 0, width: 2560, height: 1440), CGRect(x: 375, y: 1440, width: 1440, height: 900)]
     sim.layout(terrain: Terrain(rects: screens), cell: CGSize(width: 13, height: 19), settings: s)

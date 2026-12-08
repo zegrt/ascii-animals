@@ -107,7 +107,7 @@ private func meadowGapGeometry() throws {
 }
 
 /// Ten minutes on the hairline pair and on a 160 pt gap, every step: nobody in or through a gap, flowers off it, both
-/// screens visited; seven to twelve on a 320 pt gap: newcomers wait off the screens and come in without crossing;
+/// screens visited; six to twelve on a 320 pt gap: newcomers wait off the screens and come in without crossing;
 /// a departure beside a 40 pt gap leaves the desk within two minutes without entering it; and on the desk (touching,
 /// offset) butterflies really cross between the screens.
 private func meadowGapsNeverEntered() throws {
@@ -121,11 +121,13 @@ private func meadowGapsNeverEntered() throws {
     }
     try expect(sides.count == 2 && g.flowers.all.allSatisfy { !inGap(gapped, $0.x, $0.y) }, "a screen stayed empty, or a flower in the gap")
 
-    let w = MeadowWorld(terrain: farGap, cell: cell13, seed: 1)
-    w.tuning.count = 12
+    var three = MeadowTuning.director
+    three.count = 3
+    let w = MeadowWorld(terrain: farGap, cell: cell13, tuning: three, seed: 1)
+    w.tuning.count = 7
     w.syncFlies()
     for b in w.flies where b.wait > 0 || b.entering { try expect(!inGap(farGap, b.x, b.y) && !on(farGap, b.x, b.y), "newcomer \(b.id) at (\(b.x), \(b.y))") }
-    try watchGaps(w, farGap, seconds: 60, "count 7 → 12")
+    try watchGaps(w, farGap, seconds: 60, "count 6 → 12")
     try expect(w.flies.count == 12, "count \(w.flies.count)")
     for seed: Int32 in [1, 2, 3] {
         let d = MeadowWorld(terrain: wideGap, cell: cell13, seed: seed)
@@ -183,7 +185,7 @@ private func meadowRelayoutKeepsEveryoneOn() throws {
         }
         if round % 8 == 7 {
             try watchGaps(m, next, seconds: 60, "round \(round)")
-            let want = round >= 34 ? 5 : round >= 20 ? 12 : 7
+            let want: Int = meadowWanted(next, round >= 34 ? 5 : round >= 20 ? 12 : 7)
             try expect(m.flies.filter { !$0.leaving }.count == want, "round \(round): \(m.flies.filter { !$0.leaving }.count) staying, want \(want)")
         }
     }
@@ -225,10 +227,8 @@ private func meadowEveryScreenStartsWithButterflies() throws {
             try expect(!n.contains(0) && n.reduce(0, +) == w.flies.count, "\(t.rects.count) screens, seed \(seed): per screen \(n)")
         }
     }
-    var few = MeadowTuning.director
-    few.count = 2
     for seed: Int32 in 0..<50 {
-        let n = perScreen(MeadowWorld(terrain: threeApart, cell: cell13, tuning: few, seed: seed), threeApart)
+        let n = perScreen(MeadowWorld(terrain: threeApart, cell: cell13, seed: seed, countLimit: 2), threeApart)
         try expect(n.max() == 1 && n.reduce(0, +) == 2, "three apart, count 2, seed \(seed): per screen \(n)")
     }
 }
@@ -245,8 +245,8 @@ private func meadowFlowersOutliveTheirWorldAgain() throws {
     try expect(!f.all.isEmpty, "the orphaned flowers are gone")
 }
 
-/// Two screens painted in turn while clicks bloom and fade on both: each screen's recordings stay within the flower
-/// bound, and once the clicks stop neither keeps recordings of flowers that have gone.
+/// Two screens painted in turn while clicks bloom and fade on both: each screen records no more flowers than are
+/// alive, and once the clicks stop neither keeps recordings of flowers that have gone.
 private func meadowRecordingsBoundedPerScreen() throws {
     let w = MeadowWorld(terrain: touching, cell: cell13, seed: 30)
     let painter = MeadowPainter()
@@ -266,7 +266,7 @@ private func meadowRecordingsBoundedPerScreen() throws {
         w.step(tick)
         for (k, (r, g)) in grids.enumerated() { canvases[k].clear(); painter.paint(w, viewport: r, grid: g, theme: theme, into: canvases[k]) }
         for (k, p) in painter.probeFlowerCaches(w).enumerated() {
-            try expect(p.slots <= w.flowers.most && p.cached <= p.slots, "frame \(f), screen \(k): \(p.slots) slots, \(p.cached) cached")
+            try expect(p.cached <= w.flowers.all.count + p.stale && p.stale <= 12 + 32, "frame \(f), screen \(k): \(p.cached) cached, \(p.stale) gone")
         }
     }
     for (k, p) in painter.probeFlowerCaches(w).enumerated() { try expect(p.stale == 0, "screen \(k) keeps \(p.stale) recordings of gone flowers") }
