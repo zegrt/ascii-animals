@@ -4,12 +4,14 @@ import OceanKit
 /// Settings persisted in UserDefaults as tolerant JSON.
 final class SettingsStore {
     static let key = "settings.v2"
+    /// Posted after a change, for those besides `onChange` that follow a setting (the updater's timers).
+    static let didChange = Notification.Name("SettingsStore.didChange")
     private let defaults = UserDefaults.standard
     var onChange: ((_ old: Settings, _ new: Settings) -> Void)?
 
     private(set) var settings: Settings
-    /// False for the snapshots: changes stay in memory.
-    private let persists: Bool
+    /// False for the snapshots and the what's-new preview: changes stay in memory.
+    let persists: Bool
 
     init() {
         settings = SettingsCodec.decode(defaults.data(forKey: SettingsStore.key))
@@ -22,13 +24,15 @@ final class SettingsStore {
         persists = false
     }
 
-    /// The snapshots' settings: the saved ones, with `ASCII_ANIMALS_SNAPSHOT_HABITAT=ocean|web` picking the habitat.
-    static func snapshot() -> SettingsStore {
-        var s = SettingsStore().settings
-        if let h = ProcessInfo.processInfo.environment["ASCII_ANIMALS_SNAPSHOT_HABITAT"].flatMap(HabitatKind.init(rawValue:)) {
-            s.habitat = h
-        }
-        return SettingsStore(transient: s)
+    /// How this person came to 3.1 (`Arrival.decide`), decided at the first launch of 3.1 and kept. Call once at
+    /// launch, after the hand-over (whose taken-over settings count as an earlier version's).
+    static func arrival() -> Arrival {
+        let d = UserDefaults.standard
+        let stored = d.string(forKey: Arrival.key)
+        let a = Arrival.decide(stored: stored, savedSettings: d.data(forKey: SettingsStore.key) != nil,
+                               onboarded: d.bool(forKey: OnboardingController.seenKey), handedOver: SharksHandover.happened)
+        if stored == nil { d.set(a.rawValue, forKey: Arrival.key) }
+        return a
     }
 
     func update(_ body: (inout Settings) -> Void) {
@@ -40,5 +44,6 @@ final class SettingsStore {
         settings = s
         if persists { defaults.set(SettingsCodec.encode(s), forKey: SettingsStore.key) }
         onChange?(old, s)
+        NotificationCenter.default.post(name: SettingsStore.didChange, object: self)
     }
 }

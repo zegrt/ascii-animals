@@ -13,11 +13,12 @@ jobs:
       OCEAN_SKIP_GPU: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain (the newest Xcode on the runner, as the app is developed with)
+      # Pinned by name: the checks are written for Swift 6.3.3's type checker (explicit literal and SIMD types).
+      - name: Toolchain (Xcode 26.6, Swift 6.3)
         run: |
-          ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s /Applications/Xcode_26.6.app
           swift --version
+          swift --version 2>&1 | grep -q "Swift version 6\.3\." || { echo "::error::expected Swift 6.3.x"; exit 1; }
       - name: Checks
         run: swift run -c release OceanChecks
       - name: Build the universal app
