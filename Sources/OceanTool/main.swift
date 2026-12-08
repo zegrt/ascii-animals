@@ -2,7 +2,7 @@
 //   OceanTool still <out.png> <W>x<H> [--scale N] [--light] [--calm] [--seed N] [--warmup S] [--sharks a,b,c]
 //                   [--habitat ocean|web|meadow] [--spiders a,b] [--live]
 //   OceanTool iconset <dir.iconset>
-//   OceanTool frames <dir> <W>x<H> [--seconds S] [--fps F] [--scale N] [--light] [--calm] [--seed N] [--sharks a,b]
+//   OceanTool frames <dir> <W>x<H> [--seconds S] [--fps F] [--scale N] [--light] [--calm] [--no-grid] [--seed N] [--sharks a,b]
 //                    [--habitat ocean|web|meadow] [--spiders a,b] [--warmup S] [--interact]
 //     --interact (Web): the parity script (WebScript.swift): the pointer drawn through the near web, a click
 //     dropping a fly on it, the pointer held still near the jumper.
@@ -100,6 +100,7 @@ case "frames":
     var s = Settings.defaults
     if flag("--light") { s.appearance = .light }
     if flag("--calm") { s.calm = true }
+    if flag("--no-grid") { s.grid = false }
     let seed = UInt64(option("--seed") ?? "1") ?? 1
     let seconds = checked("--seconds", "6", secondsRule, ToolInput.seconds)
     let fps = checked("--fps", "20", fpsRule, ToolInput.fps)
