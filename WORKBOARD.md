@@ -127,6 +127,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
        defaults for every snapshot. 3 the welcome's menu-step words are unpinned (the step is skipped for its bobbing
        arrow): a check pins its copy. 4 nothing ties the preview's EnergyLog lines to energy.sh's parser: a
        producer-to-parser check outside the app. Budget: take the two small cuts; the rest of the gap is reported.
+     Fix round: lean-l3 @ 89e83ce (findings 1-4 fixed, each break shown; malformed snapshot flags refused by
+     `LaunchCommand.parse` before uninstall or startup; snapshots read no saved defaults; app 6,468, 168 over ~6,300;
+     all reference files and the 34 snapshot hashes unchanged). Pushed; CI on PR #13 and the manager rerun running.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
