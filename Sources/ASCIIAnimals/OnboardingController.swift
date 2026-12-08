@@ -1,12 +1,10 @@
 import AppKit
-import Metal
 import OceanKit
 import SwiftUI
 
-/// The immersive first-launch welcome: a full-screen live habitat with a few
-/// typed lines over it, ending in a dissolve to the real desktop one.
-/// Return or a click moves on, Esc leaves at any time.
-/// The same window, as a single card, tells people who came from ASCII Sharks about the Web.
+/// The first-launch welcome: a full-screen live habitat with a few typed lines over it, ending in a dissolve to the
+/// real desktop one. Return or a click moves on, Esc leaves at any time. The same window, as a single card, tells
+/// people who came from ASCII Sharks about the Web.
 enum OnboardingController {
     static let seenKey = "onboarded.v1"
     private static var current: OnboardingSession?
@@ -496,17 +494,9 @@ final class OnboardingSession: NSObject {
         after(reduceMotion ? 0.2 : 0.9) { [weak self] in self?.enter(.habitat) }
     }
 
-    /// What took the welcome away without an answer.
-    enum Interruption {
-        /// Another app became active.
-        case leftApp
-        /// Settings or About became key.
-        case otherWindow
-        /// The displays changed.
-        case screens
-        /// Nobody can see the screen (asleep, locked, the screensaver) before it counted as seen.
-        case hidden
-    }
+    /// What took the welcome away without an answer: another app, Settings or About, the displays, or nobody able to
+    /// see the screen before it counted as seen.
+    enum Interruption { case leftApp, otherWindow, screens, hidden }
 
     /// Its 3 s mark: in front, key and on a screen that can be seen, it counts as seen; otherwise it goes, still owed.
     func deadlineReached(active: Bool, key: Bool, seeable: Bool) {
@@ -710,7 +700,6 @@ final class OnboardingSession: NSObject {
 
     // MARK: Leaving
 
-    /// The dissolve: the words go first, then the ocean melts into the desktop's own.
     private func markSeen() {
         acknowledged = true
         onSeen?()

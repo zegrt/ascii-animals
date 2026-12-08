@@ -1,11 +1,9 @@
 import AppKit
-import Metal
 import OceanKit
 import SwiftUI
 
-/// 3.1's what's-new for people upgrading (design d1, option C, as changed after the director's live look): a small card
-/// in the welcome's voice on the screen in focus, under the menu bar icon when it shows there (top right otherwise),
-/// with the Meadow live in it. Never to new users (`Handover.launchWelcome`).
+/// 3.1's what's-new for people upgrading: a small card in the welcome's voice on the screen in focus, under the menu
+/// bar icon when it shows there (top right otherwise), with the Meadow live in it. Never to new users.
 ///
 /// It never takes the keyboard from the app in use: it can come up right after an automatic update, mid-work. Its
 /// panel never becomes key and has no Return default; Esc closes it while ASCII Animals is the active app. A click
