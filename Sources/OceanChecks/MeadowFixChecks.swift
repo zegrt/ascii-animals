@@ -323,7 +323,7 @@ private func meadowFadingFlowersBounded() throws {
     for k in 0..<2000 {
         let (x, y) = spots[k % spots.count]
         if case .bloomed = w.flowers.click(x: x, y: y, rng: MeadowRandom(Int32(k))) { bloomed += 1 }
-        try expect(w.flowers.fadingCount <= MeadowTuning.Clicks.fadingMost, "\(w.flowers.fadingCount) fading after \(k + 1) clicks")
+        try expect(w.flowers.fadingCount <= 32, "\(w.flowers.fadingCount) fading after \(k + 1) clicks")
         try expect(w.flowers.all.count <= most, "\(w.flowers.all.count) flowers after \(k + 1) clicks, bound \(most)")
     }
     try expect(bloomed == 2000, "only \(bloomed) of the clicks bloomed")

@@ -291,7 +291,7 @@ extension MeadowWorld {
         let air = breeze.sample(b.x, b.y)
         let wx = air.x, wy = air.y, pxs = air.pointerX, pys = air.pointerY
         if air.speed > 0.3 * speed { f *= 1.15 }
-        f = min(ButterflySpecies.beatCap, f)
+        f = min(7.5, f)
         let pm = hypot(pxs, pys)
         if pm > MeadowTuning.airFlush * S * (0.7 + 0.3 * bold(b)) && b.startleCd <= 0 && b.goal != .cursor {
             b.startleCd = 1.5
@@ -466,7 +466,7 @@ extension MeadowWorld {
         }
         if b.state == .nectar {
             if sp.flutterOnFlower {
-                b.phase += TAU * min(ButterflySpecies.beatCap, sp.realBeat * MeadowTuning.wingbeat * 0.8) * dt
+                b.phase += TAU * min(7.5, sp.realBeat * MeadowTuning.wingbeat * 0.8) * dt
                 return (34 + 16 * cos(b.phase)) * DEG
             }
             let slow: Double = 0.5 + 0.5 * sin(b.slow * 1.3 + Double(b.seed))

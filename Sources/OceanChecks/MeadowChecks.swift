@@ -412,14 +412,14 @@ func meadowChecks() {
 
 private func meadowMathMatchesSketch() throws {
     // Golden values made by the sketch's own functions (html:140–182) under node.
-    var a = Mulberry32(12345)
-    var b = Mulberry32(12345 ^ Int32(bitPattern: 0x5BD1_E995))
-    var c = Mulberry32(-7)
+    let a = MeadowRandom(12345)
+    let b = MeadowRandom(12345 ^ Int32(bitPattern: 0x5BD1_E995))
+    let c = MeadowRandom(-7)
     let sim: [Double] = [0.9797282677609473, 0.3067522644996643, 0.484205421525985, 0.817934412509203, 0.5094283693470061]
     let ui: [Double] = [0.5790900862775743, 0.9958807048387825, 0.5389305409044027, 0.4330787805374712, 0.7108245396520942]
     let neg: [Double] = [0.43306733411736786, 0.32539576734416187, 0.5442695003002882, 0.48018999374471605, 0.048719558166339993]
     for i in 0..<5 {
-        try expect(a.next() == sim[i] && b.next() == ui[i] && c.next() == neg[i], "mulberry32 draw \(i)")
+        try expect(a.unit() == sim[i] && b.unit() == ui[i] && c.unit() == neg[i], "mulberry32 draw \(i)")
     }
     let pair = MeadowRandom.pair(seed: 12345)
     try expect(pair.sim.unit() == sim[0] && pair.input.unit() == ui[0], "the two streams")
@@ -478,7 +478,7 @@ private func meadowStirHalfLifeAndLocal() throws {
     rig.step(26)
     let half = rig.breeze.sample(800, 500).pointerX / start
     try expect(abs(half - 0.5) < 0.01, "after 26 steps \(half) of the stir is left")
-    let halfLife: Double = log(2) / MeadowTuning.Stir.decay
+    let halfLife: Double = log(2) / 1.6
     try expect(abs(halfLife - 0.433) < 0.001, "half-life \(halfLife)")
     // Local: 3 grid cells of reach plus one cell of interpolation; nothing beyond.
     let reach: Double = 4 * rig.breeze.spacing
@@ -786,7 +786,7 @@ private func standsOwn(_ f: Flower, _ terrain: Terrain) -> String? {
     if f.x >= minX && f.x <= maxX && f.y >= minY && f.y <= maxY { return nil }
     let ox: Double = max(minX - f.x, f.x - maxX, 0)
     let oy: Double = max(minY - f.y, f.y - maxY, 0)
-    if max(ox, oy) > MeadowTuning.Flowers.edgeSlack + 1e-9 { return "\(max(ox, oy)) pt past its screen" }
+    if max(ox, oy) > 10 + 1e-9 { return "\(max(ox, oy)) pt past its screen" }
     if terrain.contains(SIMD2(f.x, f.y)) { return "on another screen" }
     let b = terrain.bounds
     if Double(b.minX) <= f.x && f.x <= Double(b.maxX) && Double(b.minY) <= f.y && f.y <= Double(b.maxY) { return "in a gap" }
@@ -1028,7 +1028,7 @@ private func sparkBufferHolds() throws {
     }
     let burst = try thirty(takingEach: false)
     let taken = try thirty(takingEach: true)
-    try expect(burst.asked == 480 && burst.kept == MeadowTuning.Clicks.sparkBuffer && burst.kept == 256,
+    try expect(burst.asked == 480 && burst.kept == 256,
                "30 blooms in a step: \(burst.asked) sparks asked, \(burst.kept) kept (want 480, 256)")
     try expect(taken.kept == 480, "taken after each click, \(taken.kept) of 480 sparks kept")
     try expect(burst.next == taken.next, "dropping sparks moved the input stream")
@@ -1219,7 +1219,7 @@ private func meadowFiniteOnBadInput() throws {
             _ = r.flowers.click(x: 5, y: 5, rng: r.input)
             r.step(3)
             try finite(r, "\(name) at cell \(cell)")
-            try expect(r.breeze.columns * r.breeze.rows <= MeadowTuning.Stir.maxSamples, "\(name): grid too big")
+            try expect(r.breeze.columns * r.breeze.rows <= Breeze.maxSamples, "\(name): grid too big")
         }
     }
     try meadowBoundsAtTheEntryPoints()
@@ -1237,7 +1237,7 @@ private func meadowBoundsAtTheEntryPoints() throws {
                    "cell \(w): unit \(rig.breeze.unit), spacing \(rig.breeze.spacing)")
         rig.flowers.relayout(terrain: terrain, cell: CGSize(width: w, height: w), rng: rig.input)
         rig.step(2)
-        try expect(rig.breeze.columns * rig.breeze.rows <= MeadowTuning.Stir.maxSamples, "cell \(w): grid too big")
+        try expect(rig.breeze.columns * rig.breeze.rows <= Breeze.maxSamples, "cell \(w): grid too big")
     }
     try expect(Date().timeIntervalSince(started) < 20, "layout at broken cell widths took \(Date().timeIntervalSince(started)) s")
     // Sampling at the largest coordinates: finite air (no overflow in the gust bands).

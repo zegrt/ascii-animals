@@ -1,9 +1,9 @@
 import Foundation
 
-// The Meadow's butterflies as the sketch defines them (`SHAPES`, `SPECIES`, `wingInks`, `PAPER_WINGS`, `VEINS`;
-// html:374–531, 2137–2144). `html:N` is a line of `Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869.
+// The butterflies as the sketch defines them (Tools/meadow-sketch/meadow.html: `SHAPES`, `SPECIES`, `wingInks`,
+// `PAPER_WINGS`, `VEINS`, `makeFly`).
 
-/// The four species, in the sketch's `SPECIES_LIST` order (html:188–193).
+/// In the sketch's `SPECIES_LIST` order.
 public enum ButterflyKind: Int, CaseIterable, Sendable {
     case monarch, morpho, swallowtail, white
 
@@ -11,8 +11,8 @@ public enum ButterflyKind: Int, CaseIterable, Sendable {
     public var species: ButterflySpecies { ButterflySpecies.all[rawValue] }
 }
 
-/// A wing outline (`outline`, html:377–381): x outward in half-spans (0 at the body), y along the body in
-/// half-heights (+ toward the head), with each edge's kind (the edge from point i to point i + 1).
+/// A wing outline: x outward in half-spans (0 at the body), y along the body in half-heights (+ toward the head), and
+/// the kind of the edge from each point to the next.
 public struct WingOutline: Sendable {
     public enum Edge: Int8, Sendable { case root = 0, costa = 1, outer = 2, inner = 3 }
     public let points: [SIMD2<Double>]
@@ -27,7 +27,7 @@ public struct WingOutline: Sendable {
         maxX = max(0, pts.map { $0.0 }.max() ?? 0)
     }
 
-    /// `inside(o, x, y)` (html:2047–2055): even-odd point in polygon.
+    /// Even-odd point in polygon.
     @inline(__always) public func contains(_ x: Double, _ y: Double) -> Bool {
         if y < minY || y > maxY || x > maxX { return false }
         var c = false
@@ -46,31 +46,29 @@ public struct WingOutline: Sendable {
 
 public typealias MeadowRGB = SIMD3<Double>
 
-/// One species' dark inks (`wingInks`, html:459–477).
+/// A species' dark inks.
 public struct WingInks: Sendable {
     public let ramp: [MeadowRGB]
     public let marks: [MeadowRGB]
     public let markInk: MeadowRGB
     public let dot: MeadowRGB, spot: MeadowRGB, under: MeadowRGB, ring: MeadowRGB, centre: MeadowRGB, blue: MeadowRGB
-    public let shine: MeadowRGB?
     public let body = MeadowRGB(22, 19, 17), bodyInk = MeadowRGB(200, 190, 172), feeler = MeadowRGB(178, 168, 150)
 }
 
-/// One species on paper (`PAPER_WINGS`, html:518–531).
+/// A species on paper.
 public struct PaperWings: Sendable {
     public let pig: MeadowRGB, deep: Double, lit: Double, ink: MeadowRGB, edge: MeadowRGB, under: MeadowRGB
     public let mark: MeadowRGB, markA: [Double], markInk: MeadowRGB, spot: MeadowRGB, spotA: Double
     public let ring: MeadowRGB, ringA: Double, blue: MeadowRGB, blueA: Double
 }
 
-/// A vein (`VEINS`, html:2137–2144): part (0 fore, 1 hind), from (x0, y0) to (x1, y1) in half-span units, drawn
-/// always (0), on a wing over 10 cells (1) or over 14 (2).
+/// A vein: part (0 fore, 1 hind), (x0, y0) to (x1, y1) in half-spans, drawn always (0), on a wing over 10 cells (1)
+/// or over 14 (2).
 public struct Vein: Sendable {
     public let part: Int, x0: Double, y0: Double, x1: Double, y1: Double, from: Int
 }
 
-/// A species (`SPECIES`, html:400–427). Sizes in cells at 13 × 19 pt; speeds in pt/s at that cell; angles stored in
-/// radians (the sketch's degrees × DEG).
+/// Sizes in cells at 13 × 19 pt, speeds in pt/s at that cell, angles in radians.
 public struct ButterflySpecies: Sendable {
     public let kind: ButterflyKind
     public let span: Double, aspect: Double, realBeat: Double
@@ -83,7 +81,7 @@ public struct ButterflySpecies: Sendable {
     public enum BaskPose: Sendable { case open, closed, vee }
     public let baskPose: BaskPose
     public let flutterOnFlower: Bool
-    /// Flower weights by `FlowerKind` raw value; 0 where the sketch lists none (its `|| 0.5` then applies).
+    /// By `FlowerKind` raw value; 0 where the sketch lists none.
     public let flowers: [Double]
     public let fore: WingOutline, hind: WingOutline
     /// Below this y a hindwing hit is the tail (-9: none).
@@ -91,22 +89,19 @@ public struct ButterflySpecies: Sendable {
     public let inks: WingInks
     public let paper: PaperWings
     public let veins: [Vein]
-    /// The weight when one comes to a still pointer (`stepPointer`, html:1912).
+    /// The weight when one comes to a still pointer.
     public let cursorWeight: Double
 
-    /// Derived (html:420–427).
     public var mid: Double { (top + bottom) / 2 }
     public var amp: Double { (top - bottom) / 2 }
     public var glideStroke: Double { acos(clamp(glideWidth, -1, 1)) }
     public var glidePhase: Double { acos(clamp((glideStroke - mid) / amp, -1, 1)) }
 
-    /// A flower kind's weight for this species: `sp.flowers[f.kind] || 0.5` (html:1482).
+    /// `sp.flowers[f.kind] || 0.5`.
     @inline(__always) public func weight(_ k: FlowerKind) -> Double {
         let w = flowers[k.rawValue]
         return w != 0 ? w : 0.5
     }
-
-    public static let beatCap = 7.5
 
     static let DEG = Double.pi / 180
 
@@ -131,7 +126,7 @@ public struct ButterflySpecies: Sendable {
         inks: WingInks(ramp: [MeadowRGB(96, 38, 10), MeadowRGB(150, 64, 16), MeadowRGB(204, 104, 28), MeadowRGB(240, 152, 62)],
                        marks: [MeadowRGB(12, 9, 8), MeadowRGB(30, 22, 17), MeadowRGB(54, 40, 30)], markInk: MeadowRGB(118, 88, 64),
                        dot: MeadowRGB(240, 234, 218), spot: MeadowRGB(232, 172, 92), under: MeadowRGB(176, 122, 60), ring: MeadowRGB(240, 234, 218),
-                       centre: MeadowRGB(30, 22, 18), blue: MeadowRGB(0, 0, 0), shine: nil),
+                       centre: MeadowRGB(30, 22, 18), blue: MeadowRGB(0, 0, 0)),
         paper: PaperWings(pig: MeadowRGB(226, 128, 60), deep: 0.8, lit: 0.3, ink: MeadowRGB(84, 38, 10), edge: MeadowRGB(196, 94, 24), under: MeadowRGB(214, 150, 84),
                           mark: MeadowRGB(66, 58, 54), markA: [0.48, 0.38, 0.3], markInk: MeadowRGB(30, 25, 22), spot: MeadowRGB(236, 146, 56), spotA: 0.55,
                           ring: MeadowRGB(220, 200, 150), ringA: 0.4, blue: MeadowRGB(0, 0, 0), blueA: 0),
@@ -152,7 +147,7 @@ public struct ButterflySpecies: Sendable {
         inks: WingInks(ramp: [MeadowRGB(12, 30, 86), MeadowRGB(24, 62, 150), MeadowRGB(42, 104, 200), MeadowRGB(86, 152, 232)],
                        marks: [MeadowRGB(7, 9, 16), MeadowRGB(16, 20, 34), MeadowRGB(32, 38, 60)], markInk: MeadowRGB(76, 90, 122),
                        dot: MeadowRGB(222, 230, 242), spot: MeadowRGB(222, 230, 242), under: MeadowRGB(112, 84, 54), ring: MeadowRGB(204, 176, 102),
-                       centre: MeadowRGB(34, 26, 20), blue: MeadowRGB(0, 0, 0), shine: MeadowRGB(178, 226, 255)),
+                       centre: MeadowRGB(34, 26, 20), blue: MeadowRGB(0, 0, 0)),
         paper: PaperWings(pig: MeadowRGB(60, 112, 212), deep: 0.6, lit: 0.2, ink: MeadowRGB(18, 32, 82), edge: MeadowRGB(44, 96, 196), under: MeadowRGB(150, 108, 66),
                           mark: MeadowRGB(52, 58, 76), markA: [0.48, 0.38, 0.3], markInk: MeadowRGB(20, 23, 34), spot: MeadowRGB(150, 176, 226), spotA: 0.3,
                           ring: MeadowRGB(208, 168, 76), ringA: 0.6, blue: MeadowRGB(0, 0, 0), blueA: 0),
@@ -172,7 +167,7 @@ public struct ButterflySpecies: Sendable {
         inks: WingInks(ramp: [MeadowRGB(110, 90, 28), MeadowRGB(164, 140, 50), MeadowRGB(212, 188, 82), MeadowRGB(244, 226, 134)],
                        marks: [MeadowRGB(11, 10, 8), MeadowRGB(28, 25, 20), MeadowRGB(50, 45, 35)], markInk: MeadowRGB(112, 100, 72),
                        dot: MeadowRGB(236, 216, 120), spot: MeadowRGB(236, 216, 120), under: MeadowRGB(180, 164, 98), ring: MeadowRGB(218, 98, 46),
-                       centre: MeadowRGB(26, 23, 18), blue: MeadowRGB(72, 114, 200), shine: nil),
+                       centre: MeadowRGB(26, 23, 18), blue: MeadowRGB(72, 114, 200)),
         paper: PaperWings(pig: MeadowRGB(236, 206, 84), deep: 0.85, lit: 0.36, ink: MeadowRGB(82, 66, 10), edge: MeadowRGB(172, 140, 18), under: MeadowRGB(234, 216, 132),
                           mark: MeadowRGB(62, 58, 50), markA: [0.48, 0.38, 0.3], markInk: MeadowRGB(26, 24, 19), spot: MeadowRGB(242, 210, 70), spotA: 0.6,
                           ring: MeadowRGB(232, 104, 34), ringA: 0.6, blue: MeadowRGB(64, 104, 214), blueA: 0.48),
@@ -192,13 +187,88 @@ public struct ButterflySpecies: Sendable {
         inks: WingInks(ramp: [MeadowRGB(132, 132, 122), MeadowRGB(178, 178, 166), MeadowRGB(214, 212, 198), MeadowRGB(238, 236, 224)],
                        marks: [MeadowRGB(26, 26, 28), MeadowRGB(40, 40, 42), MeadowRGB(58, 58, 60)], markInk: MeadowRGB(120, 120, 116),
                        dot: MeadowRGB(140, 140, 132), spot: MeadowRGB(140, 140, 132), under: MeadowRGB(198, 204, 156), ring: MeadowRGB(140, 140, 132),
-                       centre: MeadowRGB(36, 36, 38), blue: MeadowRGB(0, 0, 0), shine: nil),
+                       centre: MeadowRGB(36, 36, 38), blue: MeadowRGB(0, 0, 0)),
         paper: PaperWings(pig: MeadowRGB(226, 220, 186), deep: 0.9, lit: 0.25, ink: MeadowRGB(74, 76, 70), edge: MeadowRGB(112, 116, 104), under: MeadowRGB(212, 224, 150),
                           mark: MeadowRGB(76, 76, 84), markA: [0.44, 0.36, 0.28], markInk: MeadowRGB(30, 30, 34), spot: MeadowRGB(150, 150, 150), spotA: 0.4,
                           ring: MeadowRGB(150, 150, 150), ringA: 0.4, blue: MeadowRGB(0, 0, 0), blueA: 0),
         veins: [],
         cursorWeight: 2)
+}
 
-    /// `beatHz` (html:419): the drawn beat at a wingbeat setting, capped at 7.5 Hz.
-    public func beatHz(_ wingbeat: Double) -> Double { min(ButterflySpecies.beatCap, realBeat * wingbeat) }
+
+/// What a butterfly is doing.
+public enum ButterflyState: Sendable {
+    case fly, approach, nectar, bask, cursor
+    public var landed: Bool { self == .nectar || self == .bask || self == .cursor }
+}
+
+/// Where an approach is going.
+public enum ButterflyGoal: Sendable { case none, nectar, bask, cursor }
+
+/// The spiral in to a still pointer.
+struct Spiral {
+    var on = false
+    var swept = 0.0
+    var last = 0.0
+    var t = 0.0
+    var done = 0.0
+    var loops = 0.0
+    var r0 = 0.0
+    var dir = 1.0
+}
+
+/// One butterfly, the sketch's fly object: made when one joins the meadow, never per step.
+public final class Butterfly {
+    public let id: Int
+    public let kind: ButterflyKind
+    public let sp: ButterflySpecies
+    public internal(set) var x = 0.0, y = 0.0
+    var ux = 0.0, uy = 0.0
+    public internal(set) var vx = 0.0, vy = 0.0
+    public internal(set) var heading = 0.0
+    var turn = 0.0, jink = 0.0
+    public internal(set) var phase = 0.0
+    public internal(set) var stroke = 0.0
+    public internal(set) var bank = 0.0
+    public internal(set) var z = 0.5
+    var zs = 0.5, zv = 0.0, bobAmp = 1.0
+    public internal(set) var size = 1.0
+    var beatF = 1.0, jinkF = 1.0
+    public internal(set) var seed = 0
+    var gliding = false, glideLeft = 0.0, glideHeading = 0.0, beatsLeft = 0, armed = false, pace = 1.0
+    var bound = 1.0, boundLeft = 0, boost = 0.0, boostK = 1.8
+    public internal(set) var state = ButterflyState.fly
+    public internal(set) var goal = ButterflyGoal.none
+    public internal(set) var flower = 0
+    var gx = 0.0, gy = 0.0, wx = 0.0, wy = 0.0, wpLeft = 0.0
+    var timer = 0.0, landHeading = 0.0
+    public internal(set) var slow = 0.0
+    var flash = 0.0, flashT = 0.0
+    var t = 0.0
+    var boldU = 0.0, energy = 0.0, warmth = 0.0, airT = 0.0
+    var blendK = 1.0, blendFrom = 0.0
+    public internal(set) var landK = 1.0
+    var landFrom = 0.0, brake = 0.0
+    var alert = 0.0, leanX = 0.0, leanY = 0.0, flushIn = 0.0, fleeX = 0.0, fleeY = 0.0, relayDepth = 0, startleCd = 0.0
+    var senseT = 0.0
+    var tag = 0, tagTries = 0, circleT = 0.0, circleDir = 1.0
+    var spiral: Spiral? = nil
+    /// Called to a fresh bloom by a click (one at a time).
+    public internal(set) var called = false
+    /// Antenna twitches: time left and side.
+    public internal(set) var antT0 = 0.0, antT1 = 0.0
+    public internal(set) var antS0 = 1.0, antS1 = -1.0
+    var stillT = 0.0, shuffleT = 0.0
+    public internal(set) var leaving = false
+    public internal(set) var entering = false
+    var dead = false
+    public internal(set) var wait = 0.0
+
+    init(id: Int, kind: ButterflyKind) {
+        self.id = id
+        self.kind = kind
+        sp = kind.species
+    }
+
+    public var landed: Bool { state.landed }
 }
