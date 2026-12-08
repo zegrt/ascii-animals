@@ -17,7 +17,7 @@
     </picture>
   </a>
   <br>
-  <sub><code>version 3.1</code> · <code>free</code> · <code>macOS 14+</code> · <code>Apple silicon and Intel</code> · <a href="https://github.com/zegrt/ascii-animals/releases/tag/v3.1">what's new</a></sub>
+  <sub><code>version&nbsp;3.1</code> · <code>free</code> · <code>macOS&nbsp;14+</code> · <code>Apple&nbsp;silicon&nbsp;and&nbsp;Intel</code> · <a href="https://github.com/zegrt/ascii-animals/releases/tag/v3.1">what's&nbsp;new</a></sub>
 </p>
 
 ## Interactive
@@ -78,7 +78,9 @@ Fish menu → Help → **Uninstall ASCII Animals…** puts your wallpaper back a
 <pre>
        ;'                .oooo
         %%'    .t;.       %8S8.
-  t'   ''XSSS8SSX%XX8#.   %XSX%      ~ swim safe ~
+  t'   ''XSSS8SSX%XX8#.   %XSX%
    ::%t%%%S%:;StS%ttSS%tSXSt88@@%8%
+
+            ~ swim safe ~
 </pre>
 </sub></p>
