@@ -88,7 +88,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
        per-group frame keys. 4 Calm covered at one size, dark, one seed: fix round, add l0's Calm cases.
      Fix round: the l1 builder. CI on 6.3.3 not seen (the runner is macOS 26.7.2, the baseline 26.6.2); the director:
      "decide yourself" (2026-12-08); the manager opened a draft PR (lean-l1 into perf-e1) only to run CI; never merged,
-     closed after l1's CI result.
+     closed after l1's CI result. PR #11 CI on 7550afe: green, Swift 6.3.3, goldenCPUDigestsMatch and
+     goldenTimelinesMatch pass on the runner (334 passed); rerun after the fix round.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
