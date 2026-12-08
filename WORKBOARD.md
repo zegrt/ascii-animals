@@ -214,6 +214,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    after publishing; 3.1's own updater (changed since 3.0.1) is offered as a local rehearsal.
    Banner re-test passed (2026-12-08, the director: "reacted"): the 3.1 test copy @ afbd346, the Ocean, banners up;
    the trace: 2,881 desktop moves routed, 1,903 events over app windows blocked, none lost to the banner.
+   Update rehearsal passed (2026-12-08, the director: "updated", the blue dot and the update notice work): a test copy
+   of 3.1 @ afbd346 with its feed pointed at a local fake 3.1.99 (throwaway patch, never committed; the two guard
+   checks it disables failed as designed) found, downloaded, checked, swapped and relaunched as 3.1.99 in 1 s
+   ("installing v3.1.99", "installed v3.1.99, restarting", "launch 3.1.99 (99)"); signature valid after. Cleaned up.
 
 ## With the director
 
