@@ -1,18 +1,16 @@
 import Foundation
 
-// The butterflies' flight from above and their landed life, ported term for term from the sketch (`stepFly`,
-// `stepLanded`, `landedPose`, `takeOff`, `land`, glides, `clap`, `relayAlarm`; html:1538–1902). `html:N` is a line of
-// `Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869.
+// The butterflies' flight and landed life, term for term from the sketch (Tools/meadow-sketch/meadow.html: `stepFly`,
+// `stepLanded`, `landedPose`, `takeOff`, `land`, the glides, `clap`, `relayAlarm`).
 
 private let DEG = Double.pi / 180
 
-/// The sketch's `angDiff` (html:144): the shortest signed angle from a to b.
+/// The shortest signed angle from a to b.
 @inline(__always) func angDiff(_ a: Double, _ b: Double) -> Double { atan2(sin(b - a), cos(b - a)) }
 @inline(__always) func ease01(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
 extension MeadowWorld {
-    /// `takeOff(b, awayX, awayY, escape)` (html:1538–1568).
-    func takeOff(_ b: Butterfly, away: (Double, Double)? = nil, escape: Bool = false) {
+    @_spi(Checks) public func takeOff(_ b: Butterfly, away: (Double, Double)? = nil, escape: Bool = false) {
         let sp = b.sp
         let was = b.state
         if b.flower != 0, let i = flowers.index(of: b.flower) {
@@ -26,7 +24,7 @@ extension MeadowWorld {
                 let life = rng.range(2.5, 4.5)
                 addDust(MeadowDust(x: x, y: y, vx: vx, vy: vy, life: life, max: 4.5, spark: false))
             }
-            nodFlower(b.flower, -cos(b.heading), -sin(b.heading), b, 0.5)
+            flowers.nod(id: b.flower, dx: -cos(b.heading), dy: -sin(b.heading), size: b.size, k: 0.5)
         }
         releaseFlower(b)
         if was == .bask { b.airT = 0 }
@@ -54,21 +52,15 @@ extension MeadowWorld {
                 b.wx = clamp(b.x + cos(a) * 500 * S, s.minX + 40, s.maxX - 40)
                 b.wy = clamp(b.y + sin(a) * 500 * S, s.minY + 40, s.maxY - 40)
             }
-            if MeadowTuning.ease > 0 { b.turn = clamp(b.turn + angDiff(b.heading, a) * 3.5, -6, 6) } else { b.heading = a }
+            b.turn = clamp(b.turn + angDiff(b.heading, a) * 3.5, -6, 6)
         }
-        if MeadowTuning.ease > 0 {
-            let th = acos(clamp((b.stroke - sp.mid) / sp.amp, -1, 1))
-            b.phase = b.stroke >= sp.mid ? th : TAU - th
-            b.blendFrom = b.stroke
-            b.blendK = 0
-        } else {
-            b.phase = 0
-            b.blendK = 1
-        }
+        let th = acos(clamp((b.stroke - sp.mid) / sp.amp, -1, 1))
+        b.phase = b.stroke >= sp.mid ? th : TAU - th
+        b.blendFrom = b.stroke
+        b.blendK = 0
     }
 
-    /// `land(b)` (html:1570–1580).
-    func land(_ b: Butterfly) {
+    @_spi(Checks) public func land(_ b: Butterfly) {
         switch b.goal {
         case .nectar: b.state = .nectar
         case .bask: b.state = .bask
@@ -83,7 +75,7 @@ extension MeadowWorld {
             b.flashT = 0
         } else {
             let r = b.goal == .nectar ? sp.nectar : sp.bask
-            b.timer = max(0.8, rng.range(r.0, r.1) * MeadowTuning.stay * bold(b))
+            b.timer = max(0.8, rng.range(r.0, r.1) * 0.25 * bold(b))
         }
         b.landHeading = b.goal == .cursor ? b.heading : b.heading + rng.gauss() * 0.5
         b.gliding = false
@@ -94,33 +86,31 @@ extension MeadowWorld {
         b.alert = 0
         b.flushIn = 0
         b.landFrom = b.stroke
-        b.landK = MeadowTuning.ease > 0 ? 0 : 1
+        b.landK = 0
         b.brake = 0
-        if b.flower != 0 { nodFlower(b.flower, cos(b.heading), sin(b.heading), b, 1) }
+        if b.flower != 0 { flowers.nod(id: b.flower, dx: cos(b.heading), dy: sin(b.heading), size: b.size, k: 1) }
     }
 
-    /// `startGlide` (html:1582–1587).
     func startGlide(_ b: Butterfly) {
         b.gliding = true
         b.armed = false
-        b.glideLeft = rng.range(b.sp.glideS.0, b.sp.glideS.1) * min(1.6, MeadowTuning.glide)
+        b.glideLeft = rng.range(b.sp.glideS.0, b.sp.glideS.1) * 0.1
         b.glideHeading = b.heading
         b.phase = b.sp.glidePhase
         b.stroke = b.sp.glideStroke
     }
 
-    /// `endGlide` (html:1588–1593).
     func endGlide(_ b: Butterfly) {
         b.gliding = false
-        let k = max(0.3, MeadowTuning.glide)
-        let n = Double(rng.int(b.sp.bout.0, b.sp.bout.1)) / k
+        let n = Double(rng.int(b.sp.bout.0, b.sp.bout.1)) / 0.3
         b.beatsLeft = max(2, Int(MeadowMath.round(n)))
-        if MeadowTuning.ease > 0 { b.blendFrom = b.stroke; b.blendK = 0 }
+        b.blendFrom = b.stroke
+        b.blendK = 0
     }
 
-    /// `clap` (html:1597–1607): one beat done; jinks, side-slips, the white's surge, the morpho's bounds.
+    /// One beat done: jinks, side-slips, the white's surge, the morpho's bounds.
     func clap(_ b: Butterfly, _ speed: Double, _ hx: Double, _ hy: Double) {
-        let sp = b.sp, zz = MeadowTuning.zigzag
+        let sp = b.sp, zz = 1.29
         b.beatsLeft -= 1
         if b.beatsLeft <= 0 { b.armed = true }
         if sp.surge > 0 { b.pace = clamp(1 + sp.surge * rng.gauss(), 0.4, 1.6) }
@@ -138,19 +128,18 @@ extension MeadowWorld {
             if b.boundLeft <= 0 {
                 b.bound = -b.bound
                 b.boundLeft = rng.int(2, 4)
-                b.zv += b.bound * 0.22 * min(2, MeadowTuning.bob)
+                b.zv += b.bound * 0.22
             }
         }
     }
 
-    /// `relayAlarm` (html:1611–1621).
     func relayAlarm(_ src: Butterfly) {
-        if MeadowTuning.relay <= 0 || src.relayDepth >= 2 { return }
+        if src.relayDepth >= 2 { return }
         for o in flies {
             if o === src || !o.landed || o.state == .cursor || o.flushIn > 0 { continue }
             let d = hypot(o.x - src.x, o.y - src.y)
             if d > 1.5 * (spanRef(src) + spanRef(o)) { continue }
-            let p: Double = MeadowTuning.relay * clamp(1.5 - bold(o), 0, 1) * (src.relayDepth != 0 ? 0.5 : 1)
+            let p: Double = 0.6 * clamp(1.5 - bold(o), 0, 1) * (src.relayDepth != 0 ? 0.5 : 1)
             if rng.unit() < p {
                 o.flushIn = rng.range(0.15, 0.4)
                 o.relayDepth = src.relayDepth + 1
@@ -160,9 +149,7 @@ extension MeadowWorld {
         }
     }
 
-    /// The sketch's edge steer (html:1730–1735): `(ex, ey)` toward the screens once the body is a quarter span past a
-    /// real edge. One screen: the sketch's own test. Several: past the terrain by a quarter span, or in a gap at all,
-    /// toward the nearest point on a screen.
+    /// Toward the screens once a quarter span past a real edge (several screens: or in a gap at all).
     @inline(__always) func edgeSteer(_ b: Butterfly, _ span: Double) -> (Double, Double) {
         let m = 0.25 * span
         if single {
@@ -182,8 +169,7 @@ extension MeadowWorld {
         return (ex, ey)
     }
 
-    /// `stepFly` (html:1635–1831).
-    func stepFly(_ b: Butterfly, _ dt: Double) {
+    @_spi(Checks) public func stepFly(_ b: Butterfly, _ dt: Double) {
         let sp = b.sp
         b.t += dt
         if b.startleCd > 0 { b.startleCd -= dt }
@@ -200,9 +186,9 @@ extension MeadowWorld {
         }
         if b.landed { stepLanded(b, dt); return }
         // ── wants ──
-        b.energy = max(0, b.energy - 0.01 * MeadowTuning.hunger * dt)
+        b.energy = max(0, b.energy - 0.01 * dt)
         b.airT += dt
-        if b.airT > 60 { b.warmth = max(0, b.warmth - 0.012 * MeadowTuning.warmth * dt) }
+        if b.airT > 60 { b.warmth = max(0, b.warmth - 0.012 * dt) }
         let span = spanRef(b)
         // ── where it is going ──
         var tx = 0.0, ty = 0.0
@@ -211,7 +197,8 @@ extension MeadowWorld {
             if outOfSight(b) { b.dead = true; return }
         } else if b.state == .approach {
             if b.goal == .nectar && flowers.index(of: b.flower) == nil {
-                b.state = .fly; b.goal = .none; b.flower = 0; b.called = false
+                b.state = .fly; b.goal = .none
+                releaseFlower(b)
                 pickWaypoint(b)
             }
             if b.state == .approach { (tx, ty) = target(b) } else { tx = b.wx; ty = b.wy }
@@ -269,11 +256,11 @@ extension MeadowWorld {
                     return
                 }
             }
-            if b.state == .fly && MeadowTuning.hunger > 0.005 && b.energy < 0.3 {
+            if b.state == .fly && b.energy < 0.3 {
                 b.senseT -= dt
                 if b.senseT <= 0 {
                     b.senseT = 0.7
-                    if rng.unit() < 0.5 * min(1, MeadowTuning.visits / 0.35), let f = pickFlower(b) { goToFlower(b, f); return }
+                    if rng.unit() < 0.5, let f = pickFlower(b) { goToFlower(b, f); return }
                 }
             }
         }
@@ -284,16 +271,16 @@ extension MeadowWorld {
         if b.state == .approach {
             near = clamp(dist / (2.2 * span), 0, 1)
             speed = lerp(sp.forage * S * MeadowTuning.speed, speed, near)
-            if b.goal == .cursor, let s = b.spiral, s.on { speed = lerp(sp.forage, sp.cruise, 0.6) * S * min(MeadowTuning.speed, 1.8) }
+            if b.goal == .cursor, let s = b.spiral, s.on { speed = lerp(sp.forage, sp.cruise, 0.6) * S * 1.8 }
         }
-        var f: Double = sp.realBeat * MeadowTuning.wingbeat * b.beatF
+        var f: Double = sp.realBeat * 0.5 * b.beatF
         if b.boost > 0 { b.boost -= dt; speed *= b.boostK; f *= 1.25 }
         let air = breeze.sample(b.x, b.y)
         let wx = air.x, wy = air.y, pxs = air.pointerX, pys = air.pointerY
         if air.speed > 0.3 * speed { f *= 1.15 }
         f = min(7.5, f)
         let pm = hypot(pxs, pys)
-        if pm > MeadowTuning.airFlush * S * (0.7 + 0.3 * bold(b)) && b.startleCd <= 0 && b.goal != .cursor {
+        if pm > 120 * S * (0.7 + 0.3 * bold(b)) && b.startleCd <= 0 && b.goal != .cursor {
             b.startleCd = 1.5
             b.boost = max(b.boost, 0.7)
             b.boostK = 1.8
@@ -301,7 +288,7 @@ extension MeadowWorld {
             let side: Double = sin(b.heading - flow) >= 0 ? 1 : -1
             let across: Double = flow + side * rng.range(0.6, 1.3)
             b.jink += angDiff(b.heading, across) * 0.8
-            if b.state == .approach && b.goal != .cursor {
+            if b.state == .approach {
                 releaseFlower(b); b.state = .fly; b.goal = .none
                 pickWaypoint(b)
             }
@@ -312,7 +299,7 @@ extension MeadowWorld {
         if b.state == .fly && !b.leaving { want += 0.45 * MeadowMath.n1(b.t * 0.16, Double(b.seed)) }
         var px = 0.0, py = 0.0
         for o in flies where o !== b {
-            let hk: Double = MeadowTuning.spaceByHeight ? MeadowMath.smooth(0.35, 0.15, abs(b.z - o.z)) : 1
+            let hk: Double = MeadowMath.smooth(0.35, 0.15, abs(b.z - o.z))
             let ox = b.x - o.x, oy = b.y - o.y
             let d = hypot(ox, oy)
             let so = spanRef(o)
@@ -342,22 +329,23 @@ extension MeadowWorld {
         if b.gliding { b.glideHeading += angDiff(b.glideHeading, want) * min(1, 0.7 * dt) }
         let aim: Double = b.gliding ? b.glideHeading : want + b.jink
         b.jink *= exp(-dt / 0.9)
-        let k: Double = sp.headingK * MeadowTuning.turning
+        let turning = 1.23
+        let k: Double = sp.headingK * turning
         let spring: Double = k * angDiff(b.heading, aim) - 2 * sp.zeta * k.squareRoot() * b.turn
         b.turn += spring * dt
-        let maxTurn: Double = 6 * MeadowTuning.turning.squareRoot()
+        let maxTurn: Double = 6 * turning.squareRoot()
         b.turn = clamp(b.turn, -maxTurn, maxTurn)
         b.heading += b.turn * dt
         let hx = cos(b.heading), hy = sin(b.heading)
 
         // ── wings and forces ──
-        let brakeT: Double = MeadowTuning.ease > 0 && b.state == .approach && b.circleT <= 0 && b.spiral == nil && dist < 0.9 * span ? 1 : 0
+        let brakeT: Double = b.state == .approach && b.circleT <= 0 && b.spiral == nil && dist < 0.9 * span ? 1 : 0
         b.brake += (brakeT - b.brake) * min(1, 5 * dt)
         let drag = 8.0
-        let impulse: Double = sp.thrust * speed * MeadowTuning.lurch * (1 - 0.7 * b.brake)
+        let impulse: Double = sp.thrust * speed * 2 * (1 - 0.7 * b.brake)
         let w: Double = TAU * f
         let zNoise: Double = 0.3 * MeadowMath.n1(b.t * 0.045, Double(b.seed + 3))
-        let zBase: Double = clamp(MeadowTuning.height + zNoise + 0.375 * (bold(b) - 1), 0.06, 0.96)
+        let zBase: Double = clamp(0.5 + zNoise + 0.375 * (bold(b) - 1), 0.06, 0.96)
         var zc: Double = b.state == .approach ? lerp(0, zBase, MeadowMath.smooth(0.1, 1, near)) : (b.boost > 0 ? max(zBase, 0.55) : zBase)
         if b.goal == .cursor {
             if let s = b.spiral { zc = s.on ? lerp(zBase, 0.92, min(1, s.done + 0.3)) : zBase } else { zc = 0.92 }
@@ -371,7 +359,7 @@ extension MeadowWorld {
                 let a: Double = impulse * .pi * f * s
                 b.ux += a * hx * dt
                 b.uy += a * hy * dt
-                if b.z < 0.35 && MeadowTuning.downwash > 0 { breeze.downstroke(x: b.x, y: b.y, z: b.z, sinStroke: s, span: span) }
+                if b.z < 0.35 { breeze.downstroke(x: b.x, y: b.y, z: b.z, sinStroke: s, span: span) }
             }
             if b.phase >= TAU { b.phase -= TAU; clap(b, speed, hx, hy) }
             let v: Double = max(0.12 * speed, speed - impulse * f / drag)
@@ -381,7 +369,7 @@ extension MeadowWorld {
             let kz = 1.4
             b.zv += (kz * (zc - b.zs) - 2 * kz.squareRoot() * b.zv) * dt
             b.bobAmp += (1 - b.bobAmp) * min(1, 6 * dt)
-            let canGlide = MeadowTuning.glide > 0.01 && b.boost <= 0 && b.zs > zc - 0.1 && (b.state == .fly || near > 0.7) && b.goal != .cursor
+            let canGlide = b.boost <= 0 && b.zs > zc - 0.1 && (b.state == .fly || near > 0.7) && b.goal != .cursor
             if b.armed && canGlide && prev < sp.glidePhase && b.phase >= sp.glidePhase { startGlide(b) }
         } else {
             b.glideLeft -= dt
@@ -395,13 +383,13 @@ extension MeadowWorld {
             b.stroke = sp.glideStroke + 4 * DEG * sin(b.t * 2.3 + Double(b.seed))
         }
         if b.blendK < 1 {
-            b.blendK = min(1, b.blendK + dt / (0.15 * max(0.05, MeadowTuning.ease)))
+            b.blendK = min(1, b.blendK + dt / 0.15)
             b.stroke = lerp(b.blendFrom, b.stroke, ease01(b.blendK))
         }
         b.zs += b.zv * dt
         if b.zs < 0.02 { b.zs = 0.02; if b.zv < 0 { b.zv = 0 } }
         if b.zs > 0.97 { b.zs = 0.97; if b.zv > 0 { b.zv = 0 } }
-        let bobZ: Double = 0.045 * MeadowTuning.bob * (sp.bob / 0.25) * b.bobAmp * (1 - 0.5 * b.brake)
+        let bobZ: Double = 0.045 * (sp.bob / 0.25) * b.bobAmp * (1 - 0.5 * b.brake)
         b.z = clamp(b.zs - bobZ * sin(b.phase), 0, 1)
 
         // ── bank into turns ──
@@ -422,7 +410,7 @@ extension MeadowWorld {
             if dist < 0.6 * span {
                 if b.goal == .nectar && b.tag == 0 {
                     b.tag = 1
-                    if rng.unit() < MeadowTuning.touchGo {
+                    if rng.unit() < 0.25 {
                         b.tagTries += 1
                         if b.tagTries > 1 {
                             let other = pickFlower(b)
@@ -451,7 +439,7 @@ extension MeadowWorld {
         }
     }
 
-    /// `landedPose` (html:1834–1856): the wings' pose when landed.
+    /// The wings' pose when landed.
     func landedPose(_ b: Butterfly, _ dt: Double) -> Double {
         let sp = b.sp
         if b.state == .cursor {
@@ -466,7 +454,7 @@ extension MeadowWorld {
         }
         if b.state == .nectar {
             if sp.flutterOnFlower {
-                b.phase += TAU * min(7.5, sp.realBeat * MeadowTuning.wingbeat * 0.8) * dt
+                b.phase += TAU * min(7.5, sp.realBeat * 0.5 * 0.8) * dt
                 return (34 + 16 * cos(b.phase)) * DEG
             }
             let slow: Double = 0.5 + 0.5 * sin(b.slow * 1.3 + Double(b.seed))
@@ -486,9 +474,8 @@ extension MeadowWorld {
         }
     }
 
-    /// `stepLanded` (html:1858–1902).
     func stepLanded(_ b: Butterfly, _ dt: Double) {
-        let sp = b.sp, life = MeadowTuning.life
+        let sp = b.sp
         b.timer -= dt
         b.slow += dt
         b.stillT += dt
@@ -498,8 +485,8 @@ extension MeadowWorld {
         if b.state == .bask { b.warmth = min(1, b.warmth + 0.12 * dt) } else { b.warmth = min(1, b.warmth + 0.02 * dt) }
         let air = breeze.sample(b.x, b.y)
         let am = hypot(air.landedX, air.landedY), bo = bold(b)
-        let closeAt: Double = MeadowTuning.airClose * S * (0.7 + 0.3 * bo)
-        let flushAt: Double = MeadowTuning.airFlush * S * (0.7 + 0.3 * bo)
+        let closeAt: Double = 60 * S * (0.7 + 0.3 * bo)
+        let flushAt: Double = 120 * S * (0.7 + 0.3 * bo)
         let alertT: Double = b.state == .cursor ? 0 : MeadowMath.smooth(0.6 * closeAt, max(closeAt + 1, 0.9 * flushAt), am)
         b.alert += (alertT - b.alert) * min(1, (alertT > b.alert ? 8 : 1.5) * dt)
         if am > flushAt && b.flushIn <= 0 && b.state != .cursor {
@@ -514,7 +501,7 @@ extension MeadowWorld {
         let brake: Double = exp(-7 * dt)
         b.ux *= brake
         b.uy *= brake
-        let lean: Double = 0.1 * spanRef(b) * min(2, life) * MeadowMath.smooth(0.5 * closeAt, flushAt, am)
+        let lean: Double = 0.1 * spanRef(b) * MeadowMath.smooth(0.5 * closeAt, flushAt, am)
         let lx: Double = am > 1 ? air.landedX / am * lean : 0
         let ly: Double = am > 1 ? air.landedY / am * lean : 0
         b.leanX += (lx - b.leanX) * min(1, 6 * dt)
@@ -530,18 +517,16 @@ extension MeadowWorld {
         b.zs += (zT - b.zs) * min(1, 6 * dt)
         b.z = b.zs
         b.zv = 0
-        if life > 0 {
-            b.shuffleT -= dt
-            if b.shuffleT <= 0 {
-                b.shuffleT = rng.range(4, 9)
-                b.landHeading += rng.range(-0.15, 0.15) * min(2, life)
-            }
+        b.shuffleT -= dt
+        if b.shuffleT <= 0 {
+            b.shuffleT = rng.range(4, 9)
+            b.landHeading += rng.range(-0.15, 0.15)
         }
         b.heading += angDiff(b.heading, b.landHeading) * min(1, 2 * dt)
         b.bank *= exp(-4 * dt)
         if b.antT0 > 0 { b.antT0 = max(0, b.antT0 - dt) }
         if b.antT1 > 0 { b.antT1 = max(0, b.antT1 - dt) }
-        if life > 0 && b.stillT > 1.5 && rng.unit() < 0.3 * min(2, life) * dt {
+        if b.stillT > 1.5 && rng.unit() < 0.3 * dt {
             let side = rng.unit() < 0.5 ? 0 : 1
             if side == 0 {
                 if b.antT0 <= 0 { b.antT0 = 0.3; b.antS0 = rng.unit() < 0.5 ? 1 : -1 }
@@ -550,15 +535,15 @@ extension MeadowWorld {
             }
         }
         var pose = landedPose(b, dt)
-        pose += 1.5 * DEG * life * sin(1.6 * b.slow + Double(b.seed))
-        pose = lerp(pose, 86 * DEG, 0.7 * b.alert * min(1, life + 0.5))
+        pose += 1.5 * DEG * sin(1.6 * b.slow + Double(b.seed))
+        pose = lerp(pose, 86 * DEG, 0.7 * b.alert)
         if b.landK < 1 {
-            b.landK = min(1, b.landK + dt / (0.35 * max(0.05, MeadowTuning.ease)))
+            b.landK = min(1, b.landK + dt / 0.35)
             b.stroke = lerp(b.landFrom, pose, ease01(b.landK))
         } else {
             b.stroke = pose
         }
-        if b.state == .nectar && sp.flutterOnFlower && MeadowTuning.downwash > 0 {
+        if b.state == .nectar && sp.flutterOnFlower {
             let s = sin(b.phase)
             if s > 0 { breeze.flutter(x: b.x, y: b.y, sinStroke: s, span: spanRef(b)) }
         }

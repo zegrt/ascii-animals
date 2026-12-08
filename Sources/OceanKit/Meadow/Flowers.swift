@@ -234,31 +234,11 @@ public final class Flowers {
         let end = SIMD2(x, y)
         let t: Double = Terrain.touch
         for (j, o) in terrain.rects.enumerated() where j != i {
-            if Flowers.segment(start, end, touchesMinX: Double(o.minX) - t, minY: Double(o.minY) - t,
-                               maxX: Double(o.maxX) + t, maxY: Double(o.maxY) + t) { return false }
+            let d = end - start
+            if meadowClip(start.x, start.y, d.x, d.y, Double(o.minX) - t, Double(o.minY) - t, Double(o.maxX) + t,
+                          Double(o.maxY) + t) != nil { return false }
         }
         return true
-    }
-
-    /// Whether the segment a → b touches the closed box (Liang–Barsky).
-    static func segment(_ a: SIMD2<Double>, _ b: SIMD2<Double>, touchesMinX minX: Double, minY: Double,
-                        maxX: Double, maxY: Double) -> Bool {
-        var t0 = 0.0, t1 = 1.0
-        func clip(_ p: Double, _ q: Double) -> Bool {
-            if p == 0 { return q >= 0 }
-            let t: Double = q / p
-            if p < 0 {
-                if t > t1 { return false }
-                t0 = max(t0, t)
-            } else {
-                if t < t0 { return false }
-                t1 = min(t1, t)
-            }
-            return true
-        }
-        let dx: Double = b.x - a.x
-        let dy: Double = b.y - a.y
-        return clip(-dx, a.x - minX) && clip(dx, maxX - a.x) && clip(-dy, a.y - minY) && clip(dy, maxY - a.y) && t0 <= t1
     }
 
     /// Whether screen `i`'s side facing away from the inward `normal` is a real edge at `v` along it.

@@ -1080,3 +1080,10 @@ struct GustReader {
         return g.isFinite ? g : 0
     }
 }
+
+@_spi(Checks) extension MeadowPainter {
+    /// Per screen painted: slots made, recordings held, and how many are of flowers no longer in `world`.
+    public func probeFlowerCaches(_ world: MeadowWorld) -> [(slots: Int, cached: Int, stale: Int)] {
+        views.map { v in (v.slots.count, v.flowers.count, v.flowers.keys.filter { world.flowers.index(of: $0) == nil }.count) }
+    }
+}

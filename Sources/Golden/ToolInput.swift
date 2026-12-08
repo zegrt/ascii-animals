@@ -1,9 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// OceanTool's numbers, checked before anything is converted to an integer, allocated or written (mp's review,
-/// finding 6: `--scale nan`, `--seconds 1e300`, `--fps 0` or a `nanx150` size trapped). Each returns nil for a value
-/// out of range, so the tool can refuse it with a message. Here rather than in the tool so `OceanChecks` can hold them.
+/// OceanTool's numbers, checked before anything is converted to an integer, allocated or written: each is nil out of
+/// range, so the tool refuses it with a message. In Golden, the tool's library, so `OceanChecks` can hold them too.
 public enum ToolInput {
     /// The largest image side the renderer makes (Metal's texture limit), in pixels; sizes in points are held to it too.
     public static let maxSide = 16384.0

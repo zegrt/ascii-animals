@@ -2,63 +2,57 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// A grain of pollen or a spark (the sketch's `dust`, html:1291): drifts with the air and fades.
+// The sketch's world (Tools/meadow-sketch/meadow.html: `makeFly`, `syncFlies`, `enterFromEdge`, `sendAway`, `resize`,
+// the pointer handlers, `clickAt`, `step`, `stepDust`).
+
+/// A grain of pollen or a spark: drifts with the air and fades.
 public struct MeadowDust: Sendable {
     public var x: Double, y: Double, vx: Double, vy: Double, life: Double, max: Double
     public var spark: Bool
 }
 
-/// The Meadow's world, ported from the sketch (`Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869;
-/// `html:N` below is a line of it): the air and the flowers (m1's `Breeze` and `Flowers`), the butterflies' flight
-/// from above with height, their wants and visits, the pointer (a still pointer is landed on; a click blooms or
-/// touches a flower and may call one butterfly), the pollen, and the count kept through real edges.
+/// The air, the flowers, the butterflies, the pointer and the pollen, stepped at `OceanClock.step`. Two random
+/// streams from one seed: the meadow's own, and the input's for everything a pointer event causes. Nothing allocates
+/// per step once the butterflies are made.
 ///
-/// Fixed 1/60 s steps only (`OceanClock.step`); nothing depends on the frame rate. Two random streams from one seed,
-/// as the sketch: the meadow's own for planting, flight and the opening, the input's for everything a pointer event
-/// causes. Nothing allocates per step once the butterflies are made.
-///
-/// **Several screens** (the terrain's rects; the sketch has one window): where the sketch reads its window `W × H`,
-/// the port reads the screen in question, picked by area where the sketch picks a random point (so one screen is the
-/// sketch exactly, draw for draw). Real edges are the sketch's window edges; an edge two screens share is open; the
+/// Several screens: where the sketch reads its window, the port reads the screen in question, picked by area (one
+/// screen is the sketch draw for draw). Real edges are the window's edges; an edge two screens share is open; the
 /// space between two screens side by side (a gap) is never entered.
 public final class MeadowWorld {
     public let breeze: Breeze
     public let flowers: Flowers
     public private(set) var terrain: Terrain
     public private(set) var cell: CGSize
-    /// The director's settings, put right on every write.
     public var tuning: MeadowTuning
-    /// The most butterflies this scene holds with `areaCount` on: `MeadowTuning.areaCountLimit`, or this screen's
-    /// share of it when each screen of the desk is its own scene (`MeadowTuning.areaCountShares`; 0 once the 12 are
-    /// all placed on other screens). A new limit takes effect at the next `syncFlies`.
+    /// With `areaCount` on, the most this scene holds: 12, or this screen's share of the desk's 12 when each screen is
+    /// its own scene. Taken at the next `syncFlies`.
     public var countLimit: Int = MeadowTuning.areaCountLimit
-    /// With `areaCount` on: the most butterflies this scene may draw now, the ones leaving included (the desk's 12 less
-    /// what its other scenes draw; `MeadowSim.room`). Unset, 12. Newcomers wait for room, so the desk never draws more
-    /// than 12, also while a change is on its way. With `areaCount` off (the sketch) there is no such limit.
+    /// With `areaCount` on, the most this scene may draw now, leaving ones included (the desk's 12 less what its other
+    /// scenes draw). Newcomers wait for room. Unset, 12.
     public var room: (() -> Int)?
-    /// The app's speed setting: the pointer's real time per step is `OceanClock.step / speed` (the sketch's Slow motion).
+    /// The app's speed setting (the sketch's Slow motion).
     public var speed = 1.0
 
-    let simRandom: MeadowRandom
+    @_spi(Checks) public let simRandom: MeadowRandom
     let inputRandom: MeadowRandom
-    /// The stream drawing now (`rnd`, html:161): the meadow's, or the input's inside a pointer event.
+    /// The stream drawing now: the meadow's, or the input's inside a pointer event.
     var rng: MeadowRandom
 
-    /// The butterflies, in the order they joined.
+    /// In the order they joined.
     public internal(set) var flies: [Butterfly] = []
+    @_spi(Checks) public func setFlies(_ list: [Butterfly]) { flies = list }
     var flyId = 1
-    /// Pollen and sparks, at most `dustCapacity` (a grain past it is dropped).
+    /// At most `dustCapacity`; a grain past it is dropped.
     public private(set) var dust: [MeadowDust] = []
     static let dustCapacity = 2048
     var cursorCd = 0.0
     var answerAt = -1e9
 
-    // The pointer (the sketch's `ptr`, html:2683): where it is, where it came to rest, how long it has been still.
+    // The pointer: where it is, where it came to rest, how long it has been still.
     public private(set) var pointerX = 0.0, pointerY = 0.0
     public private(set) var pointerHas = false
     var pointerAX = 0.0, pointerAY = 0.0, pointerStill = 0.0
 
-    // The screens, as plain numbers.
     struct Screen {
         var minX: Double, minY: Double, w: Double, h: Double
         var maxX: Double { minX + w }
@@ -66,16 +60,13 @@ public final class MeadowWorld {
         var diag: Double { (w * w + h * h).squareRoot() }
     }
     var screens: [Screen] = []
-    /// The gaps between screens side by side (not touching, by the terrain's rule), as boxes: the one between two
-    /// screens, across the span where both are level. A point in one that no screen holds is in a gap.
+    /// The gaps between screens side by side, as boxes across the span where both are level.
     var gaps: [Screen] = []
-    var screenArea = 0.0
     var wallLength = 0.0
-    /// For each screen, the group it belongs to: screens joined by shared edges, so a butterfly can fly between them.
-    /// Screens in different groups have no way between them (a gap, or only a corner).
+    /// Each screen's group: screens joined by shared edges, with a way between them.
     var groupOf: [Int] = []
     var groupCount = 0
-    /// The terrain's real edges, the world's own copy (read every step by `signedOutside`).
+    /// The terrain's real edges, the world's own copy.
     var walls: [Terrain.Edge] = []
     var single: Bool { screens.count == 1 }
 
@@ -84,12 +75,10 @@ public final class MeadowWorld {
     var candWeight: [Double] = []
     var candFly: [Butterfly] = []
 
-    /// The meadow for `seed` on `terrain`: planted, its butterflies made and the opening moment set (the sketch's
-    /// `start`, html:3033–3038).
+    /// Planted, its butterflies made and the opening moment set.
     public init(terrain: Terrain, cell: CGSize, tuning: MeadowTuning = .director, seed: Int32,
                 countLimit: Int = MeadowTuning.areaCountLimit, room: (() -> Int)? = nil) {
-        let t = tuning
-        self.tuning = t
+        self.tuning = tuning
         self.countLimit = max(0, countLimit)
         self.room = room
         self.terrain = terrain
@@ -106,7 +95,7 @@ public final class MeadowWorld {
         candWeight.reserveCapacity(512)
         candFly.reserveCapacity(64)
         setScreens()
-        // Weak: the public `flowers` may outlive its world (then a touch, close or replant tells nobody).
+        // Weak: the public `flowers` may outlive its world.
         flowers.onTouched = { [weak self] id, x, y in
             guard let self else { return }
             for b in self.flies where b.flower == id && b.state == .nectar { self.takeOff(b, away: (x, y), escape: true) }
@@ -125,23 +114,14 @@ public final class MeadowWorld {
         openingMoment()
     }
 
-    deinit {
-        flowers.onTouched = nil
-        flowers.onClosing = nil
-        flowers.onReplanted = nil
-    }
-
     public var time: Double { breeze.time }
-    /// `S`: sketch points per point.
     @inline(__always) var S: Double { breeze.unit }
-    /// The cell width the meadow uses (`cw`).
-    @inline(__always) var cw: Double { MeadowTuning.Unit.cellWidth(Double(cell.width)) }
+    @inline(__always) var cw: Double { MeadowTuning.cellWidth(Double(cell.width)) }
 
-    /// Whether every screen of `t` is one the meadow can live on: at least 1 pt each way, its edges within
-    /// ±`Unit.coordinateLimit` (so nothing derived from it overflows), and real edges to come and go by. Otherwise the
-    /// meadow has no screen: its butterflies hold still and nothing is planted until a usable layout comes.
+    /// Every screen at least 1 pt each way, within ±1e7 pt, with real edges. Otherwise the meadow has no screen: the
+    /// butterflies hold still and nothing is planted until a usable layout comes.
     static func usable(_ t: Terrain) -> Bool {
-        let lim = MeadowTuning.Unit.coordinateLimit
+        let lim = MeadowTuning.coordinateLimit
         for r in t.rects {
             let x0 = Double(r.minX), y0 = Double(r.minY), w = Double(r.width), h = Double(r.height)
             guard x0.isFinite && y0.isFinite && w.isFinite && h.isFinite && w >= 1 && h >= 1 else { return false }
@@ -156,7 +136,6 @@ public final class MeadowWorld {
     private func setScreens() {
         screens = []
         gaps = []
-        screenArea = 0
         wallLength = 0
         groupOf = []
         groupCount = 0
@@ -164,7 +143,6 @@ public final class MeadowWorld {
         guard MeadowWorld.usable(terrain) else { return }
         screens = terrain.rects.map { r in Screen(minX: Double(r.minX), minY: Double(r.minY), w: Double(r.width), h: Double(r.height)) }
         walls = terrain.edges
-        screenArea = screens.reduce(0) { $0 + $1.w * $1.h }
         wallLength = terrain.edges.reduce(0) { $0 + $1.length }
         groupOf = [Int](repeating: -1, count: screens.count)
         for start in 0..<screens.count where groupOf[start] < 0 {
@@ -175,7 +153,7 @@ public final class MeadowWorld {
             }
             groupCount += 1
         }
-        // Facing sides closer than the terrain's touch are one shared edge (open); further apart, a gap.
+        // Facing sides closer than the terrain's touch share an edge; further apart, a gap.
         for a in screens {
             for b in screens {
                 if b.minX - a.maxX >= Terrain.touch {
@@ -190,27 +168,15 @@ public final class MeadowWorld {
         }
     }
 
-    // ── the screens (the sketch's W × H, per screen) ──
-
-    /// A screen picked in proportion to its area: one draw, none with one screen (so one screen is the sketch).
-    func screenByArea() -> Int {
+    /// A screen by area, of group `g` if given: one draw, none with one screen.
+    func screenByArea(inGroup g: Int? = nil) -> Int {
         if screens.count <= 1 { return 0 }
-        var u = rng.unit() * screenArea
-        for (i, s) in screens.enumerated() {
-            u -= s.w * s.h
-            if u < 0 { return i }
-        }
-        return screens.count - 1
-    }
-
-    /// A screen of group `g` picked in proportion to its area (one draw); any screen when `g` is nil.
-    func screenByArea(inGroup g: Int?) -> Int {
-        guard let g, groupCount > 1 else { return screenByArea() }
+        let any = g == nil || groupCount <= 1
         var area = 0.0
-        for (i, s) in screens.enumerated() where groupOf[i] == g { area += s.w * s.h }
+        for (i, s) in screens.enumerated() where any || groupOf[i] == g { area += s.w * s.h }
         var u = rng.unit() * area
         var last = 0
-        for (i, s) in screens.enumerated() where groupOf[i] == g {
+        for (i, s) in screens.enumerated() where any || groupOf[i] == g {
             last = i
             u -= s.w * s.h
             if u < 0 { return i }
@@ -234,31 +200,20 @@ public final class MeadowWorld {
         return false
     }
 
-    /// In a gap: off every screen, between two screens side by side (one on each side of it, both level with it,
-    /// further apart than the terrain's touch).
-    func inGap(_ x: Double, _ y: Double) -> Bool {
+    /// Off every screen, between two screens side by side.
+    @_spi(Checks) public func inGap(_ x: Double, _ y: Double) -> Bool {
         if gaps.isEmpty { return false }
         var inside = false
         for g in gaps where x >= g.minX && x <= g.maxX && y >= g.minY && y <= g.maxY { inside = true; break }
         return inside && !onScreens(x, y)
     }
 
-    /// The part of the segment a → b (as t in 0…1) inside the closed box, or nil (Liang–Barsky).
     @inline(__always) static func clip(_ ax: Double, _ ay: Double, _ dx: Double, _ dy: Double, _ s: Screen) -> (Double, Double)? {
-        var t0 = 0.0, t1 = 1.0
-        @inline(__always) func side(_ p: Double, _ q: Double) -> Bool {
-            if p == 0 { return q >= 0 }
-            let t: Double = q / p
-            if p < 0 { if t > t1 { return false }; if t > t0 { t0 = t } } else { if t < t0 { return false }; if t < t1 { t1 = t } }
-            return true
-        }
-        guard side(-dx, ax - s.minX), side(dx, s.maxX - ax), side(-dy, ay - s.minY), side(dy, s.maxY - ay), t0 <= t1 else { return nil }
-        return (t0, t1)
+        meadowClip(ax, ay, dx, dy, s.minX, s.minY, s.maxX, s.maxY)
     }
 
-    /// Whether the screens together cover the segment a → b from t0 to t1. A piece of no length (a segment that only
-    /// touches a box, as at an exact corner where the gap between two screens is a line) is covered only if its
-    /// point is on a screen.
+    /// Whether the screens together cover the segment a → b from t0 to t1 (a piece of no length only if its point is on
+    /// a screen).
     func covered(_ ax: Double, _ ay: Double, _ dx: Double, _ dy: Double, _ t0: Double, _ t1: Double) -> Bool {
         if t1 - t0 <= 1e-12 {
             let px: Double = ax + dx * t0, py: Double = ay + dy * t0
@@ -276,7 +231,7 @@ public final class MeadowWorld {
         return cur >= t1 - 1e-12
     }
 
-    /// Whether any point of the segment a → b is in a gap (exact: each gap box clipped, less what the screens cover).
+    /// Whether any point of the segment a → b is in a gap.
     public func segmentEntersGap(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) -> Bool {
         if gaps.isEmpty { return false }
         let dx: Double = bx - ax, dy: Double = by - ay
@@ -288,15 +243,13 @@ public final class MeadowWorld {
         return false
     }
 
-    /// Whether the straight way from a to b stays on the screens (exact; Web's `wanderGoal` asks the same).
+    /// Whether the straight way from a to b stays on the screens.
     public func wayOpen(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) -> Bool {
         guard !screens.isEmpty else { return false }
         return covered(ax, ay, bx - ax, by - ay, 0, 1)
     }
 
     /// Moves `b` to (nx, ny), never into a gap: the whole way, else along x only, else along y only, else it stays.
-    /// One already in a gap (it can't be, but if it were) moves freely and the edge steer takes it out. One screen:
-    /// it just moves (the sketch).
     @inline(__always) func move(_ b: Butterfly, _ nx: Double, _ ny: Double) {
         if gaps.isEmpty || !segmentEntersGap(b.x, b.y, nx, ny) || inGap(b.x, b.y) { b.x = nx; b.y = ny }
         else if !segmentEntersGap(b.x, b.y, nx, b.y) { b.x = nx }
@@ -313,14 +266,11 @@ public final class MeadowWorld {
         return best
     }
 
-    /// The terrain's signed distance (`Terrain.signedOutside`: positive off the screens, minus the distance to the
-    /// nearest real edge on them), the same numbers, without building an array (it runs every step for entrants).
-    /// It reads only the world's own copies (`screens`, `walls`): no copy of the terrain, no closure, no generic call.
-    func signedOutside(_ x: Double, _ y: Double) -> Double {
+    /// `Terrain.signedOutside` on the world's own copies, without allocating (it runs every step for entrants).
+    @_spi(Checks) public func signedOutside(_ x: Double, _ y: Double) -> Double {
         let p = SIMD2(x, y)
         if screens.isEmpty { return terrain.signedOutside(p) }
         if !onScreens(x, y) {
-            // The nearest point on the nearest screen (`Terrain.nearestInside`: the first screen at the least distance).
             var k = 0
             var bestD = Double.infinity
             for (i, s) in screens.enumerated() {
@@ -341,24 +291,18 @@ public final class MeadowWorld {
         return best == .infinity ? -0.0 : -best
     }
 
-    // ── sizes (html:1296–1313) ──
-
-    /// `boldOf` (html:1296).
-    @inline(__always) func bold(_ b: Butterfly) -> Double { 1 + b.boldU * 0.4 * MeadowTuning.boldness }
-    /// `spanRef` (html:1298): the wingspan the flight's distances use, pt.
+    @inline(__always) func bold(_ b: Butterfly) -> Double { 1 + b.boldU * 0.4 }
+    /// The wingspan the flight's distances use, pt.
     @inline(__always) func spanRef(_ b: Butterfly) -> Double { b.sp.span * 13 * S * b.size * 0.6 }
-    /// `depthScale` (html:2016).
-    @inline(__always) public func depthScale(_ z: Double) -> Double {
-        let lo = MeadowTuning.sizeLow, hi = max(MeadowTuning.sizeLow, MeadowTuning.sizeHigh)
-        return lo * pow(hi / lo, z)
-    }
-    /// `drawReach` (html:1300).
+    /// 0.75 on the ground to 1.4 at the top.
+    @inline(__always) public func depthScale(_ z: Double) -> Double { 0.75 * pow(1.4 / 0.75, z) }
+
     func drawReach(_ b: Butterfly) -> Double {
         let span: Double = b.sp.span * 13 * S * b.size * depthScale(b.z)
         return span * 0.5 * 1.15 + 2 * cw
     }
 
-    /// `footprint` (html:1303–1308): left, right, up, down of what it draws, wings and shadow, at height z.
+    /// Left, right, up, down of what it draws, wings and shadow, at height z.
     func footprint(_ b: Butterfly, _ z: Double) -> (l: Double, r: Double, u: Double, d: Double) {
         let base: Double = b.sp.span * 13 * S * b.size
         let r: Double = base * depthScale(z) * 0.5 * 1.15 + 2 * cw
@@ -369,7 +313,7 @@ public final class MeadowWorld {
         return (max(r, sr - sx), max(r, sx + sr), max(r, sr - sy), max(r, sy + sr))
     }
 
-    /// `outOfSight` (html:1310–1313): nothing it draws is on any screen.
+    /// Nothing it draws is on any screen.
     func outOfSight(_ b: Butterfly) -> Bool {
         let f = footprint(b, b.z)
         for s in screens where b.x + f.r >= s.minX && b.x - f.l <= s.maxX && b.y + f.d >= s.minY && b.y - f.u <= s.maxY {
@@ -378,11 +322,8 @@ public final class MeadowWorld {
         return true
     }
 
-    // ── making them (html:1316–1446) ──
-
-    /// `makeFly(kind, mode)` (html:1316–1342), drawing in the sketch's order. `group`: on screen at load, put it on a
-    /// screen of that group (several screens with no way between them; see `syncFlies`).
-    func makeFly(_ kind: ButterflyKind, edge: Bool, group: Int? = nil) -> Butterfly {
+    /// `group`: at load, on a screen of that group.
+    @_spi(Checks) public func makeFly(_ kind: ButterflyKind, edge: Bool, group: Int? = nil) -> Butterfly {
         let b = Butterfly(id: flyId, kind: kind)
         flyId += 1
         let sp = b.sp
@@ -432,10 +373,9 @@ public final class MeadowWorld {
         return b
     }
 
-    /// `enterFromEdge` (html:1346–1365): from a real edge, picked by length, 0.15–0.85 along it, just out of sight,
-    /// heading inward ± 0.6 rad at cruise; the best of 6 for room from the others. Several screens: a spot counts
-    /// only if it is off the screens, not in a gap and its way in to the edge crosses no gap (up to 48 draws for 6
-    /// such spots); with none, it comes in over the left edge of the leftmost screen, which always faces open space.
+    /// From a real edge picked by length, 0.15–0.85 along it, just out of sight, heading inward ± 0.6 rad; the best of
+    /// 6 for room. Several screens: only spots off the screens, not in a gap, with a way in that crosses none (up to 48
+    /// draws); with none, over the leftmost screen's left edge.
     func enterFromEdge(_ b: Butterfly) {
         let out: Double = drawReach(b) + 20 * S
         var best = (x: 0.0, y: 0.0, a: 0.0)
@@ -494,8 +434,8 @@ public final class MeadowWorld {
         b.entering = true
     }
 
-    /// `sendAway` (html:1368–1373): out through the nearest real edge, gone once out of sight.
-    func sendAway(_ b: Butterfly) {
+    /// Out through the nearest real edge, gone once out of sight.
+    @_spi(Checks) public func sendAway(_ b: Butterfly) {
         if b.leaving { return }
         if b.landed { takeOff(b) } else { releaseFlower(b); b.state = .fly; b.goal = .none; b.spiral = nil }
         b.leaving = true
@@ -503,9 +443,8 @@ public final class MeadowWorld {
         aimAtExit(b)
     }
 
-    /// `aimAtExit` (html:1374–1380): well past the nearest real edge. Several screens: the nearest real edge whose
-    /// point well past it is off the desk (on no screen, in no gap, out of sight of every screen) and reached by a
-    /// way that crosses no gap; failing that, any such point; failing that, past the leftmost screen's left edge.
+    /// Well past the nearest real edge. Several screens: the nearest whose point past it is off the desk and reached
+    /// without crossing a gap; failing that, any such point; failing that, past the leftmost screen's left edge.
     func aimAtExit(_ b: Butterfly) {
         guard !screens.isEmpty else { return }
         let f1 = footprint(b, 1), f0 = footprint(b, 0)
@@ -546,9 +485,7 @@ public final class MeadowWorld {
         b.wy = clamp(b.y, left.minY, left.maxY)
     }
 
-    /// The count on the meadow (`wantedCount`, html:1382; the director's settings have area scaling off). With
-    /// `areaCount` on, each screen counts by its own area (`MeadowTuning.areaCount`) and the scene holds their sum,
-    /// at most `countLimit` (12 across all its screens, or this screen's share of the desk's 12).
+    /// With `areaCount` on, each screen counts by its area and the scene holds the sum, at most `countLimit`.
     var wantedCount: Int {
         guard tuning.areaCount, !screens.isEmpty else { return tuning.count }
         var n = 0
@@ -570,8 +507,7 @@ public final class MeadowWorld {
         return active < wantedCount
     }
 
-    /// For a held frame (`MeadowSim.settle`): takes out every butterfly still on its way out or not yet in (waiting,
-    /// or coming in off the screens). Whether there were any. Only with `areaCount` on (the app).
+    /// For a held frame: takes out every butterfly leaving or not yet in. Whether there were any.
     func dropInTransit() -> Bool {
         guard tuning.areaCount, !screens.isEmpty else { return false }
         var any = false
@@ -583,18 +519,22 @@ public final class MeadowWorld {
         return any
     }
 
-    /// For a held frame: the line-up made up at once, on the screens, as at a fresh start (`syncFlies(initial:)`),
-    /// within the room the desk has. Only with `areaCount` on (the app).
+    /// For a held frame: the line-up made up at once, on the screens, within the desk's room.
     func fillAtOnce() {
         guard tuning.areaCount, !screens.isEmpty else { return }
-        let prev = rng
-        rng = inputRandom
-        defer { rng = prev }
-        syncFlies(initial: true)
+        onInput { syncFlies(initial: true) }
     }
 
-    /// `syncFlies(initial)` (html:1386–1446): keeps the number to the setting and the species mix even. At load they
-    /// start on screen; later, newcomers fly in from a real edge and spare ones leave through the nearest.
+    /// Runs `body` on the input stream.
+    @inline(__always) func onInput(_ body: () -> Void) {
+        let prev = rng
+        rng = inputRandom
+        body()
+        rng = prev
+    }
+
+    /// Keeps the number to the setting and the species mix even. At load they start on screen; later newcomers fly in
+    /// from a real edge and spare ones leave through the nearest.
     public func syncFlies(initial: Bool = false) {
         let on = ButterflyKind.allCases.filter { tuning.species[$0.rawValue] }
         if initial { flies.removeAll { !on.contains($0.kind) } }
@@ -661,8 +601,7 @@ public final class MeadowWorld {
         while active.count < want {
             var order = on
             rng.shuffle(&order)
-            // The app's fresh line-up takes the species in order, the odd places to the first, as the preset says
-            // (`MeadowLineUp.shares`: Mixed's 7 is 2, 2, 2, 1); the sketch's draws them at random.
+            // The app's fresh line-up takes the species in order (Mixed's 7 is 2, 2, 2, 1).
             if initial && tuning.areaCount { order = on }
             var best = order[0]
             var bc = Int.max
@@ -676,10 +615,9 @@ public final class MeadowWorld {
                 active.append(back)
                 continue
             }
-            // No room on the desk (others still leaving): the rest come once there is (`step`).
+            // No room on the desk: the rest come once there is.
             if flies.count >= limit { break }
-            // At load on screens with no way between them: once only as many are left to make as groups still
-            // empty, each goes to an empty group (the largest first), so no screen group starts without butterflies.
+            // At load, no screen group starts without butterflies.
             var group: Int? = nil
             if initial && groupCount > 1 { group = emptyGroup(left: want - active.count, among: active) }
             let b = makeFly(best, edge: !initial, group: group)
@@ -713,23 +651,15 @@ public final class MeadowWorld {
         return empty > 0 && empty >= left ? pick : nil
     }
 
-    // ── layout ──
-
-    /// The screens or the cell changed (the sketch's `resize`, html:3076–3083, on the input stream): a pointer off
-    /// the screens has gone; a landed one off them takes off; the flowers follow their relayout rules (m1). The
-    /// port's rules for screens that come and go, so everyone stays on a screen:
-    /// - one that was on a screen and no longer is (its screen went, moved or shrank), or is more than a quarter span
-    ///   off the screens, or in a gap, is put at the nearest point on a screen;
-    /// - one waiting to come in, or coming in and still off the screens, comes in again from a real edge of the new
-    ///   screens; one leaving is taken out of a gap, or put on a screen if its screen went from under it, and aims at
-    ///   an exit of the new screens;
-    /// - a waypoint off the new screens, or whose way crosses off them, and a bask spot off them, are chosen again;
-    ///   an approach whose way to its target now crosses a gap is given up.
-    /// With no usable screen the flowers close (their terrain is empty) and the butterflies hold still.
+    /// The screens or the cell changed (on the input stream). So everyone stays on a screen: one that was on a screen
+    /// and no longer is, or is over a quarter span off them, or in a gap, goes to the nearest point on one; one not yet
+    /// in comes in again; one leaving aims at an exit of the new screens; waypoints and bask spots off them are chosen
+    /// again; an approach whose way now crosses a gap is given up. With no usable screen the butterflies hold still.
     public func layout(terrain new: Terrain, cell: CGSize) {
-        let prev = rng
-        rng = inputRandom
-        defer { rng = prev }
+        onInput { relayout(new, cell) }
+    }
+
+    private func relayout(_ new: Terrain, _ cell: CGSize) {
         let old = screens
         terrain = new
         self.cell = cell
@@ -771,7 +701,6 @@ public final class MeadowWorld {
                 pickWaypoint(b)
             }
             if b.state == .approach && b.goal == .bask && !onScreens(b.gx, b.gy) { leaveFlower(b) }
-            // An approach whose way to its bloom, bask spot or pointer now crosses a gap is given up.
             if b.state == .approach && !gaps.isEmpty {
                 let (tx, ty) = target(b)
                 if segmentEntersGap(b.x, b.y, tx, ty) {
@@ -779,14 +708,11 @@ public final class MeadowWorld {
                 }
             }
         }
-        if flies.isEmpty { syncFlies(initial: true) } else if tuning.areaCount { syncFlies() }   // html:3082
+        if flies.isEmpty { syncFlies(initial: true) } else if tuning.areaCount { syncFlies() }
     }
 
-    // ── the pointer (html:2683–2710), on the input stream ──
-
-    /// The pointer is at (x, y) (a move or a drag): the air is stirred along its way by the next step; a move of more
-    /// than 2.5 pt from where it came to rest sends off the one on it and restarts the still time, and so does any
-    /// move off the screens while one is coming to it or on it (the pointer has left the meadow).
+    /// A move or a drag: a move over 2.5 pt from where it came to rest, or off the screens while one answers it, sends
+    /// off the one on it and restarts the still time.
     public func pointerMoved(x: Double, y: Double) {
         guard x.isFinite && y.isFinite else { return }
         breeze.pointerMoved(x: x, y: y)
@@ -798,10 +724,7 @@ public final class MeadowWorld {
         if movedAway || (!screens.isEmpty && !onScreens(x, y) && answeringPointer()) {
             pointerAX = x
             pointerAY = y
-            let prev = rng
-            rng = inputRandom
-            pointerMovedAway(x, y)
-            rng = prev
+            onInput { pointerMovedAway(x, y) }
         }
     }
 
@@ -811,34 +734,27 @@ public final class MeadowWorld {
         return false
     }
 
-    /// The pointer left the meadow (`pointerleave` → `pointerGone`, html:2710).
     public func pointerLeft() {
         breeze.pointerLeft()
-        let prev = rng
-        rng = inputRandom
-        pointerGone()
-        rng = prev
+        onInput { pointerGone() }
     }
 
-    /// A click (the app's mouse-down; the sketch's click on release, html:2701–2706): not holding still, and on the
-    /// meadow it touches a bloom or blooms one, which may call one butterfly. Off the screens: nothing.
+    /// A click (the app's mouse-down): touches a bloom or blooms one, which may call one butterfly.
     public func pointerDown(x: Double, y: Double) {
         guard x.isFinite && y.isFinite, onScreens(x, y) else { return }
         pointerMoved(x: x, y: y)
-        let prev = rng
-        rng = inputRandom
-        defer { rng = prev }
-        pointerMovedAway(x, y)
-        clickAt(x, y)
+        onInput {
+            pointerMovedAway(x, y)
+            clickAt(x, y)
+        }
     }
 
-    /// `clickAt` (html:890–921): the flowers' part, then a fresh bloom may call the nearest travelling butterfly
-    /// (7 in 10), one at a time and not within `answerGap` of the last.
+    /// A fresh bloom may call the nearest travelling butterfly (7 in 10), one at a time, 5 s apart.
     func clickAt(_ x: Double, _ y: Double) {
         let r = flowers.click(x: x, y: y, rng: rng)
         guard case .bloomed(let id, _) = r else { return }
         for b in flies where b.called && b.state == .approach { return }
-        if time - answerAt < MeadowTuning.answerGap { return }
+        if time - answerAt < 5 { return }
         var best: Butterfly? = nil
         var bd = 1e9
         for b in flies where b.state == .fly && !b.leaving && !b.entering && b.wait <= 0 {
@@ -854,7 +770,7 @@ public final class MeadowWorld {
         }
     }
 
-    /// `pointerMoved` (html:1928–1934): the one on the pointer bursts away; one on its way gives up.
+    /// The one on the pointer bursts away; one on its way gives up.
     func pointerMovedAway(_ x: Double, _ y: Double) {
         pointerStill = 0
         for b in flies {
@@ -863,7 +779,6 @@ public final class MeadowWorld {
         }
     }
 
-    /// `giveUpCursor` (html:1936).
     func giveUpCursor(_ b: Butterfly) {
         b.state = .fly
         b.goal = .none
@@ -874,17 +789,13 @@ public final class MeadowWorld {
         cursorCd = 3
     }
 
-    /// `pointerGone` (html:1939–1942).
     func pointerGone() {
         pointerHas = false
         pointerStill = 0
         for b in flies where b.goal == .cursor && b.state != .cursor { giveUpCursor(b) }
     }
 
-    // ── stepping (html:1998–2009) ──
-
-    /// One step of exactly `OceanClock.step` (any other is refused): the air, the pointer's still time, the
-    /// flowers, every butterfly, the pollen.
+    /// The air, the pointer's still time, the flowers, every butterfly, the pollen.
     public func step(_ dt: Double = OceanClock.step) {
         guard dt == OceanClock.step else { return }
         rng = simRandom
@@ -898,13 +809,11 @@ public final class MeadowWorld {
         flowers.takeSparks { s in
             self.addDust(MeadowDust(x: s.x, y: s.y, vx: s.vx, vy: s.vy, life: s.life, max: s.max, spark: true))
         }
-        // With no screen (a broken layout) the butterflies hold still until there is one.
         if !screens.isEmpty { for b in flies { stepFly(b, dt) } }
         var anyDead = false
         for b in flies where b.dead { anyDead = true; releaseFlower(b) }
         if anyDead { flies.removeAll { $0.dead } }
-        // With `areaCount` on (the app): newcomers that waited for room on the desk come in once there is. The
-        // shortage first: the desk's room is asked only while some are waiting.
+        // Newcomers that waited for room come in once there is (the desk's room asked only while some wait).
         if tuning.areaCount && !screens.isEmpty && shortOfCount && flies.count < drawLimit { syncFlies() }
         stepDust(dt)
     }
@@ -913,7 +822,6 @@ public final class MeadowWorld {
         if dust.count < MeadowWorld.dustCapacity { dust.append(d) }
     }
 
-    /// `stepDust` (html:1974–1981).
     func stepDust(_ dt: Double) {
         var n = 0
         let k: Double = min(1, 1.5 * dt)
@@ -932,16 +840,13 @@ public final class MeadowWorld {
         if n < dust.count { dust.removeLast(dust.count - n) }
     }
 
-    // ── flowers and butterflies ──
-
-    /// `releaseFlower` (html:1448).
-    func releaseFlower(_ b: Butterfly) {
+    @_spi(Checks) public func releaseFlower(_ b: Butterfly) {
         if b.flower != 0, let i = flowers.index(of: b.flower), flowers.all[i].busy == b.id { flowers.setBusy(id: b.flower, by: 0) }
         b.flower = 0
         b.called = false
     }
 
-    /// `leaveFlower` (html:951–954): a landed one takes off, one on its way turns away.
+    /// A landed one takes off, one on its way turns away.
     func leaveFlower(_ b: Butterfly) {
         if b.landed { takeOff(b); return }
         releaseFlower(b)
@@ -949,14 +854,12 @@ public final class MeadowWorld {
         b.goal = .none
         b.tag = 0
         b.circleT = 0
-        b.called = false
         pickWaypoint(b)
     }
 
-    /// `goToFlower` (html:1496), `f` an index into `flowers.all`.
-    func goToFlower(_ b: Butterfly, _ f: Int) {
+    /// `f` is an index into `flowers.all`.
+    @_spi(Checks) public func goToFlower(_ b: Butterfly, _ f: Int) {
         releaseFlower(b)
-        b.called = false
         b.state = .approach
         b.goal = .nectar
         let id = flowers.all[f].id
@@ -968,7 +871,6 @@ public final class MeadowWorld {
         b.circleT = 0
     }
 
-    /// `target` (html:1525–1529).
     func target(_ b: Butterfly) -> (Double, Double) {
         if b.goal == .cursor { return cursorSpot(b) }
         if b.flower != 0, let i = flowers.index(of: b.flower) {
@@ -978,8 +880,7 @@ public final class MeadowWorld {
         return (b.gx, b.gy)
     }
 
-    /// `cursorSpot` (html:1516–1523): the proboscis at the pointer, the body behind it, held on the pointer's screen
-    /// so its whole body stays on it.
+    /// The proboscis at the pointer, the body behind it, held on the pointer's screen.
     func cursorSpot(_ b: Butterfly) -> (Double, Double) {
         guard !screens.isEmpty else { return (b.x, b.y) }
         let hh: Double = b.sp.span * 13 * S * b.size * depthScale(b.z) * b.sp.aspect / 2
@@ -991,14 +892,23 @@ public final class MeadowWorld {
         let y: Double = clamp(pointerY - sin(b.heading) * off, s.minY + my, s.maxY - my)
         return (x, y)
     }
-
-    /// `nodFlower` (html:1532–1536).
-    func nodFlower(_ id: Int, _ hx: Double, _ hy: Double, _ b: Butterfly, _ k: Double) {
-        flowers.nod(id: id, dx: hx, dy: hy, size: b.size, k: k)
-    }
 }
 
-/// The light, from the top-left a little above (html:989–990).
+/// The part of the segment from (ax, ay) along (dx, dy), as t in 0…1, inside the closed box, or nil (Liang–Barsky).
+@inline(__always) func meadowClip(_ ax: Double, _ ay: Double, _ dx: Double, _ dy: Double,
+                                  _ minX: Double, _ minY: Double, _ maxX: Double, _ maxY: Double) -> (Double, Double)? {
+    var t0 = 0.0, t1 = 1.0
+    @inline(__always) func side(_ p: Double, _ q: Double) -> Bool {
+        if p == 0 { return q >= 0 }
+        let t: Double = q / p
+        if p < 0 { if t > t1 { return false }; if t > t0 { t0 = t } } else { if t < t0 { return false }; if t < t1 { t1 = t } }
+        return true
+    }
+    guard side(-dx, ax - minX), side(dx, maxX - ax), side(-dy, ay - minY), side(dy, maxY - ay), t0 <= t1 else { return nil }
+    return (t0, t1)
+}
+
+/// The light, from the top-left a little above.
 public enum MeadowLight {
     public static let x = -0.42, y = -0.58, z = 0.70
     public static let angle = atan2(-0.58, -0.42)

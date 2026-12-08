@@ -1,13 +1,11 @@
 import Foundation
 
-// Where the butterflies go and what they choose, ported from the sketch (`pickWaypoint`, `pickFlower`, `chooseNext`,
-// `stepPointer`, `openingMoment`; html:1452–1513, 1906–1926, 1946–1972). `html:N` is a line of
-// `Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869.
+// Where the butterflies go and what they choose (Tools/meadow-sketch/meadow.html: `pickWaypoint`, `pickFlower`,
+// `chooseNext`, `stepPointer`, `openingMoment`).
 
 extension MeadowWorld {
-    /// `pickWaypoint` (html:1452–1467): the best of 9 random points for being far from here, away from the others
-    /// and their goals, and roughly ahead; a waypoint lasts 4–9 s. Several screens: each point on a screen picked by
-    /// area, kept only if the straight way there stays on the screens (Web's `wanderGoal`), else one on its own screen.
+    /// The best of 9 random points for being far from here, away from the others and their goals, and roughly ahead,
+    /// for 4–9 s. Several screens: a point counts only if the straight way there stays on the screens.
     func pickWaypoint(_ b: Butterfly) {
         guard !screens.isEmpty else { return }
         if b.leaving { aimAtExit(b); b.wpLeft = 1e9; return }
@@ -44,13 +42,13 @@ extension MeadowWorld {
         b.wpLeft = rng.range(4, 9)
     }
 
-    /// `pickFlower` (html:1471–1490): a flower it can sense, within `sense` wingspans and not behind it, weighted by
-    /// the species' favourites and by room from the others. Returns its index in `flowers.all`.
+    /// A flower within 12 wingspans and not behind it, weighted by the species' favourites and by room from the others:
+    /// its index in `flowers.all`.
     func pickFlower(_ b: Butterfly) -> Int? {
         guard !screens.isEmpty else { return nil }
         let diag = screens[screen(near: b.x, b.y)].diag
         let sr = spanRef(b)
-        let range: Double = MeadowTuning.sense * sr
+        let range: Double = 12 * sr
         let hx = cos(b.heading), hy = sin(b.heading)
         var tot = 0.0
         candFlower.removeAll(keepingCapacity: true)
@@ -80,22 +78,16 @@ extension MeadowWorld {
         return candFlower[candFlower.count - 1]
     }
 
-    /// `visitChance`, `baskChance` (html:1493–1494).
-    func visitChance(_ b: Butterfly) -> Double {
-        MeadowTuning.visits * (MeadowTuning.hunger > 0.005 ? clamp(0.2 + 1.6 * (1 - b.energy), 0.2, 1.8) : 1)
-    }
-    func baskChance(_ b: Butterfly) -> Double {
-        MeadowTuning.bask * (MeadowTuning.warmth > 0.005 ? clamp(0.45 + 1.4 * (1 - b.warmth), 0.45, 1.8) : 1)
-    }
-
-    /// `chooseNext` (html:1498–1513): on arrival, a flower visit, a bask on open ground, or travel on.
+    /// On arrival: a flower visit, a bask on open ground, or travel on.
     func chooseNext(_ b: Butterfly) {
         releaseFlower(b)
         guard !screens.isEmpty else { return }
-        let u = rng.unit(), pv = clamp(visitChance(b), 0, 1)
+        let visit: Double = 0.35 * clamp(0.2 + 1.6 * (1 - b.energy), 0.2, 1.8)
+        let bask: Double = 0.2 * clamp(0.45 + 1.4 * (1 - b.warmth), 0.45, 1.8)
+        let u = rng.unit(), pv = clamp(visit, 0, 1)
         if u < pv {
             if let f = pickFlower(b) { goToFlower(b, f); return }
-        } else if u < pv + baskChance(b) * (1 - pv) {
+        } else if u < pv + bask * (1 - pv) {
             b.state = .approach
             b.goal = .bask
             b.flower = 0
@@ -124,14 +116,13 @@ extension MeadowWorld {
         pickWaypoint(b)
     }
 
-    /// `stepPointer` (html:1906–1926): hold the pointer still and one comes, weighted by species and nearness, and
-    /// spirals in.
+    /// Hold the pointer still for 3 s and one comes, weighted by species and nearness, and spirals in.
     func stepPointer(_ dt: Double) {
         cursorCd -= dt
         // A pointer off the screens (in a gap, say) is never landed on.
         if !pointerHas || screens.isEmpty || !onScreens(pointerX, pointerY) { pointerStill = 0; return }
         pointerStill += dt
-        if !tuning.cursorLand || pointerStill < MeadowTuning.holdTime || cursorCd > 0 { return }
+        if !tuning.cursorLand || pointerStill < 3 || cursorCd > 0 { return }
         for b in flies where b.goal == .cursor || b.state == .cursor { return }
         let diag = screens[screen(near: pointerX, pointerY)].diag
         var tot = 0.0
@@ -168,9 +159,8 @@ extension MeadowWorld {
         cursorCd = 2
     }
 
-    /// `openingMoment` (html:1946–1972): one already nectaring, one basking, one about to land on a flower, the
-    /// rest flying. On screens with no way between them, each stays in its own group of screens (so the spread
-    /// `syncFlies` made at load holds).
+    /// One already nectaring, one basking, one about to land on a flower, the rest flying, each in its own group of
+    /// screens.
     func openingMoment() {
         var fl = flies
         rng.shuffle(&fl)
@@ -257,48 +247,6 @@ extension MeadowWorld {
                 come.tag = 1
                 come.zs = 0.3
                 come.z = 0.3
-            }
-        }
-    }
-}
-
-// ── the sketch's sheets (a development aid, html:3055–3070) ──
-
-extension MeadowWorld {
-    public enum Sheet: String, Sendable { case flowers, flies }
-
-    /// `?sheet=flowers`: one bloom of each kind, grown, at the sketch's places; `?sheet=flies`: each species at four
-    /// wing phases, at height `z`. Draws on the meadow's stream after the opening, as the sketch does. One screen.
-    public func showSheet(_ sheet: Sheet, z: Double = 0.5) {
-        guard let s = screens.first else { return }
-        let W = s.w, H = s.h
-        rng = simRandom
-        flies.removeAll()
-        flowers.showOnly([])
-        switch sheet {
-        case .flowers:
-            var list: [Flower] = []
-            for (i, k) in FlowerKind.allCases.enumerated() {
-                let x: Double = s.minX + W * (0.14 + 0.24 * Double(i % 4)), y: Double = s.minY + H * (i < 4 ? 0.28 : 0.72)
-                var f = flowers.make(k, x: x, y: y, grown: true, rng: simRandom)
-                f.radius = k.spec.r * S * MeadowTuning.flowerSize * 1.05
-                list.append(f)
-            }
-            flowers.showOnly(list)
-        case .flies:
-            let phases: [Double] = [0, 1.2, 2.2, 3.4]
-            for (j, k) in ButterflyKind.allCases.enumerated() {
-                for (i, ph) in phases.enumerated() {
-                    let b = makeFly(k, edge: false)
-                    b.x = s.minX + W * (0.13 + 0.25 * Double(i))
-                    b.y = s.minY + H * (0.13 + 0.245 * Double(j))
-                    b.heading = -Double.pi / 2 + (j % 2 == 1 ? 0.5 : -0.3)
-                    b.phase = ph
-                    b.stroke = b.sp.mid + b.sp.amp * cos(ph)
-                    b.z = z
-                    b.zs = z
-                    flies.append(b)
-                }
             }
         }
     }
