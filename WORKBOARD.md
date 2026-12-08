@@ -114,7 +114,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      or paint to a worker would race pointer, relayout and settings writes.
      Fix round: lean-l2 @ 6b864dc (findings 1-4 fixed, each break shown; old Meadow checks deleted after their
      guards were carried forward; Meadow 5,540, 290 over the fallback, reasons per file; Meadow checks 3,110 → 1,704
-     against ~1,170, the carried guards ~+350). Pushed; CI-only draft PR #12. Manager rerun running.
+     against ~1,170, the carried guards ~+350). Pushed; CI-only draft PR #12. Manager rerun at 6b864dc: golden full identical; 331 checks GPU, 308 without (old Meadow checks merged); selftest 0 failed.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
