@@ -220,7 +220,7 @@ enum WhatsNewCard {
         DispatchQueue.main.asyncAfter(deadline: .now() + drawnCheckDelay) { [weak session] in
             guard let session, current === session, !session.isClosing else { return }
             let png: URL? = Launch.testFolder.flatMap { (f: URL) -> URL? in
-                Launch.confined(f.appendingPathComponent("card-drawn.png"), to: f)
+                EnergyTestFolder.confined(f.appendingPathComponent("card-drawn.png"), to: f)
             }
             guard let d = session.measureDrawn(savingTo: png) else {
                 Log.write("energy-card: no image of the card to measure")

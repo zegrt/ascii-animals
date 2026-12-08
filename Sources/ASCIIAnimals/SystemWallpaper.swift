@@ -54,7 +54,7 @@ final class SystemWallpaper {
     }
 
     /// Debounced: looks changes come in bursts (sliders, appearance switches).
-    func scheduleApply(settings: Settings, systemIsDark: Bool, accent: SIMD3<Float>, delay: TimeInterval = 2) {
+    func scheduleApply(settings: Settings, systemIsDark: Bool, accent: SIMD3<Float>, delay: TimeInterval) {
         guard !uninstalling else { return }
         pending?.cancel()
         let item = DispatchWorkItem { [weak self] in self?.apply(settings: settings, systemIsDark: systemIsDark, accent: accent) }

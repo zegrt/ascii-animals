@@ -78,9 +78,6 @@ enum Presets {
 
     // MARK: Butterflies
 
-    /// The Meadow's line-ups live with the settings (`MeadowLineUp.all`), where the checks can see them.
-    static var meadowPresets: [MeadowLineUp] { MeadowLineUp.all }
-
     static func title(_ k: ButterflyKind) -> String {
         switch k {
         case .monarch: return "Monarch"

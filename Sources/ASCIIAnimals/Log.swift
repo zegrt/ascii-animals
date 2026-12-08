@@ -1,11 +1,9 @@
 import Foundation
 import OceanKit
 
-/// A small rolling log at ~/Library/Logs/ASCII Animals/ascii-animals.log
-/// (512 KB, one backup). It stays on this Mac; Report a Problem includes
-/// its last entries only when the user asks, and only entries this version wrote: its first start deletes an older
-/// log and begins a fresh one (`LogFile.start`), once. The energy-test copy keeps its log in its own folder under the
-/// checkout's `build/energy-test/app` (`Launch.testFolder`), where Tools/energy.sh reads it.
+/// A small rolling log at ~/Library/Logs/ASCII Animals/ascii-animals.log (512 KB, one backup). It stays on this Mac;
+/// Report a Problem includes its last entries only when the user asks. A log in an older format is begun afresh
+/// (`LogFile.start`). The energy-test copy keeps its log in `build/energy-test/app`, where Tools/energy.sh reads it.
 enum Log {
     static let folder: URL = Launch.testFolder?.appendingPathComponent(EnergyTestFolder.appFolder, isDirectory: true)
         ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]

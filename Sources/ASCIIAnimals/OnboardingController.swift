@@ -657,8 +657,8 @@ final class OnboardingSession: NSObject {
             guard Presets.spiderPresets.indices.contains(i) else { return }
             app.store.update { $0.webSpiders = Presets.spiderPresets[i].spiders }
         case .meadow:
-            guard Presets.meadowPresets.indices.contains(i) else { return }
-            app.store.update { Presets.meadowPresets[i].apply(to: &$0) }
+            guard MeadowLineUp.all.indices.contains(i) else { return }
+            app.store.update { MeadowLineUp.all[i].apply(to: &$0) }
             model.settings = app.store.settings
             // The Meadow takes a new line-up in place, as on the desktop: spares fly off, newcomers fly in.
             ocean.sim.update(settings: model.settings)
@@ -941,7 +941,7 @@ private struct Choices: View {
             case .meadow:
                 let lineUp: MeadowLineUp? = MeadowLineUp.matching(model.settings)
                 row("BUTTERFLIES") {
-                    ForEach(Array(Presets.meadowPresets.enumerated()), id: \.offset) { i, p in
+                    ForEach(Array(MeadowLineUp.all.enumerated()), id: \.offset) { i, p in
                         Chip(title: p.title, selected: lineUp == p, light: model.light, unit: unit, model: model) { model.onPreset(i) }
                     }
                 }

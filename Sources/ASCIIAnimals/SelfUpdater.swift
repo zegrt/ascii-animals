@@ -72,11 +72,6 @@ enum SelfUpdater {
         }.resume()
     }
 
-    /// Stages `r` and swaps it in at once (the identity probe's way in; the updater decides between the two steps).
-    static func install(_ r: LatestRelease, done: @escaping (Result<URL, Failure>) -> Void) {
-        stage(r) { staged in done(staged.flatMap { commit($0) }) }
-    }
-
     /// Swaps the staged copy in for the installed app (one rename) and returns where it went.
     static func commit(_ staged: StagedUpdate) -> Result<URL, Failure> {
         defer { discard(staged) }

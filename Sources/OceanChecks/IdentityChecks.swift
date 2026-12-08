@@ -90,6 +90,34 @@ func identityChecks() {
         try expect(EnergyTestFolder.url(bundle: bundle).path == f, "build/energy-test next to the test bundle")
     }
 
+    // The test copy's `--snapshot-*` outputs: only plain files strictly inside its folder, links resolved. Built in a
+    // scratch folder of its own, removed after.
+    func identitySnapshotOutputsConfined() throws {
+        let fm = FileManager.default
+        let root: URL = fm.temporaryDirectory.appendingPathComponent("OceanChecks-confined-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let folder: URL = root.appendingPathComponent("build/energy-test")
+        try fm.createDirectory(at: folder.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: root.appendingPathComponent("build/energy-test2"), withIntermediateDirectories: true)
+        try Data().write(to: folder.appendingPathComponent("plain.png"))
+        guard let real: String = EnergyTestFolder.realPath(folder.path) else { throw CheckFailure(detail: "no scratch folder") }
+        func allowed(_ path: String) -> Bool { EnergyTestFolder.confined(URL(fileURLWithPath: path), to: folder) != nil }
+        try expect(allowed(folder.path + "/out.png") && allowed(folder.path + "/plain.png") && allowed(folder.path + "/sub/out.png"),
+                   "inside: a new file, an existing plain one, one in a subfolder")
+        try expect(EnergyTestFolder.confined(URL(fileURLWithPath: folder.path + "/out.png"), to: folder)?.path == real + "/out.png",
+                   "the output's real path")
+        let escapes: [String] = [folder.path + "/../escape.txt", root.path + "/build/escape.txt", real + "2/escape.txt",
+                                 NSTemporaryDirectory() + "escape.txt", NSHomeDirectory() + "/Library/escape.txt",
+                                 "relative-escape.txt", folder.path, real + "/.", folder.path + "/sub", folder.path + "/missing/out.png"]
+        let leaked: [String] = escapes.filter(allowed)
+        try expect(leaked.isEmpty, "outside it, its parent, a sibling, TMPDIR, ~/Library, relative, itself, a folder, no parent: \(leaked)")
+        try fm.createSymbolicLink(atPath: folder.path + "/dir-link", withDestinationPath: root.path + "/build")
+        try fm.createSymbolicLink(atPath: folder.path + "/file-link", withDestinationPath: root.path + "/build/escape.txt")
+        try expect(!allowed(folder.path + "/dir-link/escape.txt") && !allowed(folder.path + "/file-link"),
+                   "through a link out of the folder (a folder link, a file link): refused")
+    }
+    check("identitySnapshotOutputsConfined", identitySnapshotOutputsConfined)
+
     check("identityEnergyLogShapes") {
         // energy.sh's selftest parses these exact lines; a change here must change it too.
         let quiet = LaunchPlan(bundleID: test, environment: [LaunchPlan.quietFlag: "1", LaunchPlan.previewFlag: "0", LaunchPlan.builtInOnlyFlag: "0",

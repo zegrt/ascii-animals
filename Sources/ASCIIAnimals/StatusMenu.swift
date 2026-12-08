@@ -186,49 +186,22 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         switch s.habitat {
         case .ocean:
             let sharks = NSMenu()
-            sharks.addItem(header("Line-Ups"))
-            for (i, p) in Presets.all.enumerated() {
-                let it = add(sharks, p.title, #selector(pickPreset(_:)), state: p.sharks == s.sharks, tag: i)
-                if i < 9 { it.keyEquivalent = "\(i + 1)" }
-                subtitle(it, p.sharks.map(Presets.title).joined(separator: ", "))
-            }
-            if Presets.matching(s.sharks) == nil {
-                let custom = add(sharks, "Your Line-Up", nil, state: true)
-                subtitle(custom, s.sharks.map(Presets.title).joined(separator: ", "))
-            }
-            sharks.addItem(.separator())
+            lineUps(sharks, Presets.all.map { ($0.title, $0.sharks.map(Presets.title).joined(separator: ", "), $0.sharks == s.sharks) },
+                    #selector(pickPreset(_:)), yours: s.sharks.map(Presets.title).joined(separator: ", "))
             add(sharks, "Edit Line-Up…", #selector(openSettings), symbol: "slider.horizontal.3")
             submenu(menu, "Sharks", symbol: "water.waves", sharks)
         case .web:
             let spiders = NSMenu()
-            spiders.addItem(header("Line-Ups"))
-            for (i, p) in Presets.spiderPresets.enumerated() {
-                let it = add(spiders, p.title, #selector(pickSpiders(_:)), state: p.spiders == s.webSpiders, tag: i)
-                if i < 9 { it.keyEquivalent = "\(i + 1)" }
-                subtitle(it, Presets.summary(p.spiders))
-            }
-            if Presets.matching(s.webSpiders) == nil {
-                let custom = add(spiders, "Your Line-Up", nil, state: true)
-                subtitle(custom, Presets.summary(s.webSpiders))
-            }
-            spiders.addItem(.separator())
+            lineUps(spiders, Presets.spiderPresets.map { ($0.title, Presets.summary($0.spiders), $0.spiders == s.webSpiders) },
+                    #selector(pickSpiders(_:)), yours: Presets.summary(s.webSpiders))
             add(spiders, "Flies", #selector(toggleFlies), state: s.webFlies)
             add(spiders, "Jumping Spider", #selector(toggleJumper), state: s.webJumper)
             submenu(menu, "Spiders", symbol: "ant", spiders)
         case .meadow:
             let butterflies = NSMenu()
-            butterflies.addItem(header("Line-Ups"))
             let matched = MeadowLineUp.matching(s)
-            for (i, p) in Presets.meadowPresets.enumerated() {
-                let it = add(butterflies, p.title, #selector(pickButterflies(_:)), state: p == matched, tag: i)
-                if i < 9 { it.keyEquivalent = "\(i + 1)" }
-                subtitle(it, Presets.summary(p))
-            }
-            if matched == nil {
-                let custom = add(butterflies, "Your Line-Up", nil, state: true)
-                subtitle(custom, Presets.meadowSummary(s))
-            }
-            butterflies.addItem(.separator())
+            lineUps(butterflies, MeadowLineUp.all.map { ($0.title, Presets.summary($0), $0 == matched) },
+                    #selector(pickButterflies(_:)), yours: Presets.meadowSummary(s))
             add(butterflies, "Edit Line-Up…", #selector(openSettings), symbol: "slider.horizontal.3")
             submenu(menu, "Butterflies", symbol: "camera.macro", butterflies)
         }
@@ -373,6 +346,18 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return i
     }
 
+    /// A habitat's line-ups, ⌘1… and their members under each, "Your Line-Up" when none is chosen, then a separator.
+    private func lineUps(_ menu: NSMenu, _ items: [(title: String, summary: String, on: Bool)], _ action: Selector, yours: String) {
+        menu.addItem(header("Line-Ups"))
+        for (i, p) in items.enumerated() {
+            let it = add(menu, p.title, action, state: p.on, tag: i)
+            if i < 9 { it.keyEquivalent = "\(i + 1)" }
+            subtitle(it, p.summary)
+        }
+        if !items.contains(where: { $0.on }) { subtitle(add(menu, "Your Line-Up", nil, state: true), yours) }
+        menu.addItem(.separator())
+    }
+
     private func submenu(_ menu: NSMenu, _ title: String, symbol name: String, _ sub: NSMenu) {
         let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         it.image = symbol(name)
@@ -401,8 +386,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func pickHabitat(_ i: NSMenuItem) { app.store.update { $0.habitat = HabitatKind.offered[i.tag] } }
     @objc private func pickPreset(_ i: NSMenuItem) { app.store.update { $0.sharks = Presets.all[i.tag].sharks } }
     @objc private func pickButterflies(_ i: NSMenuItem) {
-        guard Presets.meadowPresets.indices.contains(i.tag) else { return }
-        app.store.update { Presets.meadowPresets[i.tag].apply(to: &$0) }
+        guard MeadowLineUp.all.indices.contains(i.tag) else { return }
+        app.store.update { MeadowLineUp.all[i.tag].apply(to: &$0) }
     }
     @objc private func pickSpiders(_ i: NSMenuItem) { app.store.update { $0.webSpiders = Presets.spiderPresets[i.tag].spiders } }
     @objc private func toggleFlies() { app.store.update { $0.webFlies.toggle() } }

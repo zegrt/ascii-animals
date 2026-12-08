@@ -432,7 +432,7 @@ private struct MeadowSection: View {
 
     var body: some View {
         let s = model.s
-        let presets = Presets.meadowPresets
+        let presets = MeadowLineUp.all
         let matched = MeadowLineUp.matching(s)
         Section {
             Picker(selection: Binding(

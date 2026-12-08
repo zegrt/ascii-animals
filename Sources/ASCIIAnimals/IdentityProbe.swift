@@ -41,7 +41,10 @@ enum IdentityProbe {
         let appFolder: URL? = Launch.testFolder?.appendingPathComponent(EnergyTestFolder.appFolder, isDirectory: true)
         let ownFolders: Bool = appFolder != nil && Log.folder.path == appFolder?.path && CrashMarker.folder.path == appFolder?.path
         expect(ownFolders, "its log and crash marker in build/\(EnergyTestFolder.name)/\(EnergyTestFolder.appFolder), nothing in ~/Library")
-        probeConfinement(expect)
+        let inside: URL? = Launch.testFolder.map { $0.appendingPathComponent("probe-output.txt") }
+        let outside: String = (Launch.testFolder?.deletingLastPathComponent().path ?? "/") + "/escape.txt"
+        expect(inside.flatMap { Launch.snapshotOutput($0.path) } != nil && Launch.snapshotOutput(outside) == nil,
+               "snapshot outputs inside build/\(EnergyTestFolder.name) only (the rest: EnergyTestFolder.confined in OceanChecks)")
         let allOff: Bool = !plan.startsUpdates && !plan.runsHandover && !plan.offersUninstall
             && !plan.matchesSystemWallpaper && !plan.changesLoginItem
         expect(allOff, "the plan: no updates, hand-over, uninstall, system wallpaper or login item")
@@ -62,7 +65,7 @@ enum IdentityProbe {
         let feed: Data = Data(#"{"tag_name":"v99.0.0","html_url":"https://github.com/zegrt/ascii-animals/releases"}"#.utf8)
         var refusal: String = ""
         if let release = UpdateFeed.parse(feed) {
-            SelfUpdater.install(release) { result in if case .failure(let why) = result { refusal = why.description } }
+            SelfUpdater.stage(release) { result in if case .failure(let why) = result { refusal = why.description } }
             let until = Date().addingTimeInterval(2)
             while refusal.isEmpty && Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         }
@@ -114,37 +117,6 @@ enum IdentityProbe {
             expect(drawn.allSatisfy { CGDisplayIsBuiltin($0.displayID) != 0 }, "built-in display only: no other screen drawn")
         }
         finish(lines, failed, url)
-    }
-
-    /// `--snapshot-*` outputs: only plain files strictly inside build/energy-test, links resolved. Makes two links
-    /// inside the folder for the test and removes them; nothing is written outside it.
-    private static func probeConfinement(_ expect: (Bool, String) -> Void) {
-        guard let folder = Launch.testFolder, let real = Launch.realPath(folder.path) else {
-            expect(false, "snapshot outputs: build/\(EnergyTestFolder.name) does not exist")
-            return
-        }
-        let fm = FileManager.default
-        let inside: URL = folder.appendingPathComponent("probe-output.txt")
-        expect(Launch.snapshotOutput(inside.path) != nil, "snapshot output inside build/\(EnergyTestFolder.name): allowed")
-        let escapes: [String] = [folder.appendingPathComponent("../escape.txt").path,
-                                 folder.deletingLastPathComponent().appendingPathComponent("escape.txt").path,
-                                 real + "2/escape.txt", NSTemporaryDirectory() + "escape.txt",
-                                 NSHomeDirectory() + "/Library/escape.txt", "relative-escape.txt", folder.path, real + "/."]
-        let refused: [String] = escapes.filter { Launch.snapshotOutput($0) == nil }
-        expect(refused.count == escapes.count,
-               "snapshot outputs outside it, its parent, a sibling, TMPDIR, ~/Library, relative, itself: refused (\(refused.count) of \(escapes.count))")
-        let dirLink: URL = folder.appendingPathComponent("probe-dir-link")
-        let fileLink: URL = folder.appendingPathComponent("probe-file-link")
-        try? fm.removeItem(at: dirLink)
-        try? fm.removeItem(at: fileLink)
-        let parent: String = folder.deletingLastPathComponent().path
-        let made: Bool = (try? fm.createSymbolicLink(atPath: dirLink.path, withDestinationPath: parent)) != nil
-            && (try? fm.createSymbolicLink(atPath: fileLink.path, withDestinationPath: parent + "/escape.txt")) != nil
-        let viaDir: Bool = Launch.snapshotOutput(dirLink.appendingPathComponent("escape.txt").path) == nil
-        let viaFile: Bool = Launch.snapshotOutput(fileLink.path) == nil
-        try? fm.removeItem(at: dirLink)
-        try? fm.removeItem(at: fileLink)
-        expect(made && viaDir && viaFile, "snapshot outputs through a link out of the folder (a folder link, a file link): refused")
     }
 
     private static func finish(_ lines: [String], _ failed: Int, _ url: URL) {

@@ -90,9 +90,13 @@ final class LiveOceanView: NSView {
             return
         }
         let first = !laidOut
-        sim.layout(terrain: .single(width: size.width, height: size.height), cell: viewport!.grid.cell, settings: settings)
-        laidOut = true
+        relayOut()
         if first { warm(seconds: 5) }
+    }
+
+    private func relayOut() {
+        sim.layout(terrain: .single(width: oceanSize.width, height: oceanSize.height), cell: viewport!.grid.cell, settings: settings)
+        laidOut = true
     }
 
     /// Step a fresh sim until it looks lived-in, with a few frames of wake.
@@ -119,9 +123,8 @@ final class LiveOceanView: NSView {
         settings = newSettings
         sim = Habitats.make(newSettings, seed: seed &+ 1)
         laidOut = false
-        guard let vp = viewport else { return }
-        sim.layout(terrain: .single(width: oceanSize.width, height: oceanSize.height), cell: vp.grid.cell, settings: settings)
-        laidOut = true
+        guard viewport != nil else { return }
+        relayOut()
         warm(seconds: 4)
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0.35
@@ -152,9 +155,6 @@ final class LiveOceanView: NSView {
         mode = m
         resume()
     }
-
-    /// Draws per `mode`, when in a window: `start` for the callers that stop and start it (About's window).
-    func start() { resume() }
 
     private func resume() {
         guard window != nil else { return }

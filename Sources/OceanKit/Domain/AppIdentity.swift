@@ -187,6 +187,30 @@ public enum EnergyTestFolder {
         let parts: [Substring] = rest.split(separator: "/", omittingEmptySubsequences: false)
         return !parts.contains { (p: Substring) -> Bool in p.isEmpty || p == "." || p == ".." }
     }
+
+    /// `url` if it lies strictly inside `folder` (links resolved; the folder and the output's parent must exist) and
+    /// is not itself a link or anything but a plain file; else nil. Where the test copy's `--snapshot-*` outputs may go.
+    public static func confined(_ url: URL, to folder: URL) -> URL? {
+        let name: String = url.lastPathComponent
+        guard !name.isEmpty, name != ".", name != "..", name != "/" else { return nil }
+        guard let realFolder = realPath(folder.path),
+              let realParent = realPath(url.deletingLastPathComponent().path) else { return nil }
+        let target: String = realParent + "/" + name
+        guard contains(target, in: realFolder) else { return nil }
+        // An existing file must be a plain one: a link could point anywhere, and a PNG write follows it.
+        if let type = (try? FileManager.default.attributesOfItem(atPath: target))?[.type] as? FileAttributeType,
+           type != .typeRegular {
+            return nil
+        }
+        return URL(fileURLWithPath: target)
+    }
+
+    /// The path with every symbolic link resolved (realpath(3)); nil when it does not exist.
+    public static func realPath(_ path: String) -> String? {
+        guard let p = realpath(path, nil) else { return nil }
+        defer { free(p) }
+        return String(cString: p)
+    }
 }
 
 /// The energy-test copy's log lines that Tools/energy.sh reads (its selftest parses these exact shapes, and

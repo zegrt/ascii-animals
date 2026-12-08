@@ -21,8 +21,6 @@ enum UIFonts {
     static let sourceRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    static var hasGeist: Bool { base != nil }
-
     /// `weight` on the font's own 100–900 axis (400 regular, 500 medium, 600 semibold).
     static func mono(_ size: CGFloat, weight: CGFloat = 400) -> NSFont {
         if let cg = base {
