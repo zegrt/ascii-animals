@@ -81,7 +81,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    - l1, golden frames, timelines, CI pin (`briefs/l1.md`): built, lean-l1 @ 7550afe (done with concerns: +896 lines of
      tools and checks against ~+300, no app code; 486 cases, 16,777 frames, full 235 s, identical three times; 357
      checks, selftest 0 failed; CI on 6.3.3 not yet seen). Held 2026-12-07 for the director's render, resumed
-     2026-12-08. In review: one Codex review (`review-l1`), which also covers e1 (`origin/meadow-3.1...706d418`).
+     2026-12-08. Reviewed: review-l1 @ 097f26e (also e1). Routes, the manager 2026-12-08:
+     1 timelines restate OceanDirector (pass with its live pointer path cut): known limit; rule added to the sprint
+       plan's proof item 2 (no director check goes on the timelines' word). 2 energy.sh `rate_ok` accepts half rate
+       for a 60 fps run (e1): fix round, with parser fixtures. 3 quick passes with a group missing: fix round, pin
+       per-group frame keys. 4 Calm covered at one size, dark, one seed: fix round, add l0's Calm cases.
+     Fix round: the l1 builder. CI on 6.3.3 not seen (the runner is macOS 26.7.2, the baseline 26.6.2); asked the
+     director for a draft PR to run it.
 5. Release notes and the 3.1.1 list.
 
 ## With the director

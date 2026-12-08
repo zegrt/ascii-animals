@@ -40,7 +40,9 @@ user; budgets are targets, and a builder who can't meet one reports why instead 
 **The proof, every sprint:**
 1. `Tools/golden.sh full` reproduces the baseline manifests byte for byte on this Mac (PNG and CPU digests), and
    `Tools/golden.sh quick` while working.
-2. Timelines (sprint 1's trace checks) unchanged.
+2. Timelines (sprint 1's trace checks) unchanged. They restate `OceanDirector`'s rules on OceanKit's parts rather
+   than run it (review-l1 finding 1), so no check of the director's own behaviour (the policy, pointer and hosted
+   checks) goes or merges on the strength of the timelines; a sprint that touches `OceanDirector` names it.
 3. `swift build`, `swift run -c release OceanChecks` all pass, GPU included; CI green on Swift 6.3.3.
 4. **Checks that go or merge:** list each one with its replacement. For each replacement, break the code on purpose
    (a scratch commit, never kept) and show the new check fails where the old one did. A check is never edited or
