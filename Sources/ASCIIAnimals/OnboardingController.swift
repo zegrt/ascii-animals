@@ -468,7 +468,8 @@ final class OnboardingSession: NSObject {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKey()
-        Greeting.fade([(window, 1)] + dims.map { ($0, 0.55) }, over: reduceMotion ? 0.3 : 1.1, .easeOut)
+        let fadeIn: [(NSWindow, CGFloat)] = [(window, 1)] + dims.map { (d: NSWindow) -> (NSWindow, CGFloat) in (d, 0.55) }
+        Greeting.fade(fadeIn, over: reduceMotion ? 0.3 : 1.1, .easeOut)
         appearance = Greeting.followAppearance { [weak self] in self?.themeChanged() }
         let nc = NotificationCenter.default
         // Never trap: leaving the app, opening another of its windows or changing displays ends the welcome. Cut short
@@ -728,9 +729,8 @@ final class OnboardingSession: NSObject {
         let duration = fast ? 0.45 : (reduceMotion ? 0.5 : 1.4)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
-            Greeting.fade([(self.window, 0)] + self.dims.map { ($0, 0) }, over: duration, .easeInEaseOut) { [weak self] in
-                self?.teardown()
-            }
+            let out: [(NSWindow, CGFloat)] = [(self.window, 0)] + self.dims.map { (d: NSWindow) -> (NSWindow, CGFloat) in (d, 0) }
+            Greeting.fade(out, over: duration, .easeInEaseOut) { [weak self] in self?.teardown() }
         }
     }
 

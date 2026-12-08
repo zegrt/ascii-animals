@@ -546,7 +546,7 @@ private func reportRound1Checks() {
         IssueReport.form(facts(log), includeLog: true, homePath: home, userName: "jdoe", fullName: "Jane Doe",
                          base: base, title: "Problem: ")
     }
-    /// What Log.write and Log.tail make of a message: a stamp, then the text split at its newlines.
+    /// What Log.write makes of a message: a stamp, then the text split at its newlines.
     func logged(_ message: String) -> [String] {
         "2026-11-25T10:00:00Z \(message)".split(separator: "\n").map(String.init)
     }

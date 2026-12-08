@@ -69,7 +69,7 @@ enum IdentityProbe {
             let until = Date().addingTimeInterval(2)
             while refusal.isEmpty && Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         }
-        expect(refusal.contains("energy-test"), "SelfUpdater.install: refused by the identity (\(refusal))")
+        expect(refusal.contains("energy-test"), "SelfUpdater.stage: refused by the identity (\(refusal))")
 
         // The hand-over and its watcher.
         expect(!SharksHandover.enabled, "the Sharks hand-over: off")

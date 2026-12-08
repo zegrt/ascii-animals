@@ -186,22 +186,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         switch s.habitat {
         case .ocean:
             let sharks = NSMenu()
-            lineUps(sharks, Presets.all.map { ($0.title, $0.sharks.map(Presets.title).joined(separator: ", "), $0.sharks == s.sharks) },
-                    #selector(pickPreset(_:)), yours: s.sharks.map(Presets.title).joined(separator: ", "))
+            let presets: [LineUp] = Presets.all.map { (p: Presets.Preset) -> LineUp in
+                (p.title, p.sharks.map(Presets.title).joined(separator: ", "), p.sharks == s.sharks)
+            }
+            lineUps(sharks, presets, #selector(pickPreset(_:)), yours: s.sharks.map(Presets.title).joined(separator: ", "))
             add(sharks, "Edit Line-Up…", #selector(openSettings), symbol: "slider.horizontal.3")
             submenu(menu, "Sharks", symbol: "water.waves", sharks)
         case .web:
             let spiders = NSMenu()
-            lineUps(spiders, Presets.spiderPresets.map { ($0.title, Presets.summary($0.spiders), $0.spiders == s.webSpiders) },
-                    #selector(pickSpiders(_:)), yours: Presets.summary(s.webSpiders))
+            let presets: [LineUp] = Presets.spiderPresets.map { (p: Presets.SpiderPreset) -> LineUp in
+                (p.title, Presets.summary(p.spiders), p.spiders == s.webSpiders)
+            }
+            lineUps(spiders, presets, #selector(pickSpiders(_:)), yours: Presets.summary(s.webSpiders))
             add(spiders, "Flies", #selector(toggleFlies), state: s.webFlies)
             add(spiders, "Jumping Spider", #selector(toggleJumper), state: s.webJumper)
             submenu(menu, "Spiders", symbol: "ant", spiders)
         case .meadow:
             let butterflies = NSMenu()
             let matched = MeadowLineUp.matching(s)
-            lineUps(butterflies, MeadowLineUp.all.map { ($0.title, Presets.summary($0), $0 == matched) },
-                    #selector(pickButterflies(_:)), yours: Presets.meadowSummary(s))
+            let presets: [LineUp] = MeadowLineUp.all.map { (p: MeadowLineUp) -> LineUp in (p.title, Presets.summary(p), p == matched) }
+            lineUps(butterflies, presets, #selector(pickButterflies(_:)), yours: Presets.meadowSummary(s))
             add(butterflies, "Edit Line-Up…", #selector(openSettings), symbol: "slider.horizontal.3")
             submenu(menu, "Butterflies", symbol: "camera.macro", butterflies)
         }
@@ -347,14 +351,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     /// A habitat's line-ups, ⌘1… and their members under each, "Your Line-Up" when none is chosen, then a separator.
-    private func lineUps(_ menu: NSMenu, _ items: [(title: String, summary: String, on: Bool)], _ action: Selector, yours: String) {
+    private typealias LineUp = (title: String, summary: String, on: Bool)
+
+    private func lineUps(_ menu: NSMenu, _ items: [LineUp], _ action: Selector, yours: String) {
         menu.addItem(header("Line-Ups"))
         for (i, p) in items.enumerated() {
             let it = add(menu, p.title, action, state: p.on, tag: i)
             if i < 9 { it.keyEquivalent = "\(i + 1)" }
             subtitle(it, p.summary)
         }
-        if !items.contains(where: { $0.on }) { subtitle(add(menu, "Your Line-Up", nil, state: true), yours) }
+        if !items.contains(where: { (p: LineUp) -> Bool in p.on }) { subtitle(add(menu, "Your Line-Up", nil, state: true), yours) }
         menu.addItem(.separator())
     }
 
