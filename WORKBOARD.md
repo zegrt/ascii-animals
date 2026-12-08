@@ -180,7 +180,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      rule; the director wiring line needs the live test; Meadow skips its unused clear and overlay, first-frame
      handler only on first frames, timer tolerance; golden identical to 2f74775; 324 checks GPU, 300 without; the
      profile: Ocean's time is simulation, Web's and the Meadow's is painting cells). Pushed; CI-only draft PR.
-     In review: one Codex review (`review-pf1`). After: re-record the Meadow's golden cases for lm (approved).
+     Reviewed: review-pf1 @ 5d357f4 (changes requested). Routes, the manager
+     2026-12-08: 1 (user-visible) in a still mode on two displays, a covered display's first-frame re-apply redraws
+     the visible display's still (the picture jumps once): fix round, re-apply only for the covered display.
+     Noticed 1 (possibly user-visible): after a hot-plug from an all-covered desk the new visible display can stay
+     paused until a later notice: fix round, find whether pf1 caused it and fix if a user would see a blank screen.
+     Noticed 2 (handlers on frames queued before the first callback): 3.1.1. After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
