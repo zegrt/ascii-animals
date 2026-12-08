@@ -175,8 +175,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      (b) WindowServer's added cost follows the area drawn (quarter area ≈ quarter of it); our own CPU doesn't
      (5.7 vs 4.9). (c) not run: no 100 Hz external attached today. Session ended; nothing running.
    - pf1, fixes that change no pixels and where our frame time goes (`briefs/pf1.md`; the director, 2026-12-08:
-     "wat is the fixes?", then "ok"): building, one Claude builder on `perf-pf1` from lean-final @ 2f74775. Then
-     one Codex review (user-facing findings only to the fix round).
+     "wat is the fixes?", then "ok"): building, one Claude builder on `perf-pf1` from lean-final @ 2f74775. Built:
+     perf-pf1 @ 71c12ab (done: covered-before-first-frame fixed via OceanKit `ScreenSight`, check fails on the old
+     rule; the director wiring line needs the live test; Meadow skips its unused clear and overlay, first-frame
+     handler only on first frames, timer tolerance; golden identical to 2f74775; 324 checks GPU, 300 without; the
+     profile: Ocean's time is simulation, Web's and the Meadow's is painting cells). Pushed; CI-only draft PR.
+     In review: one Codex review (`review-pf1`). After: re-record the Meadow's golden cases for lm (approved).
 5. Release notes and the 3.1.1 list.
 
 ## With the director
