@@ -243,7 +243,6 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   so `releases/latest/download/ASCII-Animals.dmg` and shared links keep working); the opened disk is named
   "ASCII Animals <version>". The release stops unless the README says the tag's version and links its DMG: bump
   the version, the link and the what's-new link in the release commit.
-- The director, by hand: upload `docs/media/social-preview.png` in the repo's Settings → Social preview.
 
 ## 3.1.1 (from the history file)
 
