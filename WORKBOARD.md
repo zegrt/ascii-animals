@@ -114,7 +114,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      or paint to a worker would race pointer, relayout and settings writes.
      Fix round: lean-l2 @ 6b864dc (findings 1-4 fixed, each break shown; old Meadow checks deleted after their
      guards were carried forward; Meadow 5,540, 290 over the fallback, reasons per file; Meadow checks 3,110 → 1,704
-     against ~1,170, the carried guards ~+350). Pushed; CI-only draft PR #12. Manager rerun at 6b864dc: golden full identical; 331 checks GPU, 308 without (old Meadow checks merged); selftest 0 failed. CI on PR #12 at 6b864dc: green (Swift 6.3.3); PR #12 closed. Pending: the director's approval of l2 (films).
+     against ~1,170, the carried guards ~+350). Pushed; CI-only draft PR #12. Manager rerun at 6b864dc: golden full identical; 331 checks GPU, 308 without (old Meadow checks merged); selftest 0 failed. CI on PR #12 at 6b864dc: green (Swift 6.3.3); PR #12 closed. Approved 2026-12-08 (the director: "ok", to "approve sprint 2 and say go"):
+     lean-l2 @ 6b864dc, review-l2 @ 136ebec.
+   - l3, the card and the welcome (`briefs/l3.md`, amended: the snapshot group recorded alone at 6b864dc first; the
+     rest of the reference fixed): building, one Claude builder on `lean-l3` from lean-l2 @ 6b864dc.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
