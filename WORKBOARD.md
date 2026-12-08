@@ -92,7 +92,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      goldenTimelinesMatch pass on the runner (334 passed); rerun after the fix round.
      Fix round: lean-l1 @ 3a6e42c (findings 2-4 fixed, each break shown; 489 cases, 17,677 frames; +930 lines; no
      manifest line changed, 900 added). Manager rerun at 3a6e42c: 357 checks with the GPU, `golden.sh quick` identical,
-     selftest 0 failed. CI on PR #11 running. Then: the director's approval of l1.
+     selftest 0 failed. CI on PR #11 at 3a6e42c: green (Swift 6.3.3, golden checks
+     pass, 334); PR #11 closed. Pending: the director's approval of l1.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
