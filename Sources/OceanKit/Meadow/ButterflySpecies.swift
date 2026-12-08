@@ -222,47 +222,47 @@ public final class Butterfly {
     public let id: Int
     public let kind: ButterflyKind
     public let sp: ButterflySpecies
-    public var x = 0.0, y = 0.0
-    @_spi(Checks) public var ux = 0.0, uy = 0.0
-    public internal(set) var vx = 0.0, vy = 0.0
-    public var heading = 0.0
-    @_spi(Checks) public var turn = 0.0, jink = 0.0
-    public var phase = 0.0
-    public var stroke = 0.0
-    public internal(set) var bank = 0.0
-    public var z = 0.5
-    @_spi(Checks) public var zs = 0.5, zv = 0.0, bobAmp = 1.0
-    public internal(set) var size = 1.0
-    var beatF = 1.0, jinkF = 1.0
-    public internal(set) var seed = 0
-    var gliding = false, glideLeft = 0.0, glideHeading = 0.0, beatsLeft = 0, armed = false, pace = 1.0
-    @_spi(Checks) public var bound = 1.0, boundLeft = 0, boost = 0.0, boostK = 1.8
-    public var state = ButterflyState.fly
-    public var goal = ButterflyGoal.none
-    public var flower = 0
-    @_spi(Checks) public var gx = 0.0, gy = 0.0, wx = 0.0, wy = 0.0, wpLeft = 0.0
-    var timer = 0.0, landHeading = 0.0
-    public internal(set) var slow = 0.0
-    var flash = 0.0, flashT = 0.0
-    var t = 0.0
-    var boldU = 0.0, energy = 0.0, warmth = 0.0, airT = 0.0
-    var blendK = 1.0, blendFrom = 0.0
-    public internal(set) var landK = 1.0
-    var landFrom = 0.0, brake = 0.0
-    var alert = 0.0, leanX = 0.0, leanY = 0.0, flushIn = 0.0, fleeX = 0.0, fleeY = 0.0, relayDepth = 0, startleCd = 0.0
-    var senseT = 0.0
-    @_spi(Checks) public var tag = 0, tagTries = 0, circleT = 0.0, circleDir = 1.0
-    @_spi(Checks) public var spiral: Spiral? = nil
+    @exclusivity(unchecked) public var x = 0.0, y = 0.0
+    @exclusivity(unchecked) @_spi(Checks) public var ux = 0.0, uy = 0.0
+    @exclusivity(unchecked) public internal(set) var vx = 0.0, vy = 0.0
+    @exclusivity(unchecked) public var heading = 0.0
+    @exclusivity(unchecked) @_spi(Checks) public var turn = 0.0, jink = 0.0
+    @exclusivity(unchecked) public var phase = 0.0
+    @exclusivity(unchecked) public var stroke = 0.0
+    @exclusivity(unchecked) public internal(set) var bank = 0.0
+    @exclusivity(unchecked) public var z = 0.5
+    @exclusivity(unchecked) @_spi(Checks) public var zs = 0.5, zv = 0.0, bobAmp = 1.0
+    @exclusivity(unchecked) public internal(set) var size = 1.0
+    @exclusivity(unchecked) var beatF = 1.0, jinkF = 1.0
+    @exclusivity(unchecked) public internal(set) var seed = 0
+    @exclusivity(unchecked) var gliding = false, glideLeft = 0.0, glideHeading = 0.0, beatsLeft = 0, armed = false, pace = 1.0
+    @exclusivity(unchecked) @_spi(Checks) public var bound = 1.0, boundLeft = 0, boost = 0.0, boostK = 1.8
+    @exclusivity(unchecked) public var state = ButterflyState.fly
+    @exclusivity(unchecked) public var goal = ButterflyGoal.none
+    @exclusivity(unchecked) public var flower = 0
+    @exclusivity(unchecked) @_spi(Checks) public var gx = 0.0, gy = 0.0, wx = 0.0, wy = 0.0, wpLeft = 0.0
+    @exclusivity(unchecked) var timer = 0.0, landHeading = 0.0
+    @exclusivity(unchecked) public internal(set) var slow = 0.0
+    @exclusivity(unchecked) var flash = 0.0, flashT = 0.0
+    @exclusivity(unchecked) var t = 0.0
+    @exclusivity(unchecked) var boldU = 0.0, energy = 0.0, warmth = 0.0, airT = 0.0
+    @exclusivity(unchecked) var blendK = 1.0, blendFrom = 0.0
+    @exclusivity(unchecked) public internal(set) var landK = 1.0
+    @exclusivity(unchecked) var landFrom = 0.0, brake = 0.0
+    @exclusivity(unchecked) var alert = 0.0, leanX = 0.0, leanY = 0.0, flushIn = 0.0, fleeX = 0.0, fleeY = 0.0, relayDepth = 0, startleCd = 0.0
+    @exclusivity(unchecked) var senseT = 0.0
+    @exclusivity(unchecked) @_spi(Checks) public var tag = 0, tagTries = 0, circleT = 0.0, circleDir = 1.0
+    @exclusivity(unchecked) @_spi(Checks) public var spiral: Spiral? = nil
     /// Called to a fresh bloom by a click (one at a time).
-    public internal(set) var called = false
+    @exclusivity(unchecked) public internal(set) var called = false
     /// Antenna twitches: time left and side.
-    public internal(set) var antT0 = 0.0, antT1 = 0.0
-    public internal(set) var antS0 = 1.0, antS1 = -1.0
-    var stillT = 0.0, shuffleT = 0.0
-    public var leaving = false
-    public var entering = false
-    var dead = false
-    public var wait = 0.0
+    @exclusivity(unchecked) public internal(set) var antT0 = 0.0, antT1 = 0.0
+    @exclusivity(unchecked) public internal(set) var antS0 = 1.0, antS1 = -1.0
+    @exclusivity(unchecked) var stillT = 0.0, shuffleT = 0.0
+    @exclusivity(unchecked) public var leaving = false
+    @exclusivity(unchecked) public var entering = false
+    @exclusivity(unchecked) var dead = false
+    @exclusivity(unchecked) public var wait = 0.0
 
     init(id: Int, kind: ButterflyKind) {
         self.id = id

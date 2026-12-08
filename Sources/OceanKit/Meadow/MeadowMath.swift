@@ -6,7 +6,7 @@ import Foundation
 /// One of the sketch's Mulberry32 streams with `R`, `RI`, `gauss` and `shuffle`. A class: every part of the meadow
 /// that draws from a stream shares it.
 public final class MeadowRandom {
-    private var state: UInt32
+    @exclusivity(unchecked) private var state: UInt32
 
     public init(_ a: Int32) { state = UInt32(bitPattern: a) }
 

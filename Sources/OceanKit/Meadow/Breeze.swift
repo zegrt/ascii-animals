@@ -20,25 +20,25 @@ public struct MeadowAir: Equatable, Sendable {
 /// with a half-life of about 0.43 s. Stepped at `OceanClock.step` only. Each step stirs the pointer's way since the
 /// last; the way it went before leaving is still stirred, by the next step (the port's one addition).
 public final class Breeze {
-    public private(set) var time = 0.0, steps = 0
+    @exclusivity(unchecked) public private(set) var time = 0.0, steps = 0
     /// The wind's direction (unit) and base speed this step; `S`, sketch points per point.
-    public private(set) var directionX = 1.0, directionY = 0.0, base = 0.0, unit = 1.0
+    @exclusivity(unchecked) public private(set) var directionX = 1.0, directionY = 0.0, base = 0.0, unit = 1.0
 
     /// The grid never holds more than this many samples: a huge viewport widens the spacing instead.
     public static let maxSamples = 1 << 20
 
-    public private(set) var spacing = 48.0
-    private var originX = 0.0, originY = 0.0
+    @exclusivity(unchecked) public private(set) var spacing = 48.0
+    @exclusivity(unchecked) private var originX = 0.0, originY = 0.0
     public var origin: SIMD2<Double> { SIMD2(originX, originY) }
-    public private(set) var columns = 0, rows = 0
+    @exclusivity(unchecked) public private(set) var columns = 0, rows = 0
     // Float, as the sketch's Float32Arrays, so the rounding is the same.
-    private var pfx: [Float] = [], pfy: [Float] = []
-    private var dwx: [Float] = [], dwy: [Float] = []
+    @exclusivity(unchecked) private var pfx: [Float] = [], pfy: [Float] = []
+    @exclusivity(unchecked) private var dwx: [Float] = [], dwy: [Float] = []
 
-    private var pointerActive = false, leftWay = false
-    private var pointerX = 0.0, pointerY = 0.0, stirredX = 0.0, stirredY = 0.0
-    private var leftFromX = 0.0, leftFromY = 0.0, leftToX = 0.0, leftToY = 0.0
-    private var lastReal = OceanClock.step
+    @exclusivity(unchecked) private var pointerActive = false, leftWay = false
+    @exclusivity(unchecked) private var pointerX = 0.0, pointerY = 0.0, stirredX = 0.0, stirredY = 0.0
+    @exclusivity(unchecked) private var leftFromX = 0.0, leftFromY = 0.0, leftToX = 0.0, leftToY = 0.0
+    @exclusivity(unchecked) private var lastReal = OceanClock.step
 
     public init(terrain: Terrain, cell: CGSize) {
         layout(terrain: terrain, cell: cell)

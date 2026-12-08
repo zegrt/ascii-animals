@@ -85,15 +85,15 @@ public enum FlowerClick: Equatable, Sendable {
 /// open, the oldest fading over 2 s. Step the breeze first. Nothing allocates per step once planted.
 public final class Flowers {
     /// Small first (the draw order); clicked blooms on top.
-    public private(set) var all: [Flower] = []
+    @exclusivity(unchecked) public private(set) var all: [Flower] = []
     public let breeze: Breeze
-    public private(set) var terrain: Terrain
-    public private(set) var cell: CGSize
+    @exclusivity(unchecked) public private(set) var terrain: Terrain
+    @exclusivity(unchecked) public private(set) var cell: CGSize
     /// Every made flower takes an id, kept or not, as the sketch's.
-    public private(set) var lastId = 0
-    public private(set) var patches = 0
+    @exclusivity(unchecked) public private(set) var lastId = 0
+    @exclusivity(unchecked) public private(set) var patches = 0
     /// Sparks not yet taken, at most 256; one past it is dropped (its numbers still drawn).
-    public private(set) var sparks: [PollenSpark] = []
+    @exclusivity(unchecked) public private(set) var sparks: [PollenSpark] = []
 
     /// A touch on flower `id` at (x, y): a butterfly feeding on it takes off.
     public var onTouched: ((_ id: Int, _ x: Double, _ y: Double) -> Void)?
@@ -103,8 +103,8 @@ public final class Flowers {
     public var onReplanted: (() -> Void)?
 
     // Leaf and floret storage of flowers gone, for the next ones made, so a click allocates nothing.
-    private var spareLeaves: [[FlowerLeaf]] = []
-    private var spareFlorets: [[Floret]] = []
+    @exclusivity(unchecked) private var spareLeaves: [[FlowerLeaf]] = []
+    @exclusivity(unchecked) private var spareFlorets: [[Floret]] = []
     private static let leafRoom = 12
 
     private var unit: Double { breeze.unit }
@@ -329,7 +329,7 @@ public final class Flowers {
         }
     }
 
-    public private(set) var plantedOpen = 0
+    @exclusivity(unchecked) public private(set) var plantedOpen = 0
 
     /// The most flowers there can be until the next planting: planted, 30 clicked open, 32 fading.
     public var most: Int { plantedOpen + 30 + 32 + 1 }

@@ -17,35 +17,35 @@ public struct MeadowDust: Sendable {
 public final class MeadowWorld {
     public let breeze: Breeze
     public let flowers: Flowers
-    public private(set) var terrain: Terrain
-    public private(set) var cell: CGSize
-    public var tuning: MeadowTuning
+    @exclusivity(unchecked) public private(set) var terrain: Terrain
+    @exclusivity(unchecked) public private(set) var cell: CGSize
+    @exclusivity(unchecked) public var tuning: MeadowTuning
     /// With `areaCount` on, the most this scene holds (its share of the desk's 12); taken at the next `syncFlies`.
-    public var countLimit: Int = MeadowTuning.areaCountLimit
+    @exclusivity(unchecked) public var countLimit: Int = MeadowTuning.areaCountLimit
     /// With `areaCount` on, the most this scene may draw now (the desk's 12 less what its other scenes draw).
     public var room: (() -> Int)?
     /// The app's speed setting (the sketch's Slow motion).
-    public var speed = 1.0
+    @exclusivity(unchecked) public var speed = 1.0
 
     @_spi(Checks) public let simRandom: MeadowRandom
     let inputRandom: MeadowRandom
     /// The stream drawing now: the meadow's, or the input's inside a pointer event.
-    var rng: MeadowRandom
+    @exclusivity(unchecked) var rng: MeadowRandom
 
     /// In the order they joined.
-    public internal(set) var flies: [Butterfly] = []
+    @exclusivity(unchecked) public internal(set) var flies: [Butterfly] = []
     @_spi(Checks) public func setFlies(_ list: [Butterfly]) { flies = list }
-    var flyId = 1
+    @exclusivity(unchecked) var flyId = 1
     /// At most `dustCapacity`; a grain past it is dropped.
-    public private(set) var dust: [MeadowDust] = []
+    @exclusivity(unchecked) public private(set) var dust: [MeadowDust] = []
     static let dustCapacity = 2048
-    var cursorCd = 0.0
-    var answerAt = -1e9
+    @exclusivity(unchecked) var cursorCd = 0.0
+    @exclusivity(unchecked) var answerAt = -1e9
 
     // The pointer: where it is, where it came to rest, how long it has been still.
-    public private(set) var pointerX = 0.0, pointerY = 0.0
-    public private(set) var pointerHas = false
-    var pointerAX = 0.0, pointerAY = 0.0, pointerStill = 0.0
+    @exclusivity(unchecked) public private(set) var pointerX = 0.0, pointerY = 0.0
+    @exclusivity(unchecked) public private(set) var pointerHas = false
+    @exclusivity(unchecked) var pointerAX = 0.0, pointerAY = 0.0, pointerStill = 0.0
 
     struct Screen {
         var minX: Double, minY: Double, w: Double, h: Double
@@ -53,21 +53,21 @@ public final class MeadowWorld {
         var maxY: Double { minY + h }
         var diag: Double { (w * w + h * h).squareRoot() }
     }
-    var screens: [Screen] = []
+    @exclusivity(unchecked) var screens: [Screen] = []
     /// The gaps between screens side by side, as boxes across the span where both are level.
-    var gaps: [Screen] = []
-    var wallLength = 0.0
+    @exclusivity(unchecked) var gaps: [Screen] = []
+    @exclusivity(unchecked) var wallLength = 0.0
     /// Each screen's group: screens joined by shared edges, with a way between them.
-    var groupOf: [Int] = []
-    var groupCount = 0
+    @exclusivity(unchecked) var groupOf: [Int] = []
+    @exclusivity(unchecked) var groupCount = 0
     /// The terrain's real edges, the world's own copy.
-    var walls: [Terrain.Edge] = []
+    @exclusivity(unchecked) var walls: [Terrain.Edge] = []
     var single: Bool { screens.count == 1 }
 
     // Reused buffers (no allocation per step).
-    var candFlower: [Int] = []
-    var candWeight: [Double] = []
-    var candFly: [Butterfly] = []
+    @exclusivity(unchecked) var candFlower: [Int] = []
+    @exclusivity(unchecked) var candWeight: [Double] = []
+    @exclusivity(unchecked) var candFly: [Butterfly] = []
 
     /// Planted, its butterflies made and the opening moment set.
     public init(terrain: Terrain, cell: CGSize, tuning: MeadowTuning = .director, seed: Int32,
