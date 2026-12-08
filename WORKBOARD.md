@@ -218,12 +218,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    of 3.1 @ afbd346 with its feed pointed at a local fake 3.1.99 (throwaway patch, never committed; the two guard
    checks it disables failed as designed) found, downloaded, checked, swapped and relaunched as 3.1.99 in 1 s
    ("installing v3.1.99", "installed v3.1.99, restarting", "launch 3.1.99 (99)"); signature valid after. Cleaned up.
+6. Released (the director: "go", 2026-12-08): PR #10 merged into main @ 68ebd3f (app files identical to afbd346);
+   tag v3.1; the release workflow passed; releases/latest is v3.1 with the DMG and the zip (digest present) and the
+   CHANGELOG notes. Next: the director's own 3.0.1 updates to 3.1 (Check for Updates…).
 
 ## With the director
 
 - One live session on the joined test copy: the card, the welcome, Report a Problem's text (then Cancel), the
   "couldn't restart" message if it can be shown safely.
-- The release go, then merge, tag and publish.
 
 ## 3.1.1 (from the history file)
 
