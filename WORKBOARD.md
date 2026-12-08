@@ -131,7 +131,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      `LaunchCommand.parse` before uninstall or startup; snapshots read no saved defaults; app 6,468, 168 over ~6,300;
      all reference files and the 34 snapshot hashes unchanged). Manager rerun at 89e83ce: golden full identical (and
      the 34 snapshots); 329 checks GPU, 306 without; selftest 0 failed. Approved 2026-12-08 with the step back
-     (the director: "ok"), lean-l3 @ 89e83ce, review-l3 @ b7b28bf; CI on PR #13 pending, then PR #13 closed.
+     (the director: "ok"), lean-l3 @ 89e83ce, review-l3 @ b7b28bf; CI on PR #13 at 89e83ce green (Swift 6.3.3); PR #13 closed.
    - Step back (the director, 2026-12-08: "take a step back", then "ok" to the recommendation): see
      `docs/plans/2026-11-30-lean-sprints.md` "Step back". Sprints 4 and 5 dropped; sprint 6's small items become a
      Small task for the manager.
