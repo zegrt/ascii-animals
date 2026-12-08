@@ -33,7 +33,8 @@ private func spanRef(_ w: MeadowWorld, _ b: Butterfly) -> Double { b.sp.span * 1
 
 /// The butterflies a world on `t` holds at `count`: each screen's by area, at most 12 in all.
 func meadowWanted(_ t: Terrain, _ count: Int = 7) -> Int {
-    min(12, t.rects.reduce(0) { $0 + MeadowTuning.areaCount(count, width: Double($1.width), height: Double($1.height)) })
+    let n: Int = t.rects.reduce(0) { (n: Int, r: CGRect) -> Int in n + MeadowTuning.areaCount(count, width: Double(r.width), height: Double(r.height)) }
+    return min(12, n)
 }
 
 private func finite(_ w: MeadowWorld) -> Bool {
