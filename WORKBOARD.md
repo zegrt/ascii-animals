@@ -86,8 +86,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
        plan's proof item 2 (no director check goes on the timelines' word). 2 energy.sh `rate_ok` accepts half rate
        for a 60 fps run (e1): fix round, with parser fixtures. 3 quick passes with a group missing: fix round, pin
        per-group frame keys. 4 Calm covered at one size, dark, one seed: fix round, add l0's Calm cases.
-     Fix round: the l1 builder. CI on 6.3.3 not seen (the runner is macOS 26.7.2, the baseline 26.6.2); asked the
-     director for a draft PR to run it.
+     Fix round: the l1 builder. CI on 6.3.3 not seen (the runner is macOS 26.7.2, the baseline 26.6.2); the director:
+     "decide yourself" (2026-12-08); the manager opened a draft PR (lean-l1 into perf-e1) only to run CI; never merged,
+     closed after l1's CI result.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
