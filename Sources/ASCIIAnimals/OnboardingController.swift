@@ -150,53 +150,101 @@ enum OnboardingController {
     }
 }
 
+// MARK: - Shared with the card
+
+/// The greetings' typing, 30 steps a second until `step` says it is done, and the cursor's blink.
+final class Typing {
+    private var typer: Timer?
+    private var blinker: Timer?
+
+    /// Leaves a typing under way as it is.
+    func type(_ step: @escaping () -> Bool) {
+        guard typer == nil else { return }
+        typer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] t in
+            if !step() {
+                t.invalidate()
+                self?.typer = nil
+            }
+        }
+    }
+
+    func stopTyping() {
+        typer?.invalidate()
+        typer = nil
+    }
+
+    func blink(_ toggle: @escaping () -> Void) {
+        guard blinker == nil else { return }
+        blinker = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { _ in toggle() }
+    }
+
+    func stop() {
+        stopTyping()
+        blinker?.invalidate()
+        blinker = nil
+    }
+}
+
+enum Greeting {
+    /// Each window to its alpha over `duration`, then `done`, which runs a second later in any case: whatever
+    /// happens to the animation, nothing stays on screen.
+    static func fade(_ windows: [(NSWindow, CGFloat)], over duration: Double, _ curve: CAMediaTimingFunctionName,
+                     then done: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: curve)
+            for (w, alpha) in windows { w.animator().alphaValue = alpha }
+        }, completionHandler: done)
+        if let done { DispatchQueue.main.asyncAfter(deadline: .now() + duration + 1, execute: done) }
+    }
+
+    /// `changed` when the Mac turns light or dark (effectiveAppearance settles a pass later).
+    static func followAppearance(_ changed: @escaping () -> Void) -> NSKeyValueObservation {
+        NSApp.observe(\.effectiveAppearance) { _, _ in DispatchQueue.main.async(execute: changed) }
+    }
+}
+
 // MARK: - Steps
 
 enum OnboardingBeat: Int, CaseIterable {
     case habitat, hello, pointer, splash, menu, choose, dive
 
-    func title(iconHidden: Bool, habitat: HabitatKind) -> String {
-        let web = habitat == .web
-        let meadow = habitat == .meadow
-        switch self {
-        case .habitat: return "Meet ASCII Animals."
-        case .hello:
-            if meadow { return "Your desktop is now a meadow." }
-            return web ? "Your desktop is now covered in webs." : "Your desktop is now an ocean."
-        case .pointer: return "Move your pointer."
-        case .splash:
-            if meadow { return "Click to bloom a flower." }
-            return web ? "Click to drop a fly." : "Click for a splash."
-        case .menu: return iconHidden ? "Settings are one launch away." : "Settings live up here."
-        case .choose: return "Make it yours."
-        case .dive: return "Dive in."
+    /// Each step's title, line and (for a step with a little task) the line once it's done: one for every habitat, or
+    /// one each for the Ocean, the Web and the Meadow. The menu step with the icon hidden has its own words.
+    private static let words: [OnboardingBeat: (title: [String], line: [String], done: [String])] = [
+        .habitat: (["Meet ASCII Animals."], ["Pick a habitat. You can change it any time."], [""]),
+        .hello: (["Your desktop is now an ocean.", "Your desktop is now covered in webs.", "Your desktop is now a meadow."],
+                 ["Sharks hunt, fish school, and all of it is drawn in text.",
+                  "Orb weavers spin, flies wander, and all of it is drawn in text.",
+                  "Butterflies drift between the flowers, and all of it is drawn in text."], [""]),
+        .pointer: (["Move your pointer."],
+                   ["The fish scatter out of its way.", "The silk rings, and the spiders turn toward it.",
+                    "The air stirs. The flowers sway and the butterflies veer."], ["They noticed."]),
+        .splash: (["Click for a splash.", "Click to drop a fly.", "Click to bloom a flower."],
+                  ["Anywhere in the water.", "Anywhere near a web.", "Anywhere on the meadow."], ["Splash.", "Dinner.", "Bloom."]),
+        .menu: (["Settings live up here."], ["Click the fish in the menu bar for habitats, looks and pause."], ["That's the one."]),
+        .choose: (["Make it yours."], ["Pick a look and a line-up. Both can change in Settings."], [""]),
+        .dive: (["Dive in."], ["It swims behind your windows from now on.", "It lives behind your windows from now on.",
+                               "It flutters behind your windows from now on."], [""]),
+    ]
+
+    private static func pick(_ list: [String], _ h: HabitatKind) -> String {
+        guard list.count == 3 else { return list[0] }
+        switch h {
+        case .ocean: return list[0]
+        case .web: return list[1]
+        case .meadow: return list[2]
         }
     }
 
+    func title(iconHidden: Bool, habitat: HabitatKind) -> String {
+        if self == .menu, iconHidden { return "Settings are one launch away." }
+        return Self.pick(Self.words[self]?.title ?? [""], habitat)
+    }
+
     func subtitle(iconHidden: Bool, habitat: HabitatKind) -> String {
-        let web = habitat == .web
-        let meadow = habitat == .meadow
-        switch self {
-        case .habitat: return "Pick a habitat. You can change it any time."
-        case .hello:
-            if meadow { return "Butterflies drift between the flowers, and all of it is drawn in text." }
-            return web ? "Orb weavers spin, flies wander, and all of it is drawn in text."
-                       : "Sharks hunt, fish school, and all of it is drawn in text."
-        case .pointer:
-            if meadow { return "The air stirs. The flowers sway and the butterflies veer." }
-            return web ? "The silk rings, and the spiders turn toward it." : "The fish scatter out of its way."
-        case .splash:
-            if meadow { return "Anywhere on the meadow." }
-            return web ? "Anywhere near a web." : "Anywhere in the water."
-        case .menu:
-            return iconHidden
-                ? "The menu bar icon is hidden. Open ASCII Animals again any time to get Settings."
-                : "Click the fish in the menu bar for habitats, looks and pause."
-        case .choose: return "Pick a look and a line-up. Both can change in Settings."
-        case .dive:
-            if meadow { return "It flutters behind your windows from now on." }
-            return web ? "It lives behind your windows from now on." : "It swims behind your windows from now on."
-        }
+        if self == .menu, iconHidden { return "The menu bar icon is hidden. Open ASCII Animals again any time to get Settings." }
+        return Self.pick(Self.words[self]?.line ?? [""], habitat)
     }
 
     /// The steps with chips: their clicks pick, they don't move on.
@@ -210,19 +258,7 @@ enum OnboardingBeat: Int, CaseIterable {
     }
 
     /// Shown once the step's little task is done.
-    func doneLine(habitat: HabitatKind) -> String {
-        switch self {
-        case .pointer: return "They noticed."
-        case .splash:
-            switch habitat {
-            case .ocean: return "Splash."
-            case .web: return "Dinner."
-            case .meadow: return "Bloom."
-            }
-        case .menu: return "That's the one."
-        default: return ""
-        }
-    }
+    func doneLine(habitat: HabitatKind) -> String { Self.pick(Self.words[self]?.done ?? [""], habitat) }
 }
 
 /// The three looks offered in the welcome, mapped onto appearance + calm.
@@ -329,8 +365,7 @@ final class OnboardingSession: NSObject {
     private let window: OnboardingWindow
     private let ocean: LiveOceanView
     private var dims: [NSWindow] = []
-    private var typer: Timer?
-    private var blinker: Timer?
+    private let typing = Typing()
     private var pending: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
     private var travelled: CGFloat = 0
@@ -435,16 +470,8 @@ final class OnboardingSession: NSObject {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKey()
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = reduceMotion ? 0.3 : 1.1
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            window.animator().alphaValue = 1
-            for d in dims { d.animator().alphaValue = 0.55 }
-        }
-        // The Mac turning light or dark: the welcome follows (effectiveAppearance settles a pass later).
-        appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.themeChanged() }
-        }
+        Greeting.fade([(window, 1)] + dims.map { ($0, 0.55) }, over: reduceMotion ? 0.3 : 1.1, .easeOut)
+        appearance = Greeting.followAppearance { [weak self] in self?.themeChanged() }
         let nc = NotificationCenter.default
         // Never trap: leaving the app, opening another of its windows or changing displays ends the welcome. Cut short
         // before it was seen (`markSeen`), it is still owed and comes back next launch.
@@ -465,7 +492,7 @@ final class OnboardingSession: NSObject {
             self.deadlineReached(active: NSApp.isActive, key: self.window.isKeyWindow,
                                  seeable: WhatsNewCard.seeable(self.app, self.screen))
         }
-        blinker = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in self?.model.cursorOn.toggle() }
+        typing.blink { [weak self] in self?.model.cursorOn.toggle() }
         after(reduceMotion ? 0.2 : 0.9) { [weak self] in self?.enter(.habitat) }
     }
 
@@ -546,25 +573,25 @@ final class OnboardingSession: NSObject {
         withAnimation(.easeOut(duration: 0.45)) { model.contentVisible = true }
         if reduceMotion { model.finishTyping() }
         typingPause = 6
-        typer?.invalidate()
-        typer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.type() }
+        typing.stopTyping()
+        typing.type { [weak self] in self?.type() ?? false }
     }
 
-    /// Calm typing: about 30 characters a second, a breath between the lines.
-    private func type() {
-        if typingPause > 0 { typingPause -= 1; return }
+    /// Calm typing: about 30 characters a second, a breath between the lines. False once both lines are typed.
+    private func type() -> Bool {
+        if typingPause > 0 { typingPause -= 1; return true }
         if model.typedTitle < model.title.count {
             model.typedTitle += 1
             if model.typedTitle == model.title.count { typingPause = 12 }
         } else if model.typedSubtitle < model.subtitle.count {
             model.typedSubtitle = min(model.subtitle.count, model.typedSubtitle + 2)
         } else {
-            typer?.invalidate()
-            typer = nil
             after(0.9) { [weak self] in
                 withAnimation(.easeOut(duration: 0.6)) { self?.model.hintVisible = true }
             }
+            return false
         }
+        return true
     }
 
     /// Return / click: finish the line being typed, else go on (on the card: keep the Ocean).
@@ -579,7 +606,7 @@ final class OnboardingSession: NSObject {
             finish(fast: false)
             return
         }
-        typer?.invalidate()
+        typing.stopTyping()
         pending?.cancel()
         withAnimation(.easeIn(duration: 0.3)) { model.contentVisible = false }
         after(0.42) { [weak self] in self?.enter(next) }
@@ -700,8 +727,7 @@ final class OnboardingSession: NSObject {
         appearance?.invalidate()
         appearance = nil
         if seen { markSeen() }
-        typer?.invalidate()
-        blinker?.invalidate()
+        typing.stop()
         pending?.cancel()
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers = []
@@ -713,15 +739,10 @@ final class OnboardingSession: NSObject {
         let duration = fast ? 0.45 : (reduceMotion ? 0.5 : 1.4)
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = duration
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                self.window.animator().alphaValue = 0
-                for d in self.dims { d.animator().alphaValue = 0 }
-            }, completionHandler: { [weak self] in self?.teardown() })
+            Greeting.fade([(self.window, 0)] + self.dims.map { ($0, 0) }, over: duration, .easeInEaseOut) { [weak self] in
+                self?.teardown()
+            }
         }
-        // Belt and braces: whatever happens to the animation, nothing stays on screen.
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay + duration + 1) { [weak self] in self?.teardown() }
     }
 
     private func teardown() {

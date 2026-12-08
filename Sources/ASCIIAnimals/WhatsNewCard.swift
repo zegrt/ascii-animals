@@ -498,8 +498,7 @@ final class WhatsNewSession {
     private let renderer: OceanRenderer
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
-    private var typer: Timer?
-    private var blinker: Timer?
+    private let typing = Typing()
     /// Ticks before the title starts typing.
     private var typingPause = 12
     private var closing = false
@@ -611,11 +610,7 @@ final class WhatsNewSession {
         armedAt = Date()
         armed = true
         apply(power: power)
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = model.reduceMotion ? 0.2 : 0.45
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().alphaValue = 1
-        }
+        Greeting.fade([(panel, 1)], over: model.reduceMotion ? 0.2 : 0.45, .easeOut)
         withAnimation(.easeOut(duration: 0.4)) { model.contentVisible = true }
 
         // Esc, only while ASCII Animals is the active app (a local monitor sees nothing typed elsewhere).
@@ -628,10 +623,7 @@ final class WhatsNewSession {
                                                                 object: nil, queue: .main) { [weak self] _ in
             self?.close(trying: false, reason: .screens)
         })
-        // The Mac turning light or dark: the card and its Meadow follow (effectiveAppearance settles a pass later).
-        appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.themeChanged() }
-        }
+        appearance = Greeting.followAppearance { [weak self] in self?.themeChanged() }
         if model.reduceMotion { model.finishTyping() }
         if preview != .stopped { startTicking() }
     }
@@ -648,29 +640,21 @@ final class WhatsNewSession {
                 self.lastTick = now
             }
         }
-        if typer == nil, model.isTyping {
-            typer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] t in
-                guard let self else { t.invalidate(); return }
-                if self.typingPause > 0 { self.typingPause -= 1; return }
+        if model.isTyping {
+            typing.type { [weak self] in
+                guard let self else { return false }
+                if self.typingPause > 0 { self.typingPause -= 1; return true }
                 self.model.typedTitle += 1
-                if !self.model.isTyping {
-                    t.invalidate()
-                    self.typer = nil
-                }
+                return self.model.isTyping
             }
         }
-        if blinker == nil {
-            blinker = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in self?.model.cursorOn.toggle() }
-        }
+        typing.blink { [weak self] in self?.model.cursorOn.toggle() }
     }
 
     private func stopTicking() {
         ticker?.invalidate()
         ticker = nil
-        typer?.invalidate()
-        typer = nil
-        blinker?.invalidate()
-        blinker = nil
+        typing.stop()
     }
 
     /// The countdown moves on by `seconds`: paused while the pointer is over the card or nothing is drawn (the screen
@@ -766,14 +750,7 @@ final class WhatsNewSession {
         appearance = nil
         live.run(.paused)
         if now { teardown(); return }
-        let duration: Double = trying && !model.reduceMotion ? 0.6 : 0.25
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = duration
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in self?.teardown() })
-        // Whatever happens to the animation, nothing stays on screen.
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 1) { [weak self] in self?.teardown() }
+        Greeting.fade([(panel, 0)], over: trying && !model.reduceMotion ? 0.6 : 0.25, .easeIn) { [weak self] in self?.teardown() }
     }
 
     // MARK: Drawn check

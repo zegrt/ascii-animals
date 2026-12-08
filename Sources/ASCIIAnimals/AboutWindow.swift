@@ -86,10 +86,7 @@ final class AboutController: NSObject, NSWindowDelegate {
             w.contentView = host
             w.center()
             window = w
-            // The Mac turning light or dark: the strip follows (effectiveAppearance settles a pass later).
-            appearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
-                DispatchQueue.main.async { self?.themeChanged() }
-            }
+            appearance = Greeting.followAppearance { [weak self] in self?.themeChanged() }
         }
         model.habitat = s.habitat
         if let ocean {
