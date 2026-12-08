@@ -165,6 +165,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      a Codex agent switches the real wallpaper to a still built-in picture for this round only (the director's
      explicit ask, over the standing "never change the real wallpaper" rule), notes the Aerial it replaces, and
      restores it after.
+     Codex computer use was blocked twice (cgWindowNotFound); the director changed it by hand. Correction: the Aerial
+     is only the idle (screen saver) choice; the desktop was a still image before too. Clean round with "show
+     desktop" (fn+F11): baseline, no app, WindowServer 41.2% and Finder ~23% (the show-desktop state itself, not us);
+     Meadow 30 full: app 5.49%, WindowServer 45.8% (+4.6), 164 MB; quarter: app 4.73%, WindowServer 43.4% (+2.2),
+     108 MB. Next: one round with the director's windows hidden (Cmd+H) instead of fn+F11.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
