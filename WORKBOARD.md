@@ -93,7 +93,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      Fix round: lean-l1 @ 3a6e42c (findings 2-4 fixed, each break shown; 489 cases, 17,677 frames; +930 lines; no
      manifest line changed, 900 added). Manager rerun at 3a6e42c: 357 checks with the GPU, `golden.sh quick` identical,
      selftest 0 failed. CI on PR #11 at 3a6e42c: green (Swift 6.3.3, golden checks
-     pass, 334); PR #11 closed. Pending: the director's approval of l1.
+     pass, 334); PR #11 closed. Approved 2026-12-08 (the director: "dblchk and go"):
+     lean-l1 @ 3a6e42c, review-l1 @ 097f26e; the manager's double check reran `golden.sh full` at 3a6e42c: identical,
+     17,677 frames, 263 s.
+   - l2, the Meadow pilot (`briefs/l2.md`, amended 734522a: l1's reference stays fixed): building, one Claude builder
+     on `lean-l2` from lean-l1 @ 3a6e42c. Then one Codex review; then films for the director.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
