@@ -3,12 +3,9 @@
 Recorded from the Meadow sketch (`Tools/meadow-sketch/meadow.html` on `meadow-sketch` at 4e1b869, the sketch the
 port copies), never edited by hand. The checks in `MeadowChecks.swift` replay them in Swift.
 
-- `air-flowers.json`: the sketch's own replay fixture, format 2 (`?debug=1&fixture=air-flowers`), copied unchanged from
-  `meadow-sketch:Tools/meadow-sketch/fixtures/air-flowers.json` at 4e1b869. Its format is documented at the top of the
-  sketch's export code ("Replay fixture"). The replay validates it before replaying (version 2, the scenario, the clock
-  as the integer rate 60 with the declared last tick, no `problems`, the documented sample ticks, every wind row),
-  steps exactly `OceanClock.step` a tick and never reads the file's `t` as its clock, and samples the air at the
-  points it derives from the viewport and the documented fractions (checking the file's rounded points against them).
+- The sketch's own replay fixture, `air-flowers.json`, is not here: the checks read its single copy in
+  `Tools/meadow-sketch/fixtures` (`meadowSketchFixtureURL`, found from the checks' source path, so from any working
+  directory). Its format is documented at the top of the sketch's export code ("Replay fixture").
 - `meadow-probe-1600x913.json`, `meadow-probe-1280x713.json`: the m1 builder's probe of the sketch at 4e1b869. A copy
   of the sketch with `meadow-probe.js.txt` appended before `</body>`, and two hooks added before its `if (FIXTURE)`
   line (`window.__makeFlower`, the sketch's `makeFlower` run on a given stream, and `window.__stream`, a fresh
