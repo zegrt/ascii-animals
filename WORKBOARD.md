@@ -48,7 +48,7 @@ Last approved state: tag `v3.0.1`.
 | Part | Branch @ SHA | State |
 |---|---|---|
 | Meadow, card, welcome, energy (t11 stack) | meadow-t11 @ 20cdb3c | approved (review-t11-r3 @ b03d17f); live card look at the join |
-| Pointer input (r1b) | meadow-r1b @ afa861f | approved (review-r1b-r2 @ d158c7c); banner re-test with the director |
+| Pointer input (r1b) | meadow-r1b @ afa861f | approved (review-r1b-r2 @ d158c7c); banner re-test passed 2026-12-08 |
 | Updates, settings, diagnostics (r3) | meadow-r3 @ 655e787 | approved 2026-11-27 (privacy re-check review-r3-r3 @ 8ade43f; 314 checks, selftest 0 failed). The log starts fresh on a format change, not every version (the director: "ok go", 2026-11-27) |
 | Wallpaper recovery (r2) | meadow-r2 @ 7d9c8d8 | approved 2026-11-27 (re-check review-r2-r4 @ d5340ef; 301 checks, selftest 0 failed) |
 
@@ -212,10 +212,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
    than 3.0.1, strict signature on both architectures). The director's calls (2026-12-08): the card look shown as
    pictures; the separate-account check left to users; the OTA check: 3.0.1 to 3.1 live on the director's own copy
    after publishing; 3.1's own updater (changed since 3.0.1) is offered as a local rehearsal.
+   Banner re-test passed (2026-12-08, the director: "reacted"): the 3.1 test copy @ afbd346, the Ocean, banners up;
+   the trace: 2,881 desktop moves routed, 1,903 events over app windows blocked, none lost to the banner.
 
 ## With the director
 
-- The notification banner re-test on r1b's test copy (`build/ASCII Animals Test.app` in its worktree; say "ready").
 - One live session on the joined test copy: the card, the welcome, Report a Problem's text (then Cancel), the
   "couldn't restart" message if it can be shown safely.
 - The release go, then merge, tag and publish.
