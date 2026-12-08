@@ -90,6 +90,32 @@ bulk of the cost (+1.3 to +5.2 WindowServer points against our ~5%).
 - **Checks:** `swift build`; OceanChecks 326 with the GPU, 302 with `OCEAN_SKIP_GPU=1`; energy selftest 0 failed;
   `golden.sh full` byte-identical to a fresh 2f74775 run (all 18 manifests, 34 snapshots, timelines).
 
+## Re-check: the covered launch that never drew (live run at f23e782)
+
+No path found where a visible display stays paused; no app code changed.
+1. **f23e782, a display covered at launch** draws one frame and then pauses. If the notice arrives while the window
+   is being made, before the screen is in `screens`, it pauses the desk. `screensChanged` then sets the aggregate
+   again, with the new screen counted as seen until its first frame, so the mode goes live. It draws one frame,
+   then `firstFrame` re-reads the occlusion and pauses.
+2. **When its window later shows,** the occlusion notice sets it visible. `visibilityChanged` then goes live and its
+   link runs.
+3. **At 2f74775,** the notice during construction left the aggregate false and nothing recomputed it, so a covered
+   launch stayed paused with no first frame. That matches the earlier covered-launch reading. The next notice, when
+   the desktop showed, counted the screen as seen and went live.
+
+`attachToCoveredDeskDraws` now replays this launch: a notice while the window is made, the first frame, then the
+desktop shown. With 2f74775's layout it fails ("covered launch: no first frame (paused)").
+
+**What the live run most likely shows:** the display was off. The power log records "Display is turned off" at
+16:49:24 local and no "turned on" before the run (17:06–17:07). The run's WindowServer mean was 1.29%, matching the
+covered baseline (1.31%). A shown desktop costs about 34% on this Mac, so the 30 s with apps hidden never showed
+it. `paused` from the first reading, with no frame and 13 MB, fits a lock or saver input (they pause before any
+frame), not visibility. With visibility alone, f23e782 would have drawn one frame. The reading does not log which
+input paused it.
+
+**Checks:** OceanChecks 326 with the GPU and 302 with `OCEAN_SKIP_GPU=1`; energy selftest 0 failed; `swift build`.
+Golden: only OceanChecks changed since f23e782, so the earlier run that matched 2f74775 still stands.
+
 ## Noticed
 
 - `OceanDirector.framesDrawn` is written every frame and never read.

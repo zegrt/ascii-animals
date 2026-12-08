@@ -187,8 +187,15 @@ private struct SightDesk {
     }
 
     /// A display attached (`screensChanged`): its sight is new; the aggregate is set again, then the mode applied.
-    mutating func attach() {
-        sights.append(ScreenSight()); pending.append(false); link.append(false); draws.append(0)
+    /// `noticeWhileMade`: its window's occlusion notice (covered) arrives while it is made, before it is in `screens`.
+    mutating func attach(noticeWhileMade covered: Bool = false) {
+        var sight = ScreenSight()
+        if covered {
+            sight.occluded(visible: false)
+            setAggregate()
+            apply()
+        }
+        sights.append(sight); pending.append(false); link.append(false); draws.append(0)
         setAggregate()
         apply()
     }
@@ -254,7 +261,19 @@ private func coveredFirstFrameLeavesOtherStills() throws {
 }
 
 /// A display attached to a desk whose screens are all covered draws (review-pf1 noticed 1): the aggregate counts it.
+/// And a launch under app windows whose notice arrives while the window is made: it draws its first frame, pauses,
+/// and draws again once the desktop shows.
 private func attachToCoveredDeskDraws() throws {
+    var launch = SightDesk(0)
+    launch.attach(noticeWhileMade: true)
+    try expect(launch.runs(0) && launch.mode == .live(fps: 30), "covered launch: no first frame (\(launch.mode))")
+    launch.tick()
+    launch.firstFrame(0, visible: false)
+    try expect(!launch.runs(0) && launch.mode == .paused && launch.draws == [1], "covered launch: \(launch.mode), draws \(launch.draws)")
+    launch.notice(0, visible: true)
+    launch.tick()
+    try expect(launch.runs(0) && launch.draws == [2], "covered launch, desktop shown: not drawing (\(launch.mode))")
+
     var desk = SightDesk(1)
     desk.tick()
     desk.firstFrame(0, visible: true)
