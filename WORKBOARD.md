@@ -112,6 +112,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      frame's `kept` assertion; then delete the old Meadow checks and probe fixtures; drop scratch paths from the report.
      Thread note for the performance work: the sim's unchecked state is main-thread only today; moving a sim's step
      or paint to a worker would race pointer, relayout and settings writes.
+     Fix round: lean-l2 @ 6b864dc (findings 1-4 fixed, each break shown; old Meadow checks deleted after their
+     guards were carried forward; Meadow 5,540, 290 over the fallback, reasons per file; Meadow checks 3,110 → 1,704
+     against ~1,170, the carried guards ~+350). Pushed; CI-only draft PR #12. Manager rerun running.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
