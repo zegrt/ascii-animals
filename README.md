@@ -45,7 +45,7 @@
     <td width="50%" valign="top"><img src="docs/media/click.gif" alt="Three clicks on the Ocean, each leaving a ring of splash"><br><b>Click the desktop</b><br>A splash in the Ocean, a fly in the Web, a bloom in the Meadow.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/still.gif" alt="The pointer rests in the Meadow and a monarch comes down and lands on it"><br><b>Hold still</b><br>A butterfly comes down and lands on your pointer. The jumping spider may pounce.</td>
+    <td width="50%" valign="top"><img src="docs/media/still.gif" alt="The pointer rests in the Meadow and a swallowtail comes down, lands on it and stays, opening and closing its wings"><br><b>Hold still</b><br>A butterfly comes down and lands on your pointer. The jumping spider may pounce.</td>
     <td width="50%" valign="top"><img src="docs/media/screens.gif" alt="A shark swims from a monitor down into the laptop screen below it"><br><b>Two screens, one habitat</b><br>Animals cross from your monitor into your laptop.</td>
   </tr>
 </table>

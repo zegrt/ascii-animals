@@ -22,7 +22,7 @@ enum Gesture: String, CaseIterable {
         }
     }
 
-    var seconds: Double { self == .meadowStill ? 10 : 8 }
+    var seconds: Double { self == .meadowStill ? 16 : 8 }
 
     /// The pointer at time `t` (s): where it is, nil when it is off the desktop, and whether it clicks at `t`.
     final class Script {
@@ -144,6 +144,7 @@ enum Gesture: String, CaseIterable {
     static func run(_ g: Gesture, out: URL, size: CGSize, scale: CGFloat, fps: Int, seed: UInt64, light: Bool) throws {
         var s = Settings.defaults
         s.habitat = g.habitat
+        if g == .meadowStill { s.meadowCount = 4 }  // a calmer field, so the eye finds the one that lands
         if light { s.appearance = .light }
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let rec = try FrameRecorder(settings: s.sanitized(), size: size, scale: scale, seed: seed, warmup: 8)
@@ -169,10 +170,13 @@ enum Gesture: String, CaseIterable {
                 }
             }
             try StillRenderer.writePNG(img, to: out.appendingPathComponent(String(format: "f%04d.png", i)))
+            // The Meadow: how many butterflies are bound for the pointer and how many sit on it.
+            let m = (rec.habitat as? MeadowSim)?.world.flies
+            let tail = m.map { f in " \(f.filter { $0.goal == .cursor }.count) \(f.filter { $0.state == .cursor }.count)" } ?? ""
             if let l = last {
-                lines.append(String(format: "%d %.1f %.1f 1 %d", i, l.0 * Double(scale), l.1 * Double(scale), pressed ? 1 : 0))
+                lines.append(String(format: "%d %.1f %.1f 1 %d", i, l.0 * Double(scale), l.1 * Double(scale), pressed ? 1 : 0) + tail)
             } else {
-                lines.append("\(i) 0 0 0 0")
+                lines.append("\(i) 0 0 0 0" + tail)
             }
         }
         try (lines.joined(separator: "\n") + "\n").write(to: out.appendingPathComponent("pointer.txt"), atomically: true,
