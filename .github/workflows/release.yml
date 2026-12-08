@@ -28,8 +28,10 @@ jobs:
           [ "v$plist" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but Info.plist says $plist"; exit 1; }
       - name: The README offers this version
         run: |
-          grep -q "releases/download/$GITHUB_REF_NAME/ASCII-Animals-${GITHUB_REF_NAME#v}.dmg" README.md \
+          grep -q "releases/download/$GITHUB_REF_NAME/ASCII-Animals.dmg" README.md \
             || { echo "README's download link isn't for $GITHUB_REF_NAME"; exit 1; }
+          grep -q "version&nbsp;${GITHUB_REF_NAME#v}<" README.md \
+            || { echo "README doesn't say version ${GITHUB_REF_NAME#v}"; exit 1; }
       - name: Build
         run: Tools/build.sh
       - name: Package
@@ -43,5 +45,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "build/ASCII-Animals-${GITHUB_REF_NAME#v}.dmg" build/ASCII-Animals.zip \
+          gh release create "$GITHUB_REF_NAME" build/ASCII-Animals.dmg build/ASCII-Animals.zip \
             --title "ASCII Animals ${GITHUB_REF_NAME#v}" --notes-file notes.md
