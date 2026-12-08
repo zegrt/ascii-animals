@@ -135,8 +135,12 @@ final class OceanDirector {
 
     private func firstFrame(_ s: OceanScreen) {
         if OceanDirector.debug { NSLog("first frame on %u", s.displayID) }
-        // Covered before its first frame: it drew that frame anyway; now it pauses like a screen covered later.
-        if s.markPresented() { visibilityChanged() }
+        // Covered before its first frame: it drew that frame anyway; now it pauses. Only it: applying the mode to every
+        // screen would draw another still on the visible ones (a jump). The desk pauses only if no screen is left seen.
+        if s.markPresented() {
+            s.setRunning(false)
+            signals.setWindowVisibility(screens.contains { $0.sight.seen })
+        }
         if screens.allSatisfy(\.presented) { onLooksSettled?() }
     }
 
@@ -178,6 +182,9 @@ final class OceanDirector {
         if OceanDirector.debug {
             NSLog("scenes: %@", scenes.map { "\($0.screenIDs.sorted()) rects=\($0.plan.terrain.rects.count) \($0.sim.kind)" }.joined(separator: " | "))
         }
+        // The screens seen now: a display attached to an all-covered desk draws (its occlusion notice can arrive
+        // before it is in `screens`), and a desk left with only covered screens pauses.
+        signals.setWindowVisibility(screens.contains { $0.sight.seen })
         let next: RunMode = mode == .paused ? PowerPolicy.mode(signals.inputs) : mode
         // A display change the held frame must show (attach, detach, resize while paused by the user, or a Low Power
         // or Reduce Motion still): every screen owes a settled still, so the paused desktop shows the settled scenes

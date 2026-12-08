@@ -12,9 +12,8 @@ an assumed `true`.
 
 **Fix.** The rule lives in a small OceanKit value, `ScreenSight`, which `OceanScreen` now uses. At the first frame,
 `markPresented()` reads the window's occlusion again and returns true when the display is unseen; `firstFrame` then
-calls `visibilityChanged()`, as a later notice would. A display that is visible at its first frame applies nothing
-again, so a Low Power still is not drawn twice at launch. One side effect: in a `.still` mode, a covered display's
-re-apply also re-arms one settled still on the other displays. A notice arriving later does the same today.
+pauses that display alone and sets the aggregate (the desk pauses only if no display is left seen). A display that
+is visible at its first frame changes nothing. (Fix round: 71c12ab called `visibilityChanged()` here instead.)
 
 **Check.** `screenCoveredBeforeFirstFrame` (PolicyChecks) drives `ScreenSight` with `PowerPolicy` and `HeldFrame` as the
 director does. It covers: covered by a notice, born covered with no notice, two displays with one covered, locked and
@@ -75,6 +74,21 @@ bulk of the cost (+1.3 to +5.2 WindowServer points against our ~5%).
 
   The Meadow is down 0.2 ms/s (about 1.7%) in every run. Ocean and Web are within noise; their savings (the
   scheduled handler, the timers) are app-side and outside the bench.
+
+## Fix round (review-pf1 @ 5d357f4)
+
+- **Finding 1, the visible display's still drawn twice.** Reproduced in the check's director model with 71c12ab's
+  action: "Low Power still: stills drawn [2, 1], want one each". `firstFrame` now pauses only the covered display
+  and sets the aggregate; `coveredFirstFrameLeavesOtherStills` (Low Power still and Reduce Motion, two displays) draws
+  one still each.
+- **Noticed 1, a display attached to an all-covered desk stays paused.** This is not caused by pf1: 2f74775 also
+  kept the old aggregate in `screensChanged`, and the new screen's notice can arrive before it is in `screens`. A user
+  would see a black new display until the next notice, so it is fixed. `screensChanged` sets the aggregate from the
+  screens it laid out before choosing the mode. A desk left with only covered screens after a detach now pauses too.
+  `attachToCoveredDeskDraws` fails with the old aggregate ("attached display: paused, runs false").
+- Same limit as above: the checks model the director, because the app can't be hosted.
+- **Checks:** `swift build`; OceanChecks 326 with the GPU, 302 with `OCEAN_SKIP_GPU=1`; energy selftest 0 failed;
+  `golden.sh full` byte-identical to a fresh 2f74775 run (all 18 manifests, 34 snapshots, timelines).
 
 ## Noticed
 

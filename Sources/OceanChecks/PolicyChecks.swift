@@ -116,6 +116,8 @@ func policyChecks() {
         try expect(abs(total - 30) <= 1, "half speed gave \(total)")
     }
     check("screenCoveredBeforeFirstFrame", screenCoveredBeforeFirstFrame)
+    check("coveredFirstFrameLeavesOtherStills", coveredFirstFrameLeavesOtherStills)
+    check("attachToCoveredDeskDraws", attachToCoveredDeskDraws)
     check("flipRoundTrips") {
         let r = CGRect(x: 10, y: 20, width: 300, height: 100)
         let f = ScreenGeometry.flip(r, primaryHeight: 1169)
@@ -125,36 +127,70 @@ func policyChecks() {
     }
 }
 
-/// Displays as `OceanDirector` runs them: each link runs while its mode's `HeldFrame.link` says so and its
-/// `ScreenSight` is seen; a notice or a first frame that leaves a display unseen applies the mode again
-/// (`visibilityChanged`).
+/// Displays as `OceanDirector` runs them (`apply`, `visibilityChanged`, `tick`, `firstFrame`, `screensChanged`'s
+/// aggregate): each link runs while its mode's `HeldFrame.link` says so and its `ScreenSight` is seen; a tick draws a
+/// running link (a still once, then stops). Setting the aggregate applies the mode only when it changes
+/// (`SystemSignals.set`).
 private struct SightDesk {
     var sights: [ScreenSight]
     var inputs = PowerInputs()
-    var running: [Bool]
+    var pending: [Bool]
+    var link: [Bool]
+    var draws: [Int]
 
-    init(_ n: Int) {
+    init(_ n: Int, _ edit: (inout PowerInputs) -> Void = { _ in }) {
         sights = [ScreenSight](repeating: ScreenSight(), count: n)
-        running = [Bool](repeating: false, count: n)
+        pending = [Bool](repeating: false, count: n)
+        link = [Bool](repeating: false, count: n)
+        draws = [Int](repeating: 0, count: n)
+        edit(&inputs)
         apply()
     }
 
     var mode: RunMode { PowerPolicy.mode(inputs) }
-    func runs(_ i: Int) -> Bool { running[i] && sights[i].seen }
+    func runs(_ i: Int) -> Bool { link[i] }
 
     mutating func apply() {
-        inputs.anyWindowVisible = sights.contains { (s: ScreenSight) -> Bool in s.seen }
-        for i in running.indices { running[i] = HeldFrame.link(mode, stillPending: false, userPaused: inputs.userPaused).running }
+        for i in link.indices {
+            let l = HeldFrame.link(mode, stillPending: pending[i], userPaused: inputs.userPaused)
+            pending[i] = l.stillPending
+            link[i] = l.running && sights[i].seen
+        }
     }
 
+    /// `SystemSignals.setWindowVisibility`: applies only on a change.
+    mutating func setAggregate() {
+        let seen: Bool = sights.contains { (s: ScreenSight) -> Bool in s.seen }
+        if seen != inputs.anyWindowVisible { inputs.anyWindowVisible = seen; apply() }
+    }
+
+    /// `visibilityChanged`: the aggregate, then the mode applied whatever it did.
     mutating func notice(_ i: Int, visible: Bool) {
         sights[i].occluded(visible: visible)
+        setAggregate()
         apply()
     }
 
-    /// The first frame showed on display `i`, its window's occlusion now `visible`.
+    mutating func tick() {
+        for i in link.indices where link[i] {
+            draws[i] += 1
+            if pending[i] { pending[i] = false; link[i] = false }
+        }
+    }
+
+    /// The first frame showed on display `i`, its window's occlusion now `visible`: covered, it alone pauses.
     mutating func firstFrame(_ i: Int, visible: Bool) {
-        if sights[i].firstFrameShown(visible: visible) { apply() }
+        if sights[i].firstFrameShown(visible: visible) {
+            link[i] = false
+            setAggregate()
+        }
+    }
+
+    /// A display attached (`screensChanged`): its sight is new; the aggregate is set again, then the mode applied.
+    mutating func attach() {
+        sights.append(ScreenSight()); pending.append(false); link.append(false); draws.append(0)
+        setAggregate()
+        apply()
     }
 }
 
@@ -195,4 +231,38 @@ private func screenCoveredBeforeFirstFrame() throws {
     var sight = ScreenSight()
     try expect(!sight.firstFrameShown(visible: true), "a visible first frame asks to apply the mode again")
     try expect(!sight.firstFrameShown(visible: false) && sight.visible, "a second first frame changed the sight")
+}
+
+/// Low Power still or Reduce Motion on two displays, the second covered before its first frame (review-pf1 finding 1):
+/// each draws one still; the covered one's first frame pauses it alone, so the visible one's still is not drawn again.
+private func coveredFirstFrameLeavesOtherStills() throws {
+    let edits: [(String, (inout PowerInputs) -> Void)] = [
+        ("Low Power still", { (i: inout PowerInputs) -> Void in i.lowPowerMode = true }),
+        ("Reduce Motion", { (i: inout PowerInputs) -> Void in i.reduceMotion = true }),
+    ]
+    for (what, edit) in edits {
+        var desk = SightDesk(2, edit)
+        try expect(desk.mode == .still, "\(what): \(desk.mode)")
+        desk.notice(1, visible: false)
+        desk.tick()
+        desk.firstFrame(0, visible: true)
+        desk.firstFrame(1, visible: false)
+        for _ in 0..<5 { desk.tick() }
+        try expect(desk.draws == [1, 1], "\(what): stills drawn \(desk.draws), want one each")
+        try expect(!desk.runs(0) && !desk.runs(1), "\(what): a link still running")
+    }
+}
+
+/// A display attached to a desk whose screens are all covered draws (review-pf1 noticed 1): the aggregate counts it.
+private func attachToCoveredDeskDraws() throws {
+    var desk = SightDesk(1)
+    desk.tick()
+    desk.firstFrame(0, visible: true)
+    desk.notice(0, visible: false)
+    try expect(desk.mode == .paused && !desk.runs(0), "covered desk: \(desk.mode)")
+    desk.attach()
+    try expect(desk.mode == .live(fps: 30) && desk.runs(1) && !desk.runs(0), "attached display: \(desk.mode), runs \(desk.runs(1))")
+    desk.tick()
+    desk.firstFrame(1, visible: true)
+    try expect(desk.runs(1) && desk.draws == [1, 1], "attached display stopped: draws \(desk.draws)")
 }
