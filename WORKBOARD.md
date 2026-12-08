@@ -152,8 +152,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      and Swift 6.3 like CI, the ledger (`reports/lean-ledger.md`: 35,372 → 31,896, −10%; shipped 23,207 → 21,186).
      swift build, 299 checks without the GPU. Lean is done.
    - Next (step 4 resumes): the performance plan's session with the director (`docs/plans/2026-11-27-performance-plan.md`
-     a, b, c), with a test copy built from lean-final. Pending: the director's time for the session, and a yes to move
-     `meadow-3.1` (draft PR #10) forward to lean-final (a fast-forward).
+     a, b, c), with a test copy built from lean-final. The director, 2026-12-08: "1. now 2. if that is best
+     only". meadow-3.1 fast-forwarded to lean-final @ 84e5a6c (PR #10 follows). Session running now: test copy built
+     from 84e5a6c (`build/ASCII Animals Test.app` in the lean-final worktree); the director's apps not running; AC power.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
