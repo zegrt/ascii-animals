@@ -120,8 +120,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      rest of the reference fixed): building, one Claude builder on `lean-l3` from lean-l2 @ 6b864dc.
      Built: lean-l3 @ 1b2f717 (done with concerns: app 7,125 → 6,520, 220 over ~6,300, reasons per file; golden full
      and the new 34-case snapshot group identical; 326 checks GPU, 303 without; each merged check's break shown;
-     OceanDirector untouched; live-session list in the report). Pushed; CI-only draft PR. In review: one Codex review
-     (`review-l3`).
+     OceanDirector untouched; live-session list in the report). Pushed; CI-only draft PR. CI on 1b2f717 green (Swift 6.3.3).
+     Reviewed: review-l3 @ b7b28bf (changes requested). Routes, the manager 2026-12-08, all to the fix round:
+     1 a malformed or retired snapshot option falls through to uninstall or normal startup: reject them before either
+       branch. 2 (pre-existing) a snapshot run from an installed bundle reads that bundle's real defaults: transient
+       defaults for every snapshot. 3 the welcome's menu-step words are unpinned (the step is skipped for its bobbing
+       arrow): a check pins its copy. 4 nothing ties the preview's EnergyLog lines to energy.sh's parser: a
+       producer-to-parser check outside the app. Budget: take the two small cuts; the rest of the gap is reported.
 5. Release notes and the 3.1.1 list.
 
 ## With the director
