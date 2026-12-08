@@ -80,7 +80,7 @@ Fish menu → Help → **Uninstall ASCII Animals…** puts your wallpaper back a
         %%'    .t;.       %8S8.
   t'   ''XSSS8SSX%XX8#.   %XSX%
    ::%t%%%S%:;StS%ttSS%tSXSt88@@%8%
-
+&nbsp;
             ~ swim safe ~
 </pre>
 </sub></p>
