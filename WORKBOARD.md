@@ -203,8 +203,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
      lm (approved) on `golden-meadow` from 44dc421; only Meadow lines may change. Done: golden-meadow @ b3b9b8e (364 Meadow lines
      re-recorded, no other line changed; quick identical).
    - Research (the director, 2026-12-08: "take a step back… research… forums and reddit… and report"):
-     `docs/research/2026-12-08-live-wallpaper-energy/report.md` with its notes. Nothing dispatched from it yet. After: re-record the Meadow's golden cases for lm (approved).
-5. Release notes and the 3.1.1 list.
+     `docs/research/2026-12-08-live-wallpaper-energy/report.md` with its notes. Nothing dispatched from it.
+   - Scope frozen (the director, 2026-12-08: "ok" to "freeze and ship"): performance work ends. Covered cost is ~0;
+     the visible cost (~11 points on a ~54-point desktop) is the motion itself. meadow-3.1 @ b3b9b8e is 3.1.
+5. Release notes and the 3.1.1 list (manager, now).
 
 ## With the director
 
@@ -215,6 +217,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - The release go, then merge, tag and publish.
 
 ## 3.1.1 (from the history file)
+
+- Dropped from 3.1 by the freeze (2026-12-08): the research's live tests (system settings with no app first); the
+  window-list occlusion backstop; the pf1 live reveal check and 25 vs 33 fps on the 100 Hz external; energy.sh
+  cut, AppIdentity energy flags and the frame meter; the pointer trace removal after the banner re-test. Cheaper
+  motion (slower or banded grass, tiles) is a 3.2 design question for the director's eye.
+- lean-l3 noticed: after a relayout a leaving butterfly can stay off screen up to ~3 s; the gap-corner chord;
+  pf1 noticed 2 (handlers on frames queued before the first callback).
 
 - a1, deferred by the director's scope call (2026-11-21): findings 3 (sleep, lock, held frames), 6 (display
   relayout), 7 (GPU backpressure, presented frames), 8 (identity and migration side effects), 9 (pacing), and the
