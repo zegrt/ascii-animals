@@ -274,32 +274,25 @@ enum WhatsNewCard {
 
     // MARK: Snapshot
 
-    /// Debug: render the card as it sits under the menu bar, over the current habitat, to a PNG and exit (no Screen
-    /// Recording needed). `--snapshot-whatsnew <png>`; `ASCII_ANIMALS_SNAPSHOT_LIGHT=1` the light look;
-    /// `ASCII_ANIMALS_SNAPSHOT_HABITAT=web` someone on the Web ("Keep the Web"; default the Ocean);
-    /// `ASCII_ANIMALS_SNAPSHOT_ICON_HIDDEN=1` the menu bar icon hidden (top right, no arrow);
-    /// `ASCII_ANIMALS_SNAPSHOT_SCREEN=<w>x<h>` another screen size (a narrow one fits the card to it);
-    /// `ASCII_ANIMALS_SNAPSHOT_REMAINING=<0…1>` the countdown's line (default 0.6). The Meadow in the card is its still,
-    /// as in Low Power Mode.
+    /// `--snapshot-whatsnew <png>` (`Snapshot`): the card as it sits under the menu bar, over the Ocean (or
+    /// `ASCII_ANIMALS_SNAPSHOT_HABITAT=web`), its Meadow the still that Low Power Mode shows.
+    /// `ASCII_ANIMALS_SNAPSHOT_ICON_HIDDEN=1` the icon hidden (top right, no arrow); `ASCII_ANIMALS_SNAPSHOT_SCREEN=<w>x<h>`
+    /// another screen size; `ASCII_ANIMALS_SNAPSHOT_REMAINING=<0…1>` the countdown's line (default 0.6).
     static func snapshot(to url: URL) {
-        let env = ProcessInfo.processInfo.environment
-        var size = CGSize(width: 1512, height: 982)
+        let env: [String: String] = Snapshot.env
+        var size: CGSize = Snapshot.screen
         if let wh = env["ASCII_ANIMALS_SNAPSHOT_SCREEN"]?.split(separator: "x").compactMap({ Double($0) }), wh.count == 2 {
             size = CGSize(width: wh[0], height: wh[1])
         }
-        let scale: CGFloat = 2
-        let light = env["ASCII_ANIMALS_SNAPSHOT_LIGHT"] != nil
+        let light: Bool = Snapshot.light
         let iconHidden = env["ASCII_ANIMALS_SNAPSHOT_ICON_HIDDEN"] != nil
         var s = OceanKit.Settings.defaults
         s.appearance = light ? .light : .dark
-        if let h = env["ASCII_ANIMALS_SNAPSHOT_HABITAT"].flatMap(HabitatKind.init(rawValue:)), h != .meadow { s.habitat = h }
+        if let h = Snapshot.habitat, h != .meadow { s.habitat = h }
         do {
-            guard let device = MTLCreateSystemDefaultDevice() else { throw RenderError(description: "no Metal device") }
-            let renderer = try OceanRenderer(device: device)
-            let accent = SIMD3<Float>(0.2, 0.5, 1)
-            let desk = try StillRenderer.render(settings: s, size: size, scale: scale, warmup: 6, systemIsDark: !light,
-                                                accent: accent, seed: 11, renderer: renderer)
-            let menuBar: CGFloat = 33
+            let renderer: OceanRenderer = try Snapshot.renderer()
+            let desk: CGImage = try Snapshot.still(s, size: size, scale: Snapshot.scale, seed: 11, renderer: renderer)
+            let menuBar: CGFloat = Snapshot.menuBar
             // Where a menu-bar icon would sit (as the welcome's snapshot has it), in bottom-left coordinates.
             let icon = CGRect(x: size.width - 214, y: size.height - menuBar, width: 30, height: menuBar)
             let visible = CGRect(x: 0, y: 0, width: size.width, height: size.height - menuBar)
@@ -308,53 +301,36 @@ enum WhatsNewCard {
             model.cover = true
             model.finishTyping()
             model.contentVisible = true
-            // The countdown's line part drained, as a few seconds in (`ASCII_ANIMALS_SNAPSHOT_REMAINING=<0…1>`).
             model.remaining = env["ASCII_ANIMALS_SNAPSHOT_REMAINING"].flatMap(Double.init).map { min(1, max(0, $0)) } ?? 0.6
             let place = WhatsNewSession.layout(model, icon: iconHidden ? nil : icon, visible: visible)
             let host = NSHostingView(rootView: WhatsNewView(model: model, live: nil))
             host.frame = CGRect(origin: .zero, size: place.frame.size)
-            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw RenderError(description: "no card") }
-            host.cacheDisplay(in: host.bounds, to: rep)
-
-            let w = Int(size.width * scale), h = Int(size.height * scale)
-            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw RenderError(description: "no context") }
-            ctx.interpolationQuality = .high
-            ctx.draw(desk, in: CGRect(x: 0, y: 0, width: w, height: h))
-            ctx.scaleBy(x: scale, y: scale)
-            // A stand-in menu bar with the fish, so the card reads as it does on screen.
-            ctx.setFillColor(CGColor(gray: light ? 0.92 : 0.12, alpha: 0.85))
-            ctx.fill(CGRect(x: 0, y: size.height - menuBar, width: size.width, height: menuBar))
-            if !iconHidden, let fish = NSImage(systemSymbolName: "fish", accessibilityDescription: nil) {
-                let g = NSGraphicsContext(cgContext: ctx, flipped: false)
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = g
-                let tinted = NSImage(size: fish.size, flipped: false) { r in
-                    fish.draw(in: r)
-                    (light ? NSColor.black : NSColor.white).set()
-                    r.fill(using: .sourceIn)
-                    return true
+            guard let rep = Snapshot.capture(host) else { throw RenderError(description: "no card") }
+            let image: CGImage = try Snapshot.screenImage(desk: desk, size: size, light: light, barAlpha: 0.85) { ctx in
+                // The fish in the stand-in menu bar, so the card reads as it does on screen.
+                if !iconHidden, let fish = NSImage(systemSymbolName: "fish", accessibilityDescription: nil) {
+                    let g = NSGraphicsContext(cgContext: ctx, flipped: false)
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = g
+                    let tinted = NSImage(size: fish.size, flipped: false) { r in
+                        fish.draw(in: r)
+                        (light ? NSColor.black : NSColor.white).set()
+                        r.fill(using: .sourceIn)
+                        return true
+                    }
+                    let fishSize: CGSize = fish.size
+                    tinted.draw(in: CGRect(x: icon.midX - fishSize.width / 2, y: icon.midY - fishSize.height / 2,
+                                           width: fishSize.width, height: fishSize.height))
+                    NSGraphicsContext.restoreGraphicsState()
                 }
-                let fishSize: CGSize = fish.size
-                let at = CGRect(x: icon.midX - fishSize.width / 2, y: icon.midY - fishSize.height / 2,
-                                width: fishSize.width, height: fishSize.height)
-                tinted.draw(in: at)
-                NSGraphicsContext.restoreGraphicsState()
+                if let card = rep.cgImage {
+                    // The window's shadow, which the panel gets from macOS.
+                    ctx.saveGState()
+                    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 30, color: CGColor(gray: 0, alpha: light ? 0.22 : 0.6))
+                    ctx.draw(card, in: place.frame)
+                    ctx.restoreGState()
+                }
             }
-            if let card = rep.cgImage {
-                // The window's shadow, which the panel gets from macOS.
-                ctx.saveGState()
-                ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 30, color: CGColor(gray: 0, alpha: light ? 0.22 : 0.6))
-                ctx.draw(card, in: place.frame)
-                ctx.restoreGState()
-            }
-            guard let image = ctx.makeImage() else { throw RenderError(description: "no image") }
             try StillRenderer.writePNG(image, to: url)
             let where_: String = place.arrowX == nil ? "top right, icon hidden" : "under the icon"
             let frame: String = "card \(Int(place.frame.minX)),\(Int(place.frame.minY)) \(Int(place.frame.width))x\(Int(place.frame.height))"

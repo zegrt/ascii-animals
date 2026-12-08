@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // an upgrade in memory), and the hand-over never runs (`SharksHandover.enabled`).
         let plan: LaunchPlan = Launch.plan
         SharksHandover.run(app: self)
-        arrival = plan.greeting == .asSaved ? SettingsStore.decideArrival() : .before31
+        arrival = plan.greeting == .asSaved ? SettingsStore.arrival() : .before31
         SharksHandover.watch()
         crashedLastTime = CrashMarker.launch()
         if plan.identity.isEnergyTest {
@@ -229,33 +229,7 @@ sigterm.resume()
 
 let app = NSApplication.shared
 
-/// A `--snapshot-*` output path, or (the energy-test copy, a path outside `build/energy-test`) a refusal and exit 1
-/// before anything is drawn or written (`Launch.snapshotOutput`).
-func snapshotOutputOrExit(_ path: String) -> URL {
-    if let url = Launch.snapshotOutput(path) { return url }
-    let folder: String = Launch.testFolder?.path ?? "?"
-    FileHandle.standardError.write(Data("refused: the energy-test copy writes snapshots only inside \(folder) (got \(path))\n".utf8))
-    exit(1)
-}
-
-// Debug: render the settings window to a PNG and exit (the UI can't be
-// screenshotted from a terminal without Screen Recording permission).
-if let i = CommandLine.arguments.firstIndex(of: "--snapshot-settings"), i + 1 < CommandLine.arguments.count {
-    let out: URL = snapshotOutputOrExit(CommandLine.arguments[i + 1])
-    app.setActivationPolicy(.prohibited)
-    let model = SettingsModel(store: SettingsStore.snapshot())
-    let view = NSHostingView(rootView: SettingsView(model: model))
-    view.frame.size = view.fittingSize
-    let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
-    window.contentView = view
-    window.layoutIfNeeded()
-    view.layoutSubtreeIfNeeded()
-    if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-        view.cacheDisplay(in: view.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: out)
-    }
-    exit(0)
-}
+Snapshot.runIfAsked()
 
 // `ASCIIAnimals --uninstall [--yes]`: scripted removal (Tools/uninstall.sh).
 // A running copy is asked to quit first so it puts the wallpaper back.
@@ -278,23 +252,6 @@ if CommandLine.arguments.contains("--uninstall") {
         print(problems.isEmpty ? "ASCII Animals uninstalled." : "Uninstalled, except: \(problems.joined(separator: "; "))")
     }
     exit(0)
-}
-
-// Debug: render the welcome, the what's-new card or About to a PNG, or write the menu's outline, and exit.
-let snapshots: [(String, (URL) -> Void)] = [("--snapshot-onboarding", OnboardingController.snapshot(to:)),
-                                            ("--snapshot-whatsnew", WhatsNewCard.snapshot(to:)),
-                                            ("--snapshot-whatsnew-probe", WhatsNewCard.probe(to:)),
-                                            ("--snapshot-whatsnew-drawn", WhatsNewCard.drawnProbe(to:)),
-                                            ("--snapshot-identity", IdentityProbe.run(to:)),
-                                            ("--snapshot-about", AboutWindow.snapshot(to:)),
-                                            ("--snapshot-menu", StatusMenu.snapshot(to:))]
-for (flag, render) in snapshots {
-    if let i = CommandLine.arguments.firstIndex(of: flag), i + 1 < CommandLine.arguments.count {
-        let out: URL = snapshotOutputOrExit(CommandLine.arguments[i + 1])
-        app.setActivationPolicy(.prohibited)
-        render(out)
-        exit(0)
-    }
 }
 
 let delegate = AppDelegate()

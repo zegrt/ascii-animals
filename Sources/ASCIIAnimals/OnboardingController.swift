@@ -89,28 +89,22 @@ enum OnboardingController {
     /// The status menu opened: on the "Settings live up here" step, that's the step done.
     static func statusMenuOpened() { current?.statusMenuOpened() }
 
-    /// Debug: render to a PNG (no Screen Recording needed). `--snapshot-onboarding <png>`
-    /// `ASCII_ANIMALS_ONBOARDING_STEP=0…6` picks the step (default 0: 0 habitat, 1 hello, 2 pointer, 3 splash,
-    /// 4 menu, 5 make it yours, 6 dive), or `card` the Web card for people from ASCII Sharks;
-    /// `ASCII_ANIMALS_SNAPSHOT_LIGHT=1` the light look;
-    /// `ASCII_ANIMALS_SNAPSHOT_HABITAT=web|meadow` the Web or the Meadow (default Ocean, as a new user has it; the card
-    /// always shows the Web). The Meadow card under the menu bar icon has its own flag (`--snapshot-whatsnew`).
+    /// `--snapshot-onboarding <png>` (`Snapshot`): `ASCII_ANIMALS_ONBOARDING_STEP=0…6` the step (default 0: 0 habitat,
+    /// 1 hello, 2 pointer, 3 splash, 4 menu, 5 make it yours, 6 dive), or `card` the Web card for people from ASCII
+    /// Sharks (always the Web; otherwise the Ocean, as a new user has it, or `ASCII_ANIMALS_SNAPSHOT_HABITAT`).
     static func snapshot(to url: URL) {
-        let env = ProcessInfo.processInfo.environment
-        let step = env["ASCII_ANIMALS_ONBOARDING_STEP"] ?? ""
+        let step: String = Snapshot.env["ASCII_ANIMALS_ONBOARDING_STEP"] ?? ""
         let card = step == "card"
         let beat = OnboardingBeat(rawValue: Int(step) ?? 0) ?? .habitat
-        let size = CGSize(width: 1512, height: 982)
-        let scale: CGFloat = 2
+        let size: CGSize = Snapshot.screen
         do {
-            guard let device = MTLCreateSystemDefaultDevice() else { throw RenderError(description: "no Metal device") }
-            let renderer = try OceanRenderer(device: device)
+            let renderer: OceanRenderer = try Snapshot.renderer()
             var s = OceanKit.Settings.defaults
-            if env["ASCII_ANIMALS_SNAPSHOT_LIGHT"] != nil { s.appearance = .light }
-            if let h = env["ASCII_ANIMALS_SNAPSHOT_HABITAT"].flatMap(HabitatKind.init(rawValue:)) { s.habitat = h }
+            if Snapshot.light { s.appearance = .light }
+            if let h = Snapshot.habitat { s.habitat = h }
             if card { s.habitat = .web }
-            let theme = ThemeParams.make(s, systemIsDark: true, accent: SIMD3(0.2, 0.5, 1))
-            let vp = try renderer.makeViewport(pointSize: size, scale: scale)
+            let theme = ThemeParams.make(s, systemIsDark: true, accent: Snapshot.accent)
+            let vp = try renderer.makeViewport(pointSize: size, scale: Snapshot.scale)
             let sim = Habitats.make(s, seed: 11)
             sim.layout(terrain: .single(width: size.width, height: size.height), cell: vp.grid.cell, settings: s)
             // Warm up; on the interactive steps, sweep a pointer and click (a splash, a fly) in the last seconds.
@@ -140,29 +134,13 @@ enum OnboardingController {
             model.contentVisible = true
             model.done = !card && (beat == .pointer || beat == .splash)
             // Where a menu-bar icon would sit, for the callout.
-            model.iconRect = CGRect(x: size.width - 214, y: 0, width: 30, height: 33)
+            model.iconRect = CGRect(x: size.width - 214, y: 0, width: 30, height: Snapshot.menuBar)
             let host = NSHostingView(rootView: OnboardingView(model: model))
             host.frame = CGRect(origin: .zero, size: size)
-            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw RenderError(description: "no overlay") }
-            host.cacheDisplay(in: host.bounds, to: rep)
-
-            let w = Int(size.width * scale), h = Int(size.height * scale)
-            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw RenderError(description: "no context") }
-            let full = CGRect(x: 0, y: 0, width: w, height: h)
-            ctx.interpolationQuality = .high
-            ctx.draw(ocean, in: full)
-            // A stand-in menu bar, so the menu step reads as it does on screen.
-            ctx.setFillColor(CGColor(gray: theme.light ? 0.92 : 0.12, alpha: 0.72))
-            ctx.fill(CGRect(x: 0, y: CGFloat(h) - 33 * scale, width: CGFloat(w), height: 33 * scale))
-            if let overlay = rep.cgImage { ctx.draw(overlay, in: full) }
-            guard let image = ctx.makeImage() else { throw RenderError(description: "no image") }
+            guard let rep = Snapshot.capture(host) else { throw RenderError(description: "no overlay") }
+            let image: CGImage = try Snapshot.screenImage(desk: ocean, light: theme.light, barAlpha: 0.72) { ctx in
+                if let overlay = rep.cgImage { ctx.draw(overlay, in: CGRect(origin: .zero, size: size)) }
+            }
             try StillRenderer.writePNG(image, to: url)
             print("wrote \(url.path) (\(card ? "card" : "step \(beat.rawValue)"), \(s.habitat.rawValue)): \(model.title) / \(model.subtitle)"
                   + (model.doneLine.isEmpty ? "" : " / \(model.doneLine)"))

@@ -38,7 +38,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         super.init()
     }
 
-    /// Debug: write the menu as built for the snapshot settings (`SettingsStore.snapshot()`) to a text file, one item
+    /// Debug: write the menu as built for the snapshot settings (`Snapshot.store()`) to a text file, one item
     /// a line, submenus indented: `--snapshot-menu <txt>`. A menu can't be drawn off screen, so this is its outline:
     /// titles, checkmarks, badges, subtitles, key equivalents and what's disabled.
     static func snapshot(to url: URL) {
@@ -50,8 +50,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// The menu's outline for the snapshot settings, one item a line (`snapshot(to:)`, the identity probe).
     static func outline() -> [String] {
         let app = AppDelegate()
-        app.store = SettingsStore.snapshot()
-        app.arrival = SettingsStore.snapshotArrival()
+        app.store = Snapshot.store()
+        app.arrival = Snapshot.arrival()
         let s = app.store.settings
         let m = StatusMenu(snapshotOf: app)
         m.statusOverride = OceanStatus(title: OceanStatus.running(s.habitat), detail: "\(s.fps) fps", tone: .live)

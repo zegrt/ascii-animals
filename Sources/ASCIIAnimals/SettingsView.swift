@@ -16,7 +16,8 @@ final class SettingsModel: ObservableObject {
     /// The status and preview only update while the window is open.
     private var isVisible = false
 
-    init(store: SettingsStore) {
+    /// `snapshot`: captured straight away (`Snapshot`), so its preview renders in line.
+    init(store: SettingsStore, snapshot: Bool = false) {
         self.store = store
         s = store.settings
         status = OceanStatus.current(store.settings)
@@ -26,14 +27,7 @@ final class SettingsModel: ObservableObject {
             guard let self, self.isVisible else { return }
             self.preview.request(self.s)
         }
-        // The settings snapshot is captured straight away, so render its preview in line.
-        // ASCII_ANIMALS_SNAPSHOT_LIGHT=1 snapshots the light appearance.
-        if CommandLine.arguments.contains("--snapshot-settings") {
-            if ProcessInfo.processInfo.environment["ASCII_ANIMALS_SNAPSHOT_LIGHT"] != nil {
-                NSApp.appearance = NSAppearance(named: .aqua)
-            }
-            preview.request(s, immediately: true)
-        }
+        if snapshot { preview.request(s, immediately: true) }
     }
 
     func refresh() {

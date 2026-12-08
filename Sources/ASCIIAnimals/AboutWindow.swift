@@ -1,5 +1,4 @@
 import AppKit
-import Metal
 import OceanKit
 import SwiftUI
 
@@ -16,36 +15,24 @@ enum AboutWindow {
     /// The machine's state changed: the strip follows the previews' policy while the window is up.
     static func powerChanged(_ i: PowerInputs) { controller?.powerChanged(i) }
 
-    /// Debug: render to a PNG (no Screen Recording needed). `--snapshot-about <png>`
-    /// `ASCII_ANIMALS_SNAPSHOT_LIGHT=1` snapshots the light appearance, `ASCII_ANIMALS_SNAPSHOT_HABITAT=web|meadow`
-    /// the Web or the Meadow (default the Ocean). Prints the strip's accessibility label.
+    /// `--snapshot-about <png>` (`Snapshot`), the habitat's strip as a still. Prints the strip's accessibility label.
     static func snapshot(to url: URL) {
-        let env = ProcessInfo.processInfo.environment
-        let light = env["ASCII_ANIMALS_SNAPSHOT_LIGHT"] != nil
-        NSApp.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
+        NSApp.appearance = NSAppearance(named: Snapshot.light ? .aqua : .darkAqua)
         var s = OceanKit.Settings.defaults
-        if let h = env["ASCII_ANIMALS_SNAPSHOT_HABITAT"].flatMap(HabitatKind.init(rawValue:)) { s.habitat = h }
-        s.appearance = light ? .light : .dark
+        if let h = Snapshot.habitat { s.habitat = h }
+        s.appearance = Snapshot.light ? .light : .dark
         let model = AboutModel()
         model.habitat = s.habitat
         do {
-            guard let device = MTLCreateSystemDefaultDevice() else { throw RenderError(description: "no Metal device") }
-            model.still = try StillRenderer.render(settings: s, size: AboutView.bannerWorld, scale: 2 / AboutView.bannerZoom,
-                                                   warmup: 6, systemIsDark: !light, accent: SIMD3(0.2, 0.5, 1), seed: 5,
-                                                   renderer: try OceanRenderer(device: device))
+            model.still = try Snapshot.still(s, size: AboutView.bannerWorld, scale: 2 / AboutView.bannerZoom, seed: 5,
+                                             renderer: try Snapshot.renderer())
         } catch {
             FileHandle.standardError.write(Data("about snapshot: no ocean (\(error))\n".utf8))
         }
         let view = NSHostingView(rootView: AboutView(model: model, ocean: nil))
         view.safeAreaRegions = []
         view.frame.size = view.fittingSize
-        let window = NSWindow(contentRect: view.frame, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
-        window.titlebarAppearsTransparent = true
-        window.contentView = view
-        window.layoutIfNeeded()
-        view.layoutSubtreeIfNeeded()
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let rep = Snapshot.capture(view, style: [.titled, .fullSizeContentView]) else { return }
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         print("strip label: \(AboutView.stripLabel(model.habitat))")
         print("wrote \(url.path)")
