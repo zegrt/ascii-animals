@@ -264,7 +264,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     strict path throws on a missing render pass; 5 the recipe keys what changes pixels (accent only where the
     habitat shows it, Ocean by fish count); 6 log each set attempt with display and reason. Live risk for the film:
     a Space not in view may keep a cached older picture of a reused A or B. Fix round 1 done: spaces-s1 @ cacbafa;
-    re-check: Codex (review-s1).
+    re-check review-s1 @ af24969: the six fixed, four new edge cases. Routes (the manager; one review, one fix round):
+    1 an interrupted commit and 3 the Meadow's capped count fixed by the manager (spaces-s1 @ 9a24724, 339 checks);
+    2 a display reattached mid-render and 4 an uninstall mid-render: no user would hit them, noted, not fixed.
+    Draft PR #20 for CI. Next: the live film with the director, then the director's approval.
   - Film with the director before and after s1: pending the director's time.
   - Visibility re-checks, full-screen trails: after the film.
   - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
