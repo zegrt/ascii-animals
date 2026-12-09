@@ -246,14 +246,21 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 
 ## Next fix update: Spaces and full-screen apps (the director, 2026-12-09; plan only until go)
 
-- Goal: smooth between Spaces, full-screen apps (many people live in them) and Mission Control. The director: the old
-  wallpaper used to flash underneath on Space switches and in Mission Control; recent updates fixed some of it.
-- Questions: is a paused app the same cost as a still wallpaper (app CPU ~0 measured; WindowServer and memory, ~110-165
-  MB, not)? A full-screen app covering us was never tested (3.1 tested a plain window).
-- Plan: 1 film with the director: Space switches, swipes into and out of a full-screen app, Mission Control, a new
-  Space; frame by frame. 2 measure paused app vs still wallpaper vs running (WindowServer, app CPU, memory). 3 fix what
-  the film shows. Candidates: resume as the desktop starts to show; the system still matches the last frame on every
-  Space (the old-wallpaper flash; see the r2 notes below on Spaces and stills); memory held while paused.
+- Goal: smooth between Spaces, full-screen apps (many people live in them) and Mission Control; the old wallpaper
+  flashes on Space switches. Research done 2026-12-09 (two agents, web and open source; the director's Mac read only).
+- Found: macOS slides Spaces as snapshots and shows each Space's own system picture during swipes, the Spaces bar
+  and full-screen swipes; no public flag keeps our window drawn. Public API sets only the Space in view (Apple: no API
+  for all Spaces); a private per-Space call exists (WallpaperMachine ships it, public fallback). Our still is a
+  random-seed render, re-rendered on every settle, display change (each display wake) and theme change, and set only
+  after a Space switch ends. macOS 26 keeps a full-size cache copy of every picture shown, forever: 8.6 GB on the
+  director's Mac, 7.2 GB since the app (Nov 17), ~350 MB on 2026-12-09 alone (18 copies). The Index lists 26
+  Space-displays: 2 show our current still, 12 the director's own picture, 12 deleted old stills.
+- Proposed (for the director): 1 stop the disk growth: one deterministic still per scene (habitat, theme, settings,
+  display), content-named, rendered and set only when the scene changes. 2 every Space gets it: re-apply on Space
+  change (public), plus the private per-Space call with fallback (the director's call). 3 pause and resume: a short
+  grace before pausing, re-check at Space change +100 and +300 ms, know a full-screen Space. 4 full-screen swipe
+  trails: a non-opaque window (alpha 0.995) only if the film shows trails, cost measured first. Film with the
+  director before and after.
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
