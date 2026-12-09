@@ -244,6 +244,18 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   "ASCII Animals <version>". The release stops unless the README says the tag's version and links its DMG: bump
   the version, the link and the what's-new link in the release commit.
 
+## Next fix update: Spaces and full-screen apps (the director, 2026-12-09; plan only until go)
+
+- Goal: smooth between Spaces, full-screen apps (many people live in them) and Mission Control. The director: the old
+  wallpaper used to flash underneath on Space switches and in Mission Control; recent updates fixed some of it.
+- Questions: is a paused app the same cost as a still wallpaper (app CPU ~0 measured; WindowServer and memory, ~110-165
+  MB, not)? A full-screen app covering us was never tested (3.1 tested a plain window).
+- Plan: 1 film with the director: Space switches, swipes into and out of a full-screen app, Mission Control, a new
+  Space; frame by frame. 2 measure paused app vs still wallpaper vs running (WindowServer, app CPU, memory). 3 fix what
+  the film shows. Candidates: resume as the desktop starts to show; the system still matches the last frame on every
+  Space (the old-wallpaper flash; see the r2 notes below on Spaces and stills); memory held while paused.
+- Also the stuck pause after unlock: read the 3.1.1 log at the next one.
+
 ## 3.1.1 (from the history file)
 
 - Stuck "Paused · Screen Locked" after unlock (the director, 2026-12-09; seen at 09:33 and 12:51, both after the
