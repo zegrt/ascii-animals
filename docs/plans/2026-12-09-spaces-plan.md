@@ -18,34 +18,28 @@ undrneath"; "a lot of people use many apps fullscreen"; "even the habitat can ch
   random-seed still and rewrites `<display>-<code>-A|B.png`; each rewrite is a new 11-25 MB cache copy (8.6 GB on the
   director's Mac, cleaned once by hand). The still never matches the live scene and goes up only after a switch ends.
 
-## The idea
+## Double check (Codex, 2026-12-09): revise before building
 
-One scene, one picture. A scene is what the still shows: habitat, theme and accent, the settings that change the
-look, the display's size and scale, and the app build. Its still is rendered once from a seed derived from the scene,
-named after it, never rewritten, and set wherever it belongs. Nothing changes on disk unless the scene changes.
+Routes, the manager: (1) the all-Spaces writer can't yet restore every Space it would change (pathless, Aerial and
+dynamic pictures; writes landing late): **held**, its own design later, the director's call pending. (2) per-scene
+file names lose the two-file disk bound and break the restore parser: **keep A/B**, dedupe instead. (3) key the real
+still recipe, never commit a degraded or superseded render: **in s1**. (4) deleting macOS's cache copies can't know
+what hidden Spaces use: **held**, recommended against; the director approved it, so asked again. (5) visibility
+re-checks and grace interact with per-display links: **after the film**, only what a trace shows. Baseline corrected:
+triggers are first frames, screen-parameter changes (a display wake can post one), theme notices and any settings
+change; Space change and wake only reconcile with matching off.
 
-## Steps (one builder, in order; each step ships on its own if the next is held)
+## Steps
 
-1. **Stable stills (public API only).** File name `<display>-<code>-<scene>.png` (the covered wallpaper's code stays,
-   so restore keeps working per Space); replaces A/B. If the file exists, set it without rendering; a refresh with an
-   unchanged scene renders nothing and writes nothing. Seed from the scene hash. Keep "no file is ever deleted" for
-   now. Checks: the fake `DesktopImages` with Spaces: same scene twice = no new file and no set when already shown;
-   a scene change = one new file; restore unchanged; 3.0, Sharks and A/B files still read and restore.
-2. **Every Space at once (private API, public fallback).** On a scene change, set the scene's still on every desktop
-   Space of each display (per Space: read what it shows, its code, its file); restore puts each Space's own picture
-   back on quit and uninstall. Fallback when the symbols are missing or a read-back fails: today's per-Space-in-view
-   path. The director decides whether to use the private call (asked 2026-12-09).
-3. **Pause and resume around Spaces and full-screen apps.** Re-check visibility at a Space change and 0.1 s and
-   0.3 s after it; a short grace (~1 s) before pausing so a quick pass doesn't stop the animals. Public API only.
-4. **Our old cache copies (background).** Delete the macOS cache copies of our still files that no Space shows any more
-   (by `sha256(path)`), never anything else; nothing if the naming doesn't match. First a live test with the director
-   for an "access data from other apps" prompt; ships only if none.
-5. **Full-screen swipe trails:** only if the film shows them; then a non-opaque window (alpha 0.995) with its cost
-   measured first.
-
-## Proof
-
-- Before and after films with the director: Space swipes, a new Space, swipes into and out of a full-screen app,
-  Mission Control, a habitat change then a swipe, on both displays.
-- The cache folder's growth over a day (target: zero without scene changes), the Stills folder, `Index.plist`.
-- No live wallpaper changes on the director's Mac except in those sessions with the director.
+1. **s1, stop the needless stills (public API, A/B kept).** A recipe digest per still: habitat and its visual
+   settings, resolved theme and accent, point size and scale, a render revision. Recorded per A/B file in the
+   keeper's memory. A refresh whose recipe the Space in view already shows does nothing: no render, no write, no
+   set. If the other slot holds it, set that without rendering. Else render as today with a seed from the recipe;
+   commit only a successful render for the latest requested recipe, re-reading the covered picture first. One log
+   line per render and set with its reason. Expected: cache growth only on real scene changes.
+2. **Film with the director** (before and after s1): Space swipes and first visits, a new Space, full-screen
+   swipes, Mission Control, a habitat change then swipes, both displays; and a day's cache growth.
+3. **Then, by what the film shows:** visibility re-checks per display (only on a real change, no grace unless a
+   trace shows stutter); full-screen trails (alpha 0.995, cost measured first); the all-Spaces writer as its own
+   design (durable per-Space originals, drained writes, pathless selections) if the director wants it.
+4. **Held:** deleting macOS's cache copies automatically.

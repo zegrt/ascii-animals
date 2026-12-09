@@ -255,16 +255,15 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   after a Space switch ends. macOS 26 keeps a full-size cache copy of every picture shown, forever: 8.6 GB on the
   director's Mac, 7.2 GB since the app (Nov 17), ~350 MB on 2026-12-09 alone (18 copies). The Index lists 26
   Space-displays: 2 show our current still, 12 the director's own picture, 12 deleted old stills.
-- Proposed (for the director): 1 stop the disk growth: one deterministic still per scene (habitat, theme, settings,
-  display), content-named, rendered and set only when the scene changes. 2 every Space gets it: re-apply on Space
-  change (public), plus the private per-Space call with fallback (the director's call). 3 pause and resume: a short
-  grace before pausing, re-check at Space change +100 and +300 ms, know a full-screen Space. 4 full-screen swipe
-  trails: a non-opaque window (alpha 0.995) only if the film shows trails, cost measured first. Film with the
-  director before and after.
-- The director, 2026-12-09 ("ok and ok"): 5 the app cleans up its own outdated cache copies in the background
-  (cache names are sha256 of the picture's path + size + date; only copies of our stills no longer in use; test
-  with the director first for an "access data from other apps" prompt). One-time cleanup of the director's Mac:
-  409 unused copies (8.6 GB) deleted 2026-12-09 at the director's word, the 23 in use kept.
+- Plan `docs/plans/2026-12-09-spaces-plan.md` (the director: "take a step back and review and dblchk and go").
+  Double check: Codex, revise before building; routes in the plan. Rows:
+  - s1, stop the needless stills (`briefs/s1.md`): building, one Claude builder on `spaces-s1`.
+  - Film with the director before and after s1: pending the director's time.
+  - Visibility re-checks, full-screen trails: after the film.
+  - pending: the all-Spaces private writer (held by the double check: restore of every Space first; the director's
+    call). pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
+    holding it: hidden Spaces' use can't be known; asked the director again).
+  - Done: the director's one-time cache cleanup (409 copies, 8.6 GB, 2026-12-09).
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
