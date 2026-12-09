@@ -945,6 +945,249 @@ func wallpaperKeeperChecks() {
     }
     check("wallpaperSharksQuitKeepsItsOriginals") { try sharksQuitKeepsItsOriginals(trash: false) }
     check("wallpaperSharksQuitThenTrashKeepsItsOriginals") { try sharksQuitKeepsItsOriginals(trash: true) }
+
+    // MARK: s1, stop the needless stills (briefs/s1.md): a still is rendered, written and set only when its recipe changes
+
+    /// A keeper that logs, and a desk that counts sets.
+    final class Counted {
+        let desk: FakeDesktop = FakeDesktop()
+        let stills: URL
+        var sets: Int = 0
+        var lines: [String] = []
+        var saved: [WallpaperMemory] = []
+        init(_ stills: URL) {
+            self.stills = stills
+            desk.onSet = { [unowned self] _ in self.sets += 1 }
+        }
+        func keeper(_ memory: WallpaperMemory = WallpaperMemory()) -> WallpaperKeeper {
+            WallpaperKeeper(memory: memory, stillsFolder: stills, desktop: desk,
+                            save: { [unowned self] m in self.saved.append(m) }, log: { [unowned self] l in self.lines.append(l) })
+        }
+    }
+    /// A refresh with a recipe as the app runs it: ask, render (here: write), commit. Returns the file rendered, if any.
+    @discardableResult
+    func refresh(_ k: WallpaperKeeper, _ desk: FakeDesktop, on display: String, recipe: String) -> URL? {
+        guard let url = k.stillToRender(on: display, recipe: recipe) else { return nil }
+        desk.write(url)
+        k.commit(url, on: display, recipe: recipe)
+        return url
+    }
+
+    // S1. An unchanged scene on the Space in view: no render, no write, no set (and no log line, no memory change).
+    check("wallpaperRecipeUnchangedSceneDoesNothing") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard let first = refresh(k, c.desk, on: "S", recipe: "r1") else { throw CheckFailure(detail: "the first still didn't render") }
+        try expect(WallpaperMemory.same(c.desk.picture(on: "S", space: 0).url, first) && c.sets == 1, "control: the first still is up with one set")
+        c.sets = 0
+        let lines: Int = c.lines.count
+        let memory: WallpaperMemory = k.memory
+        var renders: Int = 0
+        for _ in 0..<5 { if refresh(k, c.desk, on: "S", recipe: "r1") != nil { renders += 1 } }
+        try expect(renders == 0 && c.sets == 0, "an unchanged scene: \(renders) renders, \(c.sets) sets")
+        try expect(c.lines.count == lines, "a skip logged: \(c.lines.suffix(c.lines.count - lines))")
+        try expect(k.memory == memory, "a skip changed the memory")
+        let files: [URL] = try c.desk.stillFiles(in: stills)
+        try expect(files.count == 1, "an unchanged scene wrote \(files.count) files")
+    }
+
+    // S2. A relaunch keeps what each file shows: an unchanged scene still does nothing. A memory from before (no
+    // recipes) renders once, then nothing.
+    check("wallpaperRecipeReusedAfterRelaunch") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c.desk, on: "S", recipe: "r1")
+        guard let last = c.saved.last else { throw CheckFailure(detail: "nothing saved") }
+        let data: Data = try JSONEncoder().encode(last)
+        let back: WallpaperMemory = try JSONDecoder().decode(WallpaperMemory.self, from: data)
+        try expect(back.recipe(of: c.desk.picture(on: "S", space: 0).url) == "r1", "the saved memory lost the recipe")
+        c.sets = 0
+        let k2: WallpaperKeeper = c.keeper(back)   // the next launch
+        let again: URL? = refresh(k2, c.desk, on: "S", recipe: "r1")
+        try expect(again == nil && c.sets == 0, "after a relaunch an unchanged scene rendered (\(again?.lastPathComponent ?? "-")), \(c.sets) sets")
+        // A 3.1 memory: the same files, no recipes.
+        var json: [String: Any] = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        json["recipes"] = nil
+        let old: WallpaperMemory = try JSONDecoder().decode(WallpaperMemory.self, from: JSONSerialization.data(withJSONObject: json))
+        let k3: WallpaperKeeper = c.keeper(old)
+        let once: URL? = refresh(k3, c.desk, on: "S", recipe: "r1")
+        let twice: URL? = refresh(k3, c.desk, on: "S", recipe: "r1")
+        try expect(once != nil && twice == nil, "an old memory: first \(once?.lastPathComponent ?? "no render"), then \(twice?.lastPathComponent ?? "no render")")
+    }
+
+    // S3. Our other file already shows the recipe: it goes up without a render. Also on another Space over the same
+    // wallpaper (a Space swipe), and logged as the other slot.
+    check("wallpaperRecipeOtherSlotReusedWithoutRender") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard let one = refresh(k, c.desk, on: "S", recipe: "r1"),
+              let two = refresh(k, c.desk, on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: two stills rendered") }
+        try expect(!WallpaperMemory.same(one, two), "control: the two recipes are in the two files")
+        c.sets = 0
+        let back: URL? = refresh(k, c.desk, on: "S", recipe: "r1")   // the look changed back
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(back == nil && c.sets == 1 && WallpaperMemory.same(shown, one),
+                   "changing back: rendered \(back?.lastPathComponent ?? "nothing"), \(c.sets) sets, shows \(shown.lastPathComponent)")
+        try expect(c.lines.last?.contains("other slot") == true && c.lines.last?.contains("S") == true, "not logged as the other slot: \(c.lines.last ?? "-")")
+        // Space 2 still shows A: a swipe there sets our file with r1, no render.
+        c.sets = 0
+        c.desk.view(space: 1, on: "S")
+        let swipe: URL? = refresh(k, c.desk, on: "S", recipe: "r1")
+        let there: URL = c.desk.picture(on: "S", space: 1).url
+        try expect(swipe == nil && c.sets == 1 && WallpaperMemory.same(there, one),
+                   "a new Space: rendered \(swipe?.lastPathComponent ?? "nothing"), \(c.sets) sets, shows \(there.lastPathComponent)")
+        // A file that's gone is not trusted: it renders again.
+        let gone = Counted(stills)
+        gone.desk.attach("S", showing: a)
+        let kg: WallpaperKeeper = gone.keeper()
+        guard let x = refresh(kg, gone.desk, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: rendered") }
+        try gone.desk.removeFile(x)
+        let redo: URL? = refresh(kg, gone.desk, on: "S", recipe: "r1")
+        try expect(redo != nil, "a missing file was trusted to show its recipe")
+    }
+
+    // S4. A scene change: one render, one set, logged with its reason; nothing more until the next change.
+    check("wallpaperRecipeSceneChangeRendersOnce") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c.desk, on: "S", recipe: "r1")
+        try expect(c.lines.count == 2 && c.lines[0].contains("first still") && c.lines[1].contains("first still"),
+                   "the first still's lines: \(c.lines)")
+        c.sets = 0
+        c.lines = []
+        var renders: Int = 0
+        for _ in 0..<3 { if refresh(k, c.desk, on: "S", recipe: "r2") != nil { renders += 1 } }
+        try expect(renders == 1 && c.sets == 1, "a scene change: \(renders) renders, \(c.sets) sets")
+        try expect(c.lines.count == 2 && c.lines.allSatisfy { $0.contains("scene changed") && $0.contains("S") },
+                   "a scene change's lines: \(c.lines)")
+        let files: [URL] = try c.desk.stillFiles(in: stills)
+        try expect(files.count == 2, "\(files.count) files over one wallpaper")
+    }
+
+    // S5. A render that finishes after a newer request (or after a restore) is not committed; the newest is.
+    check("wallpaperRecipeSupersededRenderNotCommitted") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard let slow = k.stillToRender(on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 planned") }
+        guard let fast = k.stillToRender(on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: r2 planned") }
+        c.desk.write(fast)
+        let newest: Bool = k.commit(fast, on: "S", recipe: "r2")
+        c.desk.write(slow)   // r1 finishes late (the app's renders run in order; this is the commit's own guard)
+        let late: Bool = k.commit(slow, on: "S", recipe: "r1")
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(newest && !late && c.sets == 1 && WallpaperMemory.same(shown, fast) && k.memory.recipe(of: shown) == "r2",
+                   "newest up \(newest), late up \(late), \(c.sets) sets, shows \(shown.lastPathComponent) (\(k.memory.recipe(of: shown) ?? "-"))")
+        // Late in the other order: the older render finishes first and is refused; the newer one goes up after.
+        let c2 = Counted(stills)
+        c2.desk.attach("S", showing: a)
+        let k2: WallpaperKeeper = c2.keeper()
+        guard let older = k2.stillToRender(on: "S", recipe: "r1"), let newer = k2.stillToRender(on: "S", recipe: "r2")
+        else { throw CheckFailure(detail: "control: both planned") }
+        c2.desk.write(older)
+        let olderUp: Bool = k2.commit(older, on: "S", recipe: "r1")
+        try expect(!olderUp && c2.sets == 0 && c2.desk.picture(on: "S", space: 0) == a, "a superseded render went up")
+        c2.desk.write(newer)
+        let newerUp: Bool = k2.commit(newer, on: "S", recipe: "r2")
+        try expect(newerUp && k2.memory.recipe(of: c2.desk.picture(on: "S", space: 0).url) == "r2", "the newest render didn't go up")
+        // The latest request is a scene already up: a render still on its way for another scene is refused.
+        guard let back = k2.stillToRender(on: "S", recipe: "r3") else { throw CheckFailure(detail: "control: r3 planned") }
+        let none: URL? = k2.stillToRender(on: "S", recipe: "r2")
+        c2.desk.write(back)
+        let backUp: Bool = k2.commit(back, on: "S", recipe: "r3")
+        try expect(none == nil && !backUp && k2.memory.recipe(of: c2.desk.picture(on: "S", space: 0).url) == "r2",
+                   "a render for a scene changed back went up")
+        // A restore in between: the render on its way is refused.
+        guard let during = k2.stillToRender(on: "S", recipe: "r4") else { throw CheckFailure(detail: "control: r4 planned") }
+        k2.restoreAll()
+        c2.desk.write(during)
+        let afterRestore: Bool = k2.commit(during, on: "S", recipe: "r4")
+        try expect(!afterRestore && c2.desk.picture(on: "S", space: 0) == a, "a render from before a restore went up after it")
+        // The same recipe asked twice while it renders: one render.
+        let c3 = Counted(stills)
+        c3.desk.attach("S", showing: a)
+        let k3: WallpaperKeeper = c3.keeper()
+        let once: URL? = k3.stillToRender(on: "S", recipe: "r1")
+        let twice: URL? = k3.stillToRender(on: "S", recipe: "r1")
+        try expect(once != nil && twice == nil, "the same recipe on its way rendered twice")
+        if let once {
+            c3.desk.write(once)
+            try expect(k3.commit(once, on: "S", recipe: "r1"), "the render on its way didn't go up")
+        }
+    }
+
+    // S6. The restore, A/B and uninstall rules hold for recipe refreshes: the person's wallpaper goes back, two files.
+    check("wallpaperRecipeKeepsRestoreAndTwoFiles") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        for i in 0..<20 {
+            c.desk.view(space: i % 2, on: "S")
+            refresh(k, c.desk, on: "S", recipe: "r\(i % 3)")
+        }
+        let files: [URL] = try c.desk.stillFiles(in: stills)
+        try expect(files.count <= 2, "\(files.count) files over one wallpaper")
+        let out: RestoreOutcome = k.restoreAll()
+        c.desk.view(space: 0, on: "S")
+        k.reconcile(matching: false)
+        try expect(out.restored == ["S"] && c.desk.picture(on: "S", space: 0) == a && c.desk.picture(on: "S", space: 1) == a,
+                   "not restored: \(out)")
+        k.beginUninstall()
+        let late: URL? = k.stillToRender(on: "S", recipe: "r9")
+        try expect(late == nil, "a still was planned during uninstall")
+    }
+
+    // S7. The recipe: the same inputs give the same digest and seed; what the still shows changes it; what it doesn't
+    // (FPS, pause, speed, the accent while the wake is cyan) doesn't.
+    check("wallpaperRecipeDigest") {
+        func digest(_ s: OceanKit.Settings, dark: Bool = true, accent: SIMD3<Float> = SIMD3<Float>(0.2, 0.5, 1),
+                    size: CGSize = CGSize(width: 1512, height: 982), scale: CGFloat = 2) -> String {
+            let theme: ThemeParams = ThemeParams.make(s, systemIsDark: dark, accent: accent)
+            return StillRecipe.digest(settings: s, theme: theme, size: size, scale: scale)
+        }
+        let base: OceanKit.Settings = OceanKit.Settings.defaults
+        let d0: String = digest(base)
+        try expect(d0.count == 64 && d0 == digest(base), "not stable: \(d0)")
+        try expect(StillRecipe.seed(for: d0) == StillRecipe.seed(for: digest(base)) && StillRecipe.seed(for: d0) != 0, "seed not stable")
+        var same: OceanKit.Settings = base
+        same.fps = 60; same.paused = true; same.speed = 1.5; same.interaction = false; same.sharedOcean = false
+        same.lowPowerAnimates = true; same.showMenuBarIcon = false
+        try expect(digest(same) == d0, "a setting that doesn't draw changed the recipe")
+        try expect(digest(base, accent: SIMD3<Float>(1, 0, 0)) == d0, "the accent changed a cyan wake's recipe")
+        var changes: [(String, String)] = []
+        var s: OceanKit.Settings = base
+        s.sharks = [.classic, .greathammer, .mako, .tiger]; changes.append(("shark order", digest(s)))
+        s = base; s.fishDensity = 1.5; changes.append(("fish density", digest(s)))
+        s = base; s.appearance = .light; changes.append(("appearance", digest(s)))
+        s = base; s.appearance = .system
+        let systemLight: String = digest(s, dark: false)
+        try expect(digest(s, dark: true) == d0, "system appearance on a dark Mac isn't dark's recipe")
+        s = base; s.calm = true; changes.append(("calm", digest(s)))
+        s = base; s.grid = false; changes.append(("grid", digest(s)))
+        s = base; s.wakeColor = .accent; changes.append(("accent wake", digest(s, accent: SIMD3<Float>(1, 0, 0))))
+        s = base; s.habitat = .web; changes.append(("web", digest(s)))
+        s = base; s.habitat = .meadow; changes.append(("meadow", digest(s)))
+        changes.append(("size", digest(base, size: CGSize(width: 1512, height: 983))))
+        changes.append(("scale", digest(base, scale: 1)))
+        let web: OceanKit.Settings = { var w = base; w.habitat = .web; return w }()
+        s = web; s.webFlies = false; changes.append(("web flies", digest(s)))
+        s = web; s.webJumper = false; changes.append(("web jumper", digest(s)))
+        s = web; s.webSpiders = Array(web.webSpiders.reversed()); changes.append(("web spiders", digest(s)))
+        let meadow: OceanKit.Settings = { var m = base; m.habitat = .meadow; return m }()
+        s = meadow; s.meadowCount = 3; changes.append(("meadow count", digest(s)))
+        s = meadow; s.meadowButterflies = [.morpho]; changes.append(("meadow species", digest(s)))
+        try expect(systemLight == changes[2].1, "system appearance on a light Mac isn't light's recipe")
+        for (what, d) in changes { try expect(d != d0, "\(what) didn't change the recipe") }
+        let distinct: Set<String> = Set(changes.map { $0.1 })
+        try expect(distinct.count == changes.count, "two different scenes share a recipe")
+        // The Ocean's settings don't touch the Web's recipe.
+        s = web; s.fishDensity = 2; s.sharks = [.nurse]
+        try expect(digest(s) == digest(web), "the Ocean's settings changed the Web's recipe")
+    }
 }
 
 /// A fresh scratch folder for checks that need real files: under the temporary directory, never the person's folders.

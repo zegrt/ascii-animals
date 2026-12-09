@@ -107,6 +107,10 @@ public final class ViewportRenderer {
     /// logged once and frames draw without a ground until the next resize.
     private var groundTextures: [MTLTexture] = []
     private var groundTexturesFailed = false
+    /// A resource this viewport needed failed since it was made (the canvas textures, its ground or its glyph atlas),
+    /// so at least one frame drew less than the habitat (black, no ground, or the Ocean's glyphs). Never reset by a
+    /// resize: the system wallpaper's still is not committed (`StillRenderer.render(failIfDegraded:)` throws).
+    public private(set) var degraded = false
     /// Ground uploads since this viewport was made: one per frame whose paint wrote a ground and whose ground textures exist, none otherwise.
     public private(set) var groundUploads = 0
     /// What this viewport has already drawn of its world: steps run through
@@ -236,6 +240,7 @@ public final class ViewportRenderer {
                 }
                 overlayUploaded = [Bool](repeating: false, count: ViewportRenderer.inFlight)
             } catch {
+                degraded = true
                 clear(target, cb)
                 return
             }
@@ -259,6 +264,7 @@ public final class ViewportRenderer {
                     }
                 } catch {
                     groundTexturesFailed = true
+                    degraded = true
                     renderLog.error("canvas ground textures failed (\(String(describing: error), privacy: .public)); drawing without a ground")
                 }
             }
@@ -281,6 +287,7 @@ public final class ViewportRenderer {
                 canvasAtlas = try GlyphAtlas.make(device: r.device, cell: grid.cell, scale: scale, middle: .canvas)
             } catch {
                 canvasAtlasFailed = true
+                degraded = true
                 renderLog.error("canvas glyph atlas failed (\(String(describing: error), privacy: .public)); drawing with the Ocean's")
             }
         }

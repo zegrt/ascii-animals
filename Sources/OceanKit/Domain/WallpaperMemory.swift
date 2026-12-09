@@ -56,9 +56,12 @@ public struct WallpaperMemory: Codable, Equatable, Sendable {
     public private(set) var own: [String: String] = [:]
     /// The original 3.0 (or ASCII Sharks) saved for each display: what their stills go back to. Never changed.
     public private(set) var saved: [String: WallpaperEntry] = [:]
+    /// What each of our files shows (`StillRecipe` digest), by file name: recorded when a still is put up, forgotten
+    /// when its file is about to be written again. A file not listed (a memory from before 3.2) is an unknown recipe.
+    public private(set) var recipes: [String: String] = [:]
 
     /// `originals` is 3.0's key (and ASCII Sharks'), kept so a memory written by 3.0 reads as its saved originals.
-    enum CodingKeys: String, CodingKey { case covered, own, saved = "originals" }
+    enum CodingKeys: String, CodingKey { case covered, own, saved = "originals", recipes }
 
     public init() {}
 
@@ -67,7 +70,14 @@ public struct WallpaperMemory: Codable, Equatable, Sendable {
         covered = try c.decodeIfPresent([String: WallpaperEntry].self, forKey: .covered) ?? [:]
         own = try c.decodeIfPresent([String: String].self, forKey: .own) ?? [:]
         saved = try c.decodeIfPresent([String: WallpaperEntry].self, forKey: .saved) ?? [:]
+        recipes = (try? c.decodeIfPresent([String: String].self, forKey: .recipes)) ?? [:]
     }
+
+    /// What our file shows (its recipe), nil when not known.
+    public func recipe(of file: URL) -> String? { recipes[file.lastPathComponent] }
+
+    /// Records what our file shows; nil forgets it (the file is about to change).
+    public mutating func setRecipe(_ recipe: String?, of file: URL) { recipes[file.lastPathComponent] = recipe }
 
     /// ASCII Sharks' memory with an earlier copy filling the displays it no longer remembers (its quit forgets the
     /// display in view): this memory's own saved original wins where both have one.
@@ -125,6 +135,13 @@ public struct WallpaperMemory: Codable, Equatable, Sendable {
 
     /// `<display>-<code>-<A|B>.png`.
     public static func fileName(display: String, code: String, slot: String) -> String { "\(display)-\(code)-\(slot).png" }
+
+    /// The other of our two files beside `file` (A for B, B for A); nil for any other name.
+    public static func sibling(of file: URL) -> URL? {
+        guard let p = parse(file.lastPathComponent) else { return nil }
+        let other: String = p.slot == "A" ? "B" : "A"
+        return file.deletingLastPathComponent().appendingPathComponent(fileName(display: p.display, code: p.code, slot: other))
+    }
 
     /// The display, code and slot in one of our file names; nil for any other name.
     static func parse(_ name: String) -> (display: String, code: String, slot: String)? {
@@ -201,6 +218,12 @@ public protocol DesktopImages: AnyObject {
     func current(on display: String) -> WallpaperEntry?
     /// Shows `entry` on the display's Space in view.
     func set(_ entry: WallpaperEntry, on display: String) throws
+    /// Whether a still's file is on disk (a recipe is trusted only for a file that is there).
+    func exists(_ url: URL) -> Bool
+}
+
+public extension DesktopImages {
+    func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 }
 
 /// What a restore did on the Spaces in view.
@@ -238,8 +261,9 @@ public final class WallpaperKeeper {
     private let desktop: DesktopImages
     private let save: (WallpaperMemory) -> Void
     private let log: (String) -> Void
-    /// The file planned for each display by `mayApply`, while it renders.
-    private var planned: [String: URL] = [:]
+    /// The file planned for each display, while it renders, and the recipe it renders (nil: `mayApply`'s, no
+    /// recipe). Only the latest request per display is here: an older render is superseded.
+    private var planned: [String: (url: URL, recipe: String?, reason: String)] = [:]
     /// Uninstall began: from now on only restores run.
     private var uninstalling = false
 
@@ -269,30 +293,77 @@ public final class WallpaperKeeper {
         return file
     }
 
-    /// Before rendering: may a still go up on this display's Space in view? Plans its file (`newStill`).
+    /// Forgets what the file shows: it is about to be written again.
+    private func forgetRecipe(of file: URL) {
+        guard memory.recipe(of: file) != nil else { return }
+        var m: WallpaperMemory = memory
+        m.setRecipe(nil, of: file)
+        memory = m
+        save(memory)
+    }
+
+    /// Before rendering, without a recipe (every call renders): may a still go up on this display's Space in view?
+    /// Plans its file (`newStill`).
     public func mayApply(on display: String) -> Bool {
-        planned[display] = uninstalling ? nil : plan(on: display)
-        return planned[display] != nil
+        let file: URL? = uninstalling ? nil : plan(on: display)
+        planned[display] = file.map { (url: $0, recipe: nil, reason: "first still") }
+        if let file { forgetRecipe(of: file) }
+        return file != nil
     }
 
     /// The file the next still for this display is written to (after `mayApply` said yes): `<display>-<code>-A.png`
     /// or `-B.png`, whichever isn't showing on the Space in view.
     public func newStill(for display: String) -> URL {
-        planned[display] ?? stillsFolder.appendingPathComponent(".unplanned-\(display).png")
+        planned[display]?.url ?? stillsFolder.appendingPathComponent(".unplanned-\(display).png")
+    }
+
+    /// A refresh of this display's still to `recipe` (`StillRecipe.digest`): returns the file to render it into, or
+    /// nil when nothing is to render. Nothing happens when the Space in view already shows our file with this recipe,
+    /// or when that render is already on its way; our other file with this recipe goes up without a render. Else the
+    /// file is planned as `mayApply` plans it (the person's wallpaper remembered first), its old recipe forgotten, and
+    /// any earlier render for this display is superseded (`commit(_:on:recipe:)` refuses it).
+    public func stillToRender(on display: String, recipe: String) -> URL? {
+        guard !uninstalling, let current = desktop.current(on: display) else { return nil }
+        let shows: Showing = WallpaperMemory.showing(current, stillsFolder: stillsFolder, foreign: foreign)
+        var shownIsOurs = false
+        if case let .ours(shownDisplay, _, _) = shows, shownDisplay == display { shownIsOurs = true }
+        let shownRecipe: String? = shownIsOurs && desktop.exists(current.url) ? memory.recipe(of: current.url) : nil
+        if shownRecipe == recipe {
+            planned[display] = nil   // the latest request is up: an earlier render is superseded
+            return nil
+        }
+        guard let file = plan(on: display) else {
+            planned[display] = nil
+            return nil
+        }
+        // Our other file (or either of the two, over the person's wallpaper) may already show this recipe.
+        let candidates: [URL] = [file, WallpaperMemory.sibling(of: file)].compactMap { $0 }
+            .filter { !WallpaperMemory.same($0, current.url) }
+        if let ready = candidates.first(where: { memory.recipe(of: $0) == recipe && desktop.exists($0) }) {
+            planned[display] = nil
+            if put(ready, on: display) { log("still set on \(display) (other slot)") }
+            return nil
+        }
+        if let p = planned[display], p.recipe == recipe, WallpaperMemory.same(p.url, file) { return nil }   // on its way
+        let reason: String = shownRecipe == nil ? "first still" : "scene changed"
+        planned[display] = (url: file, recipe: recipe, reason: reason)
+        forgetRecipe(of: file)
+        log("still render for \(display) (\(reason))")
+        return file
     }
 
     /// A still that won't go up (superseded, or its render failed). Its file stays: it is one of the two.
     public func discard(_ still: URL) {
-        planned = planned.filter { !WallpaperMemory.same($0.value, still) }
+        planned = planned.filter { !WallpaperMemory.same($0.value.url, still) }
     }
 
-    /// The still is written: put it up if it is still the file to show on this display. Returns whether it is up.
-    @discardableResult
-    public func commit(_ still: URL, on display: String) -> Bool {
-        discard(still)
-        // Re-check: the picture may have changed, or the display gone, while the still rendered.
-        guard !uninstalling, desktop.displays.contains(display), let file = plan(on: display),
-              WallpaperMemory.same(file, still) else { return false }
+    /// A render for `recipe` that won't go up (it failed): forgotten only while it is still the latest request.
+    public func discard(_ still: URL, recipe: String) {
+        planned = planned.filter { !(WallpaperMemory.same($0.value.url, still) && $0.value.recipe == recipe) }
+    }
+
+    /// Sets the still on the display's Space in view; whether it reads back.
+    private func put(_ still: URL, on display: String) -> Bool {
         do {
             try desktop.set(WallpaperKeeper.stillEntry(still), on: display)
         } catch {
@@ -305,10 +376,39 @@ public final class WallpaperKeeper {
         return WallpaperMemory.same(now.url, still)
     }
 
+    /// The still is written: put it up if it is still the file to show on this display. Returns whether it is up.
+    @discardableResult
+    public func commit(_ still: URL, on display: String) -> Bool {
+        discard(still)
+        // Re-check: the picture may have changed, or the display gone, while the still rendered.
+        guard !uninstalling, desktop.displays.contains(display), let file = plan(on: display),
+              WallpaperMemory.same(file, still) else { return false }
+        return put(still, on: display)
+    }
+
+    /// The still for `recipe` is written (`stillToRender`): its recipe is recorded and it goes up, but only if it is
+    /// the latest request for this display (a superseded or restored-over render is not) and, read again now, the file
+    /// to show there. Returns whether it is up.
+    @discardableResult
+    public func commit(_ still: URL, on display: String, recipe: String) -> Bool {
+        guard let p = planned[display], p.recipe == recipe, WallpaperMemory.same(p.url, still) else { return false }
+        planned[display] = nil
+        guard !uninstalling, desktop.displays.contains(display), let file = plan(on: display),
+              WallpaperMemory.same(file, still) else { return false }
+        var m: WallpaperMemory = memory
+        m.setRecipe(recipe, of: still)   // the file holds this recipe now, up or not
+        memory = m
+        save(memory)
+        guard put(still, on: display) else { return false }
+        log("still set on \(display) (\(p.reason))")
+        return true
+    }
+
     /// Put the person's wallpaper back on each display's Space in view, wherever a still (ours, 3.0's or Sharks')
     /// shows. Counts only what reads back. A Space not in view gets its own back on its next visit (`reconcile`).
     @discardableResult
     public func restoreAll() -> RestoreOutcome {
+        planned = [:]   // a render on its way goes up only for a refresh after this
         var out = RestoreOutcome()
         for display in desktop.displays {
             guard let current = desktop.current(on: display) else {

@@ -4,7 +4,8 @@ import OceanKit
 /// Shows a still of the ocean as the system wallpaper (lock screen, Mission
 /// Control, menu-bar tint) and puts the user's own wallpaper back on quit.
 /// The rules live in WallpaperKeeper and WallpaperMemory; this renders the stills and is their desktop. Two files
-/// per display per covered wallpaper in the Stills folder, reused, never deleted.
+/// per display per covered wallpaper in the Stills folder, reused, never deleted; a still is rendered, written and set
+/// only when its recipe (`StillRecipe`) isn't already up (each rewrite costs a macOS cache copy).
 final class SystemWallpaper {
     static let memoryKey = "wallpaperMemory.v1"
     /// The hand-over's copy of ASCII Sharks' wallpaper memory, taken before its uninstaller removes it.
@@ -64,34 +65,38 @@ final class SystemWallpaper {
 
     private func apply(settings: Settings, systemIsDark: Bool, accent: SIMD3<Float>) {
         guard settings.matchSystemWallpaper else { return }
+        let theme = ThemeParams.make(settings, systemIsDark: systemIsDark, accent: accent)
         for screen in NSScreen.screens {
             let key = SystemWallpaper.key(for: screen)
-            guard keeper.mayApply(on: key) else { continue }   // the original is on disk before anything changes
             let size = screen.frame.size, scale = screen.backingScaleFactor
-            let url = keeper.newStill(for: key)
+            let recipe = StillRecipe.digest(settings: settings, theme: theme, size: size, scale: scale)
+            // Nil: the Space in view shows this recipe already, our other file went up, or nothing may go up. The
+            // original is on disk before anything changes.
+            guard let url = keeper.stillToRender(on: key, recipe: recipe) else { continue }
             let gen = generation
             work.async { [weak self, renderer] in
                 do {
                     let img = try StillRenderer.render(settings: settings, size: size, scale: scale, warmup: 6,
                                                        systemIsDark: systemIsDark, accent: accent,
-                                                       seed: UInt64.random(in: 1...UInt64.max), renderer: renderer)
+                                                       seed: StillRecipe.seed(for: recipe), renderer: renderer,
+                                                       failIfDegraded: true)
                     try SystemWallpaper.write(img, to: url)
-                    DispatchQueue.main.async { self?.set(url, key: key, generation: gen) }
+                    DispatchQueue.main.async { self?.set(url, key: key, recipe: recipe, generation: gen) }
                 } catch {
                     Log.write("still failed: \(error)")
-                    DispatchQueue.main.async { self?.keeper.discard(url) }
+                    DispatchQueue.main.async { self?.keeper.discard(url, recipe: recipe) }
                 }
             }
         }
     }
 
-    private func set(_ url: URL, key: String, generation gen: Int) {
+    private func set(_ url: URL, key: String, recipe: String, generation gen: Int) {
         // A restore may have happened while the still rendered.
         guard gen == generation else {
-            keeper.discard(url)
+            keeper.discard(url, recipe: recipe)
             return
         }
-        keeper.commit(url, on: key)
+        keeper.commit(url, on: key, recipe: recipe)
     }
 
     /// Writes the still next to its file, then renames it over the file: a Space not in view that shows the file
