@@ -57,6 +57,9 @@ final class OceanDirector {
             NSLog("mode %@ inputs %@ screens %@", "\(newMode)", "\(signals.inputs)",
                   screens.map { "\($0.displayID) visible=\($0.visible) presented=\($0.presented) paused=\($0.link?.isPaused ?? true)" }.joined(separator: "; "))
         }
+        // The log keeps every change between paused, still and live (each lock, sleep or cover), to read with the
+        // notices SystemSignals logs.
+        if newMode != mode { Log.write("mode \(mode) -> \(newMode)") }
         mode = newMode
         // Stopped animating mid-switch: finish it at once (Review Focus 1).
         if dissolve != nil, !Dissolve.shouldAnimate(newMode) { finishSwitch() }

@@ -1,7 +1,8 @@
 # Changelog
 
 ## 3.1.1
-- **The wallpaper starts again as soon as you unlock.** After Settings or About had been open, it could stay paused for up to half a minute after you unlocked the Mac, and for as long as the menu was open if you opened it then.
+- **An open menu no longer holds the wallpaper paused.** After an unlock, the wallpaper could stay paused for as long as the 🐟 menu was open; its 30-second check now runs while a menu is open too.
+- **Tracking down a rare pause after unlocking.** Sometimes the wallpaper stays paused for a while after you unlock, reading "Paused · Screen Locked". The app's log now notes each lock, unlock and display sleep and wake, so the next time it happens, **Report a Problem** shows why.
 
 ## 3.1
 - **The Meadow, a new habitat.** Butterflies drift over a field of flowers: monarchs, blue morphos, swallowtails and cabbage whites. Move the pointer and the air stirs, so the flowers sway and the butterflies veer. Hold it still and one may land on it. Click bare desktop and a flower blooms.
