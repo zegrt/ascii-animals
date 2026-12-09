@@ -7,9 +7,9 @@ import OceanKit
 /// is re-read from the OS so a missed notification can't leave it paused.
 ///
 /// The lock and screensaver notices are distributed notifications. AppKit holds those back from an app that has been
-/// active and isn't now (after Settings, About or the what's-new card closes), which is nearly always for a menu bar
-/// app, so they are taken with `.deliverImmediately`. Without it, an unlock went unheard and the wallpaper stayed
-/// paused until the 30 s re-check, or for as long as the menu was open.
+/// active and isn't now (after Settings or About closes), which is nearly always for a menu bar app, so they are taken
+/// with `.deliverImmediately`. Without it, an unlock went unheard and the wallpaper stayed paused until the 30 s
+/// re-check, or for as long as the menu was open.
 final class SystemSignals {
     private(set) var inputs = PowerInputs()
     var onChange: ((PowerInputs) -> Void)?
