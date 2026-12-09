@@ -249,7 +249,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - Stuck "Paused · Screen Locked" after unlock (the director, 2026-12-09): seen after an 8 h lock with the display off
   (no system sleep); the app still believed locked 4 s after a Touch ID unlock, freed by the 30 s re-check once the
   menu closed. Not reproduced by 17 min or short locks; a probe app got every lock/unlock notice promptly, with macOS
-  already reporting unlocked. Root cause unknown. Next: a probe runs overnight; proposed 3.1.1 = log each lock,
+  already reporting unlocked. Root cause unknown (probe stopped by the director). Proposed 3.1.1 = log each lock,
   unlock, wake and sleep notice with what macOS says, then fix what the log shows. Waiting on the director's go.
 
 - Dropped from 3.1 by the freeze (2026-12-08): the research's live tests (system settings with no app first); the
