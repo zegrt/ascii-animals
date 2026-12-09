@@ -258,7 +258,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - Plan `docs/plans/2026-12-09-spaces-plan.md` (the director: "take a step back and review and dblchk and go").
   Double check: Codex, revise before building; routes in the plan. Rows:
   - s1, stop the needless stills (`briefs/s1.md`): built, spaces-s1 @ f482553 (done; 7 new checks, 5 fail on the old
-    behaviour); in review, Codex (review-s1).
+    behaviour). Reviewed: review-s1 @ 7b1fc77, changes requested, 6 findings. Routes (the manager): all fix, one
+    round, inside Files: 1 a request id for success and failure callbacks; 2 render to a temp file, move it into the
+    slot only at commit after the checks; 3 a refresh invalidates a different in-flight recipe at once; 4 the
+    strict path throws on a missing render pass; 5 the recipe keys what changes pixels (accent only where the
+    habitat shows it, Ocean by fish count); 6 log each set attempt with display and reason. Live risk for the film:
+    a Space not in view may keep a cached older picture of a reused A or B. Fix round 1: building.
   - Film with the director before and after s1: pending the director's time.
   - Visibility re-checks, full-screen trails: after the film.
   - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
