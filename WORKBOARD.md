@@ -268,7 +268,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     1 an interrupted commit and 3 the Meadow's capped count fixed by the manager (spaces-s1 @ 9a24724, 339 checks);
     2 a display reattached mid-render and 4 an uninstall mid-render: no user would hit them, noted, not fixed.
     Draft PR #20 for CI. Next: the live film with the director, then the director's approval.
-  - Film with the director before and after s1: pending the director's time.
+  - Film 2026-12-09 (the director: "go now"), s1 build at 9a24724 with the app's own settings (backed up, restored
+    after): renders only on first launch and the habitat change (one per display); changing back reused the other
+    file; cache +4 stills. Laptop: no old-habitat frame after the change (saturation of every frame). Limit: each
+    display had one desktop Space, so the hidden-Space flash wasn't testable. The build was SIGKILLed at 17:41:17
+    (no crash report; cause asked). Noticed: read-back right after a set reports "another picture" (the ~0.3 s
+    landing), in 3.1.1's restore too.
+  - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
+    exact restorability, a durable journal before writes, unresolved writes, cache with several originals, ABI).
   - Visibility re-checks, full-screen trails: after the film.
   - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
     Design-sized. Design written: `docs/plans/2026-12-09-all-spaces-writer.md` (pending the director's approval;
