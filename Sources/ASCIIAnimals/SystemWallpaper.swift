@@ -28,6 +28,10 @@ final class SystemWallpaper {
         self.renderer = renderer
         stillsFolder = SystemWallpaper.defaultStillsFolder
         try? FileManager.default.createDirectory(at: stillsFolder, withIntermediateDirectories: true)
+        // A render the app quit during (`StillRequest.rendering`) never went up: only those temporary files go.
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: stillsFolder.path)) ?? [] where name.hasPrefix(".rendering-") {
+            try? FileManager.default.removeItem(at: stillsFolder.appendingPathComponent(name))
+        }
         // ASCII Sharks' stills: one left up (Sharks force-quit) goes back to the original Sharks saved for its display
         // (its own memory, or the hand-over's copy once Sharks is gone).
         let data: RestoreData = SystemWallpaper.restoreData(stillsFolder: stillsFolder)
@@ -54,10 +58,18 @@ final class SystemWallpaper {
                             stillsFolder: stillsFolder)
     }
 
-    /// Debounced: looks changes come in bursts (sliders, appearance switches).
+    /// Debounced: looks changes come in bursts (sliders, appearance switches). The debounce only delays new work: a
+    /// render on its way for another recipe is dropped now, so it can't go up while this one waits.
     func scheduleApply(settings: Settings, systemIsDark: Bool, accent: SIMD3<Float>, delay: TimeInterval) {
         guard !uninstalling else { return }
         pending?.cancel()
+        let theme = ThemeParams.make(settings, systemIsDark: systemIsDark, accent: accent)
+        for screen in NSScreen.screens {
+            let recipe: String? = settings.matchSystemWallpaper
+                ? StillRecipe.digest(settings: settings, theme: theme, size: screen.frame.size, scale: screen.backingScaleFactor)
+                : nil
+            keeper.refreshRequested(on: SystemWallpaper.key(for: screen), recipe: recipe)
+        }
         let item = DispatchWorkItem { [weak self] in self?.apply(settings: settings, systemIsDark: systemIsDark, accent: accent) }
         pending = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
@@ -72,7 +84,7 @@ final class SystemWallpaper {
             let recipe = StillRecipe.digest(settings: settings, theme: theme, size: size, scale: scale)
             // Nil: the Space in view shows this recipe already, our other file went up, or nothing may go up. The
             // original is on disk before anything changes.
-            guard let url = keeper.stillToRender(on: key, recipe: recipe) else { continue }
+            guard let request = keeper.stillToRender(on: key, recipe: recipe) else { continue }
             let gen = generation
             work.async { [weak self, renderer] in
                 do {
@@ -80,33 +92,24 @@ final class SystemWallpaper {
                                                        systemIsDark: systemIsDark, accent: accent,
                                                        seed: StillRecipe.seed(for: recipe), renderer: renderer,
                                                        failIfDegraded: true)
-                    try SystemWallpaper.write(img, to: url)
-                    DispatchQueue.main.async { self?.set(url, key: key, recipe: recipe, generation: gen) }
+                    // Into its temporary file: the keeper moves it over the A or B file only if it still goes up.
+                    try StillRenderer.writePNG(img, to: request.rendering)
+                    DispatchQueue.main.async { self?.set(request, generation: gen) }
                 } catch {
-                    Log.write("still failed: \(error)")
-                    DispatchQueue.main.async { self?.keeper.discard(url, recipe: recipe) }
+                    Log.write("still failed for \(key): \(error)")
+                    DispatchQueue.main.async { self?.keeper.discard(request) }
                 }
             }
         }
     }
 
-    private func set(_ url: URL, key: String, recipe: String, generation gen: Int) {
+    private func set(_ request: StillRequest, generation gen: Int) {
         // A restore may have happened while the still rendered.
         guard gen == generation else {
-            keeper.discard(url, recipe: recipe)
+            keeper.discard(request)
             return
         }
-        keeper.commit(url, on: key, recipe: recipe)
-    }
-
-    /// Writes the still next to its file, then renames it over the file: a Space not in view that shows the file
-    /// (the other of the two files is never the one in view) sees the old picture or the new one, never half of one.
-    private static func write(_ image: CGImage, to url: URL) throws {
-        let temp: URL = url.deletingLastPathComponent().appendingPathComponent(".writing-" + url.lastPathComponent)
-        try StillRenderer.writePNG(image, to: temp)
-        guard rename(temp.path, url.path) == 0 else {
-            throw RenderError(description: "cannot write \(url.lastPathComponent): errno \(errno)")
-        }
+        keeper.commit(request)
     }
 
     /// Put each display's own wallpaper back on its Space in view, wherever a still shows. Only what reads back counts.

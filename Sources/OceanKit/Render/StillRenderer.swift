@@ -34,19 +34,28 @@ public enum StillRenderer {
         var last: MTLCommandBuffer?
         for i in 0..<total {
             sim.step(OceanClock.step)
-            if i >= wakeFrom, let cb = r.queue.makeCommandBuffer() {
+            if i >= wakeFrom {
+                guard let cb = r.queue.makeCommandBuffer() else {
+                    // The wake missed a step: the default path draws on, the wallpaper's still fails.
+                    if failIfDegraded { throw RenderError(description: "degraded render (no command buffer)") }
+                    continue
+                }
                 vp.encode(habitat: sim, theme: theme, target: nil, commandBuffer: cb)
                 cb.commit()
                 last = cb
             }
         }
         last?.waitUntilCompleted()
+        if failIfDegraded, let last, last.status != .completed {
+            throw RenderError(description: "degraded render (a warm-up frame failed: \(last.error.map { String(describing: $0) } ?? "no error"))")
+        }
 
-        let image: CGImage = try FrameRecorder.compose(size: size, scale: scale, renderer: r) { target, cb in
+        let image: CGImage = try FrameRecorder.compose(size: size, scale: scale, renderer: r, strict: failIfDegraded) { target, cb in
             vp.encode(habitat: sim, theme: theme, target: target, commandBuffer: cb)
         }
-        // A resource failure drew less than the habitat (black, no ground, the Ocean's glyphs): not a still to keep.
-        if failIfDegraded && vp.degraded { throw RenderError(description: "degraded render (a renderer resource failed)") }
+        // A resource failure or a missing pass drew less than the habitat (black, no ground, the Ocean's glyphs, no
+        // wake or picture): not a still to keep.
+        if failIfDegraded && vp.degraded { throw RenderError(description: "degraded render (a renderer resource or pass failed)") }
         return image
     }
 
@@ -76,10 +85,11 @@ public enum StillRecipe {
     public static let revision = 1
 
     /// SHA-256, hex, over the still's canonical inputs: the habitat and the sanitized settings its pixels depend on,
-    /// the resolved theme (appearance, calm, grid, and the wake colour: the accent only when the wake follows it), the
-    /// exact point size and scale, and `revision`. FPS, speed, pause, interaction, the shared layout and the app's
-    /// other settings don't draw into a still (a still steps without a pointer; a settled canvas habitat takes no
-    /// steps, so the Meadow's speed doesn't show).
+    /// the resolved theme (appearance, calm, grid, and for the Ocean the wake colour: the accent only when the wake
+    /// follows it), the exact point size and scale, and `revision`. FPS, speed, pause, interaction, the shared layout
+    /// and the app's other settings don't draw into a still (a still steps without a pointer; a settled canvas habitat
+    /// takes no steps, so the Meadow's speed doesn't show). The Web and the Meadow draw no wake, so neither the wake
+    /// colour nor the accent keys them; the Ocean's fish density keys it by the fish it gives at this size.
     public static func digest(settings: Settings, theme: ThemeParams, size: CGSize, scale: CGFloat) -> String {
         CryptoKit.SHA256.hash(data: Data(canonical(settings: settings, theme: theme, size: size, scale: scale).utf8))
             .map { String(format: "%02x", $0) }.joined()
@@ -94,7 +104,7 @@ public enum StillRecipe {
         switch s.habitat {
         case .ocean:
             parts.append("sharks=\(s.sharks.map { $0.rawValue }.joined(separator: ","))")
-            parts.append("fishDensity=\(bits(s.fishDensity))")
+            parts.append("fish=\(fishCount(density: s.fishDensity, size: size))")
         case .web:
             parts.append("spiders=\(s.webSpiders.map { $0.rawValue }.joined(separator: ","))")
             parts.append("flies=\(s.webFlies ? 1 : 0)")
@@ -107,10 +117,19 @@ public enum StillRecipe {
         parts.append("brightness=\(bits(theme.brightness))")
         parts.append("accentRate=\(bits(theme.accentRate))")
         parts.append("grid=\(theme.grid ? 1 : 0)")
-        parts.append("wake=\(bits(theme.wake.x)),\(bits(theme.wake.y)),\(bits(theme.wake.z))")
+        if s.habitat == .ocean { parts.append("wake=\(bits(theme.wake.x)),\(bits(theme.wake.y)),\(bits(theme.wake.z))") }
         parts.append("size=\(bits(Double(size.width))),\(bits(Double(size.height)))")
         parts.append("scale=\(bits(Double(scale)))")
         return parts.joined(separator: "|")
+    }
+
+    /// The fish the still's single-screen Ocean holds at this density: the only thing density changes in a still
+    /// (the world seeds this many; densities that give the same count give the same picture). Counted by the World
+    /// itself, so it can't drift from it (the count doesn't depend on the cell).
+    static func fishCount(density: Double, size: CGSize) -> Int {
+        let world = World(sharks: [], rng: Rng(seed: 1))
+        world.resize(width: Double(size.width), height: Double(size.height), cell: CGSize(width: 8, height: 16), density: density)
+        return world.fish.count
     }
 
     /// The still's seed: the digest's first 64 bits (never 0).
@@ -167,7 +186,9 @@ public final class FrameRecorder {
 
     /// A `size` x `scale` frame: `draw` encodes into the target, then the
     /// pixels are read back.
-    static func compose(size: CGSize, scale: CGFloat, renderer r: OceanRenderer,
+    /// `strict` (the wallpaper's still): a frame whose read-back sync couldn't be encoded or whose command buffer
+    /// failed throws instead of returning what the target holds.
+    static func compose(size: CGSize, scale: CGFloat, renderer r: OceanRenderer, strict: Bool = false,
                         draw: (MTLTexture, MTLCommandBuffer) -> Void) throws -> CGImage {
         let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded())
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: OceanRenderer.outputFormat, width: w, height: h, mipmapped: false)
@@ -180,9 +201,14 @@ public final class FrameRecorder {
         if let blit = cb.makeBlitCommandEncoder() {
             blit.synchronize(resource: target)
             blit.endEncoding()
+        } else if strict {
+            throw RenderError(description: "degraded render (no read-back pass)")
         }
         cb.commit()
         cb.waitUntilCompleted()
+        if strict, cb.status != .completed {
+            throw RenderError(description: "degraded render (the frame failed: \(cb.error.map { String(describing: $0) } ?? "no error"))")
+        }
 
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         target.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)

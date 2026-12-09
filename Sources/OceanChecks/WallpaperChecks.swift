@@ -1,4 +1,7 @@
+import CoreGraphics
+import CryptoKit
 import Foundation
+import Metal
 import OceanKit
 
 func wallpaperChecks() {
@@ -948,29 +951,64 @@ func wallpaperKeeperChecks() {
 
     // MARK: s1, stop the needless stills (briefs/s1.md): a still is rendered, written and set only when its recipe changes
 
+    /// The fake desk with what each file holds: a render writes its temporary file, a commit moves it over A or B.
+    final class FileDesk: DesktopImages {
+        let desk: FakeDesktop
+        private var contents: [String: String] = [:]
+        init(_ desk: FakeDesktop) { self.desk = desk }
+        private func key(_ url: URL) -> String { url.standardizedFileURL.path }
+        var displays: [String] { desk.displays }
+        func current(on display: String) -> WallpaperEntry? { desk.current(on: display) }
+        func set(_ entry: WallpaperEntry, on display: String) throws { try desk.set(entry, on: display) }
+        func exists(_ url: URL) -> Bool { desk.exists(url) }
+        func replace(_ still: URL, with rendered: URL) throws {
+            guard desk.exists(rendered) else { throw FakeDesktop.Failure() }
+            desk.write(still)
+            try desk.removeFile(rendered)
+            contents[key(still)] = contents.removeValue(forKey: key(rendered))
+        }
+        func remove(_ rendered: URL) {
+            try? desk.removeFile(rendered)
+            contents[key(rendered)] = nil
+        }
+        /// What the file holds: the recipe of the render last moved (or written) there.
+        func text(at url: URL) -> String? { contents[key(url)] }
+        /// The app's render finished: its temporary file holds the recipe.
+        func render(_ r: StillRequest) {
+            desk.write(r.rendering)
+            contents[key(r.rendering)] = r.recipe
+        }
+    }
     /// A keeper that logs, and a desk that counts sets.
     final class Counted {
         let desk: FakeDesktop = FakeDesktop()
+        let files: FileDesk
         let stills: URL
         var sets: Int = 0
         var lines: [String] = []
         var saved: [WallpaperMemory] = []
         init(_ stills: URL) {
             self.stills = stills
+            files = FileDesk(desk)
             desk.onSet = { [unowned self] _ in self.sets += 1 }
         }
         func keeper(_ memory: WallpaperMemory = WallpaperMemory()) -> WallpaperKeeper {
-            WallpaperKeeper(memory: memory, stillsFolder: stills, desktop: desk,
+            WallpaperKeeper(memory: memory, stillsFolder: stills, desktop: files,
                             save: { [unowned self] m in self.saved.append(m) }, log: { [unowned self] l in self.lines.append(l) })
         }
     }
-    /// A refresh with a recipe as the app runs it: ask, render (here: write), commit. Returns the file rendered, if any.
+    /// A request's render finishes (its temporary file is written) and is committed, as the app does.
     @discardableResult
-    func refresh(_ k: WallpaperKeeper, _ desk: FakeDesktop, on display: String, recipe: String) -> URL? {
-        guard let url = k.stillToRender(on: display, recipe: recipe) else { return nil }
-        desk.write(url)
-        k.commit(url, on: display, recipe: recipe)
-        return url
+    func finish(_ k: WallpaperKeeper, _ c: Counted, _ r: StillRequest) -> Bool {
+        c.files.render(r)
+        return k.commit(r)
+    }
+    /// A refresh with a recipe as the app runs it: ask, render, commit. Returns the A or B file rendered, if any.
+    @discardableResult
+    func refresh(_ k: WallpaperKeeper, _ c: Counted, on display: String, recipe: String) -> URL? {
+        guard let r = k.stillToRender(on: display, recipe: recipe) else { return nil }
+        finish(k, c, r)
+        return r.still
     }
 
     // S1. An unchanged scene on the Space in view: no render, no write, no set (and no log line, no memory change).
@@ -978,13 +1016,13 @@ func wallpaperKeeperChecks() {
         let c = Counted(stills)
         c.desk.attach("S", spaces: 2, showing: a)
         let k: WallpaperKeeper = c.keeper()
-        guard let first = refresh(k, c.desk, on: "S", recipe: "r1") else { throw CheckFailure(detail: "the first still didn't render") }
+        guard let first = refresh(k, c, on: "S", recipe: "r1") else { throw CheckFailure(detail: "the first still didn't render") }
         try expect(WallpaperMemory.same(c.desk.picture(on: "S", space: 0).url, first) && c.sets == 1, "control: the first still is up with one set")
         c.sets = 0
         let lines: Int = c.lines.count
         let memory: WallpaperMemory = k.memory
         var renders: Int = 0
-        for _ in 0..<5 { if refresh(k, c.desk, on: "S", recipe: "r1") != nil { renders += 1 } }
+        for _ in 0..<5 { if refresh(k, c, on: "S", recipe: "r1") != nil { renders += 1 } }
         try expect(renders == 0 && c.sets == 0, "an unchanged scene: \(renders) renders, \(c.sets) sets")
         try expect(c.lines.count == lines, "a skip logged: \(c.lines.suffix(c.lines.count - lines))")
         try expect(k.memory == memory, "a skip changed the memory")
@@ -998,22 +1036,22 @@ func wallpaperKeeperChecks() {
         let c = Counted(stills)
         c.desk.attach("S", showing: a)
         let k: WallpaperKeeper = c.keeper()
-        refresh(k, c.desk, on: "S", recipe: "r1")
+        refresh(k, c, on: "S", recipe: "r1")
         guard let last = c.saved.last else { throw CheckFailure(detail: "nothing saved") }
         let data: Data = try JSONEncoder().encode(last)
         let back: WallpaperMemory = try JSONDecoder().decode(WallpaperMemory.self, from: data)
         try expect(back.recipe(of: c.desk.picture(on: "S", space: 0).url) == "r1", "the saved memory lost the recipe")
         c.sets = 0
         let k2: WallpaperKeeper = c.keeper(back)   // the next launch
-        let again: URL? = refresh(k2, c.desk, on: "S", recipe: "r1")
+        let again: URL? = refresh(k2, c, on: "S", recipe: "r1")
         try expect(again == nil && c.sets == 0, "after a relaunch an unchanged scene rendered (\(again?.lastPathComponent ?? "-")), \(c.sets) sets")
         // A 3.1 memory: the same files, no recipes.
         var json: [String: Any] = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         json["recipes"] = nil
         let old: WallpaperMemory = try JSONDecoder().decode(WallpaperMemory.self, from: JSONSerialization.data(withJSONObject: json))
         let k3: WallpaperKeeper = c.keeper(old)
-        let once: URL? = refresh(k3, c.desk, on: "S", recipe: "r1")
-        let twice: URL? = refresh(k3, c.desk, on: "S", recipe: "r1")
+        let once: URL? = refresh(k3, c, on: "S", recipe: "r1")
+        let twice: URL? = refresh(k3, c, on: "S", recipe: "r1")
         try expect(once != nil && twice == nil, "an old memory: first \(once?.lastPathComponent ?? "no render"), then \(twice?.lastPathComponent ?? "no render")")
     }
 
@@ -1023,11 +1061,11 @@ func wallpaperKeeperChecks() {
         let c = Counted(stills)
         c.desk.attach("S", spaces: 2, showing: a)
         let k: WallpaperKeeper = c.keeper()
-        guard let one = refresh(k, c.desk, on: "S", recipe: "r1"),
-              let two = refresh(k, c.desk, on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: two stills rendered") }
+        guard let one = refresh(k, c, on: "S", recipe: "r1"),
+              let two = refresh(k, c, on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: two stills rendered") }
         try expect(!WallpaperMemory.same(one, two), "control: the two recipes are in the two files")
         c.sets = 0
-        let back: URL? = refresh(k, c.desk, on: "S", recipe: "r1")   // the look changed back
+        let back: URL? = refresh(k, c, on: "S", recipe: "r1")   // the look changed back
         let shown: URL = c.desk.picture(on: "S", space: 0).url
         try expect(back == nil && c.sets == 1 && WallpaperMemory.same(shown, one),
                    "changing back: rendered \(back?.lastPathComponent ?? "nothing"), \(c.sets) sets, shows \(shown.lastPathComponent)")
@@ -1035,7 +1073,7 @@ func wallpaperKeeperChecks() {
         // Space 2 still shows A: a swipe there sets our file with r1, no render.
         c.sets = 0
         c.desk.view(space: 1, on: "S")
-        let swipe: URL? = refresh(k, c.desk, on: "S", recipe: "r1")
+        let swipe: URL? = refresh(k, c, on: "S", recipe: "r1")
         let there: URL = c.desk.picture(on: "S", space: 1).url
         try expect(swipe == nil && c.sets == 1 && WallpaperMemory.same(there, one),
                    "a new Space: rendered \(swipe?.lastPathComponent ?? "nothing"), \(c.sets) sets, shows \(there.lastPathComponent)")
@@ -1043,9 +1081,9 @@ func wallpaperKeeperChecks() {
         let gone = Counted(stills)
         gone.desk.attach("S", showing: a)
         let kg: WallpaperKeeper = gone.keeper()
-        guard let x = refresh(kg, gone.desk, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: rendered") }
+        guard let x = refresh(kg, gone, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: rendered") }
         try gone.desk.removeFile(x)
-        let redo: URL? = refresh(kg, gone.desk, on: "S", recipe: "r1")
+        let redo: URL? = refresh(kg, gone, on: "S", recipe: "r1")
         try expect(redo != nil, "a missing file was trusted to show its recipe")
     }
 
@@ -1054,13 +1092,13 @@ func wallpaperKeeperChecks() {
         let c = Counted(stills)
         c.desk.attach("S", showing: a)
         let k: WallpaperKeeper = c.keeper()
-        refresh(k, c.desk, on: "S", recipe: "r1")
+        refresh(k, c, on: "S", recipe: "r1")
         try expect(c.lines.count == 2 && c.lines[0].contains("first still") && c.lines[1].contains("first still"),
                    "the first still's lines: \(c.lines)")
         c.sets = 0
         c.lines = []
         var renders: Int = 0
-        for _ in 0..<3 { if refresh(k, c.desk, on: "S", recipe: "r2") != nil { renders += 1 } }
+        for _ in 0..<3 { if refresh(k, c, on: "S", recipe: "r2") != nil { renders += 1 } }
         try expect(renders == 1 && c.sets == 1, "a scene change: \(renders) renders, \(c.sets) sets")
         try expect(c.lines.count == 2 && c.lines.allSatisfy { $0.contains("scene changed") && $0.contains("S") },
                    "a scene change's lines: \(c.lines)")
@@ -1075,12 +1113,10 @@ func wallpaperKeeperChecks() {
         let k: WallpaperKeeper = c.keeper()
         guard let slow = k.stillToRender(on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 planned") }
         guard let fast = k.stillToRender(on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: r2 planned") }
-        c.desk.write(fast)
-        let newest: Bool = k.commit(fast, on: "S", recipe: "r2")
-        c.desk.write(slow)   // r1 finishes late (the app's renders run in order; this is the commit's own guard)
-        let late: Bool = k.commit(slow, on: "S", recipe: "r1")
+        let newest: Bool = finish(k, c, fast)
+        let late: Bool = finish(k, c, slow)   // r1 finishes late (the app's renders run in order; this is the commit's own guard)
         let shown: URL = c.desk.picture(on: "S", space: 0).url
-        try expect(newest && !late && c.sets == 1 && WallpaperMemory.same(shown, fast) && k.memory.recipe(of: shown) == "r2",
+        try expect(newest && !late && c.sets == 1 && WallpaperMemory.same(shown, fast.still) && k.memory.recipe(of: shown) == "r2",
                    "newest up \(newest), late up \(late), \(c.sets) sets, shows \(shown.lastPathComponent) (\(k.memory.recipe(of: shown) ?? "-"))")
         // Late in the other order: the older render finishes first and is refused; the newer one goes up after.
         let c2 = Counted(stills)
@@ -1088,35 +1124,30 @@ func wallpaperKeeperChecks() {
         let k2: WallpaperKeeper = c2.keeper()
         guard let older = k2.stillToRender(on: "S", recipe: "r1"), let newer = k2.stillToRender(on: "S", recipe: "r2")
         else { throw CheckFailure(detail: "control: both planned") }
-        c2.desk.write(older)
-        let olderUp: Bool = k2.commit(older, on: "S", recipe: "r1")
+        let olderUp: Bool = finish(k2, c2, older)
         try expect(!olderUp && c2.sets == 0 && c2.desk.picture(on: "S", space: 0) == a, "a superseded render went up")
-        c2.desk.write(newer)
-        let newerUp: Bool = k2.commit(newer, on: "S", recipe: "r2")
+        let newerUp: Bool = finish(k2, c2, newer)
         try expect(newerUp && k2.memory.recipe(of: c2.desk.picture(on: "S", space: 0).url) == "r2", "the newest render didn't go up")
         // The latest request is a scene already up: a render still on its way for another scene is refused.
         guard let back = k2.stillToRender(on: "S", recipe: "r3") else { throw CheckFailure(detail: "control: r3 planned") }
-        let none: URL? = k2.stillToRender(on: "S", recipe: "r2")
-        c2.desk.write(back)
-        let backUp: Bool = k2.commit(back, on: "S", recipe: "r3")
+        let none: StillRequest? = k2.stillToRender(on: "S", recipe: "r2")
+        let backUp: Bool = finish(k2, c2, back)
         try expect(none == nil && !backUp && k2.memory.recipe(of: c2.desk.picture(on: "S", space: 0).url) == "r2",
                    "a render for a scene changed back went up")
         // A restore in between: the render on its way is refused.
         guard let during = k2.stillToRender(on: "S", recipe: "r4") else { throw CheckFailure(detail: "control: r4 planned") }
         k2.restoreAll()
-        c2.desk.write(during)
-        let afterRestore: Bool = k2.commit(during, on: "S", recipe: "r4")
+        let afterRestore: Bool = finish(k2, c2, during)
         try expect(!afterRestore && c2.desk.picture(on: "S", space: 0) == a, "a render from before a restore went up after it")
         // The same recipe asked twice while it renders: one render.
         let c3 = Counted(stills)
         c3.desk.attach("S", showing: a)
         let k3: WallpaperKeeper = c3.keeper()
-        let once: URL? = k3.stillToRender(on: "S", recipe: "r1")
-        let twice: URL? = k3.stillToRender(on: "S", recipe: "r1")
+        let once: StillRequest? = k3.stillToRender(on: "S", recipe: "r1")
+        let twice: StillRequest? = k3.stillToRender(on: "S", recipe: "r1")
         try expect(once != nil && twice == nil, "the same recipe on its way rendered twice")
         if let once {
-            c3.desk.write(once)
-            try expect(k3.commit(once, on: "S", recipe: "r1"), "the render on its way didn't go up")
+            try expect(finish(k3, c3, once), "the render on its way didn't go up")
         }
     }
 
@@ -1127,7 +1158,7 @@ func wallpaperKeeperChecks() {
         let k: WallpaperKeeper = c.keeper()
         for i in 0..<20 {
             c.desk.view(space: i % 2, on: "S")
-            refresh(k, c.desk, on: "S", recipe: "r\(i % 3)")
+            refresh(k, c, on: "S", recipe: "r\(i % 3)")
         }
         let files: [URL] = try c.desk.stillFiles(in: stills)
         try expect(files.count <= 2, "\(files.count) files over one wallpaper")
@@ -1137,7 +1168,7 @@ func wallpaperKeeperChecks() {
         try expect(out.restored == ["S"] && c.desk.picture(on: "S", space: 0) == a && c.desk.picture(on: "S", space: 1) == a,
                    "not restored: \(out)")
         k.beginUninstall()
-        let late: URL? = k.stillToRender(on: "S", recipe: "r9")
+        let late: StillRequest? = k.stillToRender(on: "S", recipe: "r9")
         try expect(late == nil, "a still was planned during uninstall")
     }
 
@@ -1188,6 +1219,196 @@ func wallpaperKeeperChecks() {
         s = web; s.fishDensity = 2; s.sharks = [.nurse]
         try expect(digest(s) == digest(web), "the Ocean's settings changed the Web's recipe")
     }
+
+    /// What the app tells the keeper when a refresh is asked (before its debounce). (f482553 told it nothing.)
+    func requested(_ k: WallpaperKeeper, on display: String, recipe: String) { k.refreshRequested(on: display, recipe: recipe) }
+
+    // MARK: s1 fix round 1 (the review's six findings): each check reproduces what the review did
+
+    // F1. A stale callback never clears or blocks a newer request, even one for the same slot and recipe.
+    check("wallpaperRecipeStaleCallbackKeepsNewerRequest") {
+        // r1.0 is up. r1.2 renders (blocked); r1.4, then r1.2 again, are asked; the first r1.2 fails, r1.4 finishes
+        // (superseded), the last r1.2 finishes: it goes up.
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c, on: "S", recipe: "r1.0")
+        guard let first = k.stillToRender(on: "S", recipe: "r1.2"),
+              let middle = k.stillToRender(on: "S", recipe: "r1.4"),
+              let last = k.stillToRender(on: "S", recipe: "r1.2") else { throw CheckFailure(detail: "control: three requests") }
+        k.discard(first)   // the first r1.2 failed
+        let middleUp: Bool = finish(k, c, middle)
+        let lastUp: Bool = finish(k, c, last)
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(!middleUp && lastUp && k.memory.recipe(of: shown) == "r1.2",
+                   "a stale failure: superseded up \(middleUp), latest up \(lastUp), shows \(k.memory.recipe(of: shown) ?? "-")")
+        // From the original: a restore while r1 renders, matching back on with the same recipe; the old render's
+        // discard (the app drops it after a restore) must not clear the new request.
+        let c2 = Counted(stills)
+        c2.desk.attach("S", showing: a)
+        let k2: WallpaperKeeper = c2.keeper()
+        guard let old = k2.stillToRender(on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 planned") }
+        k2.restoreAll()
+        guard let again = k2.stillToRender(on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 planned again") }
+        k2.discard(old)   // the render from before the restore finishes and is dropped
+        let againUp: Bool = finish(k2, c2, again)
+        try expect(againUp && c2.sets == 1, "after a restore: the new request up \(againUp), \(c2.sets) sets")
+    }
+
+    // F2. A render never touches the A or B file before its commit passes: the file a Space shows keeps its picture.
+    check("wallpaperRecipeRenderLeavesShownFileAlone") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard let one = k.stillToRender(on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 planned") }
+        try expect(finish(k, c, one), "control: r1 up on Space 1")
+        // Space 2 shows the same original: r2 renders into A (the A over it), then Space 1 (showing A) comes back.
+        c.desk.view(space: 1, on: "S")
+        guard let two = k.stillToRender(on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: r2 planned") }
+        c.desk.view(space: 0, on: "S")
+        let up: Bool = finish(k, c, two)   // the render finishes
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(!up && c.files.text(at: shown) == "r1" && k.memory.recipe(of: shown) == "r1",
+                   "Space 1's file was rewritten: up \(up), holds \(c.files.text(at: shown) ?? "-"), recipe \(k.memory.recipe(of: shown) ?? "-")")
+        try expect(!c.desk.exists(two.rendering), "a refused render's temporary file stayed")
+        // A superseded render leaves the slot alone too.
+        guard let r3 = k.stillToRender(on: "S", recipe: "r3"), let r4 = k.stillToRender(on: "S", recipe: "r4")
+        else { throw CheckFailure(detail: "control: r3 and r4 planned") }
+        let before: String? = c.files.text(at: r3.still)
+        let r3Up: Bool = finish(k, c, r3)
+        try expect(!r3Up && c.files.text(at: r3.still) == before && !c.desk.exists(r3.rendering),
+                   "a superseded render rewrote \(r3.still.lastPathComponent): \(c.files.text(at: r3.still) ?? "-")")
+        try expect(finish(k, c, r4), "control: r4 up")
+        // A failed render leaves no file behind either.
+        guard let r5 = k.stillToRender(on: "S", recipe: "r5") else { throw CheckFailure(detail: "control: r5 planned") }
+        c.files.render(r5)
+        k.discard(r5)
+        try expect(!c.desk.exists(r5.rendering) && c.files.text(at: r5.still) != "r5", "a failed render touched the files")
+    }
+
+    // F3. A refresh asked for another recipe drops a render on its way at once: the debounce only delays new work.
+    check("wallpaperRecipeRefreshSupersedesAtOnce") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c, on: "S", recipe: "r1.0")
+        var history: [String] = [k.memory.recipe(of: c.desk.picture(on: "S", space: 0).url) ?? "-"]
+        c.desk.onSet = { [unowned c] _ in
+            c.sets += 1
+            history.append(k.memory.recipe(of: c.desk.picture(on: "S", space: 0).url) ?? "-")
+        }
+        c.sets = 0
+        guard let slow = k.stillToRender(on: "S", recipe: "r1.2") else { throw CheckFailure(detail: "control: r1.2 planned") }
+        requested(k, on: "S", recipe: "r1.0")   // the look goes back while r1.2 renders: the debounce starts
+        let slowUp: Bool = finish(k, c, slow)   // r1.2 finishes before the debounce fires
+        refresh(k, c, on: "S", recipe: "r1.0")   // the debounce fires
+        try expect(!slowUp && c.sets == 0, "the desktop went \(history.joined(separator: " → ")), \(c.sets) extra sets")
+        // The same recipe asked again keeps its render.
+        guard let same = k.stillToRender(on: "S", recipe: "r1.6") else { throw CheckFailure(detail: "control: r1.6 planned") }
+        requested(k, on: "S", recipe: "r1.6")
+        try expect(finish(k, c, same), "a refresh for the same recipe dropped its render")
+    }
+
+    // F6. Every set attempt is logged with its display and reason, and what read back.
+    check("wallpaperRecipeSetLoggedWithReadBack") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        c.desk.onSet = { [unowned c] d in c.sets += 1; c.desk.unreadable.insert(d) }   // it took, but can't be read back
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c, on: "S", recipe: "r1")
+        let set: [String] = c.lines.filter { $0.contains("still set") }
+        try expect(c.sets == 1 && set.count == 1 && set[0].contains("S") && set[0].contains("first still") && set[0].contains("read"),
+                   "a set that couldn't be read back: \(c.sets) sets, lines \(c.lines)")
+        // A set that reads back is logged with it too.
+        let c2 = Counted(stills)
+        c2.desk.attach("S", showing: a)
+        let k2: WallpaperKeeper = c2.keeper()
+        refresh(k2, c2, on: "S", recipe: "r1")
+        let ok: [String] = c2.lines.filter { $0.contains("still set") }
+        try expect(ok.count == 1 && ok[0].contains("reads back"), "a set that read back: \(c2.lines)")
+    }
+
+    // F5. The recipe keys only what changes the still's pixels, rendered as the wallpaper renders it (fixed seed).
+    check("wallpaperRecipeKeysOnlyWhatDraws") {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw CheckFailure(detail: "no Metal device") }
+        let r: OceanRenderer = try OceanRenderer(device: device)
+        let size: CGSize = CGSize(width: 420, height: 280)
+        let red: SIMD3<Float> = SIMD3<Float>(1, 0, 0), blue: SIMD3<Float> = SIMD3<Float>(0, 0, 1)
+        func pixels(_ s: OceanKit.Settings, accent: SIMD3<Float> = SIMD3<Float>(0.2, 0.5, 1)) throws -> String {
+            let img: CGImage = try StillRenderer.render(settings: s, size: size, scale: 1, warmup: 6, systemIsDark: true,
+                                                        accent: accent, seed: 42, renderer: r, failIfDegraded: true)
+            return stillPixelHash(img)
+        }
+        func recipe(_ s: OceanKit.Settings, accent: SIMD3<Float> = SIMD3<Float>(0.2, 0.5, 1)) -> String {
+            StillRecipe.digest(settings: s, theme: ThemeParams.make(s, systemIsDark: true, accent: accent), size: size, scale: 1)
+        }
+        var s: OceanKit.Settings = OceanKit.Settings.defaults
+        s.wakeColor = .accent
+        // The Ocean draws its wake in the accent: different pixels, different recipes (the control).
+        let oceanRed: String = try pixels(s, accent: red), oceanBlue: String = try pixels(s, accent: blue)
+        try expect(oceanRed != oceanBlue && recipe(s, accent: red) != recipe(s, accent: blue), "control: the Ocean's accent wake")
+        // The Web and the Meadow don't draw the accent (nor the wake colour): same pixels, same recipe.
+        for habitat in [HabitatKind.web, HabitatKind.meadow] {
+            var h: OceanKit.Settings = s
+            h.habitat = habitat
+            let pr: String = try pixels(h, accent: red), pb: String = try pixels(h, accent: blue)
+            try expect(pr == pb, "control: \(habitat) pixels changed with the accent")
+            var cyan: OceanKit.Settings = h
+            cyan.wakeColor = .cyan
+            let pc: String = try pixels(cyan)
+            try expect(pc == pr, "control: \(habitat) pixels changed with the wake colour")
+            try expect(recipe(h, accent: red) == recipe(h, accent: blue) && recipe(cyan) == recipe(h, accent: red),
+                       "\(habitat): same pixels, different recipes across accents and wake colours")
+            // What does draw there keys it: appearance, calm, grid (each changes the pixels and the recipe).
+            var light: OceanKit.Settings = h; light.appearance = .light
+            var calm: OceanKit.Settings = h; calm.calm = true
+            var bare: OceanKit.Settings = h; bare.grid = !h.grid
+            for (what, v) in [("light", light), ("calm", calm), ("grid", bare)] {
+                let pv: String = try pixels(v, accent: red)
+                try expect(pv != pr && recipe(v, accent: red) != recipe(h, accent: red), "\(habitat) \(what): pixels or recipe unchanged")
+            }
+        }
+        // The Ocean's fish density, by the fish it gives: 1.0 and 1.005 both give 85 fish here (same pixels), 1.02
+        // gives 87 (different pixels).
+        var d0: OceanKit.Settings = OceanKit.Settings.defaults; d0.fishDensity = 1.0
+        var d1: OceanKit.Settings = d0; d1.fishDensity = 1.005
+        var d2: OceanKit.Settings = d0; d2.fishDensity = 1.02
+        let p0: String = try pixels(d0), p1: String = try pixels(d1), p2: String = try pixels(d2)
+        try expect(p0 == p1 && p0 != p2, "control: density pixels \(p0 == p1) \(p0 != p2)")
+        try expect(recipe(d0) == recipe(d1), "densities 1.0 and 1.005 (85 fish each) have different recipes")
+        try expect(recipe(d0) != recipe(d2), "densities 1.0 and 1.02 (85 and 87 fish) share a recipe")
+        // At another size the same densities can differ: the count is the still's own.
+        let big: CGSize = CGSize(width: 1512, height: 982)
+        let bigTheme: ThemeParams = ThemeParams.make(d0, systemIsDark: true, accent: red)
+        try expect(StillRecipe.digest(settings: d0, theme: bigTheme, size: big, scale: 2) != StillRecipe.digest(settings: d1, theme: bigTheme, size: big, scale: 2),
+                   "at 1512x982 (337 and 339 fish) densities 1.0 and 1.005 share a recipe")
+    }
+
+    // F4. On the wallpaper's strict path a render pass Metal didn't give an encoder fails the still; the default path
+    // (previews, snapshot, What's New card, OceanTool) still returns what was drawn.
+    check("wallpaperStrictStillFailsOnMissingPass") {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw CheckFailure(detail: "no Metal device") }
+        let size: CGSize = CGSize(width: 420, height: 280)
+        var web: OceanKit.Settings = OceanKit.Settings.defaults
+        web.habitat = .web
+        for (s, pass) in [(OceanKit.Settings.defaults, "ocean compose"), (OceanKit.Settings.defaults, "ocean wake"),
+                          (OceanKit.Settings.defaults, "ocean cells"), (web, "canvas compose")] as [(OceanKit.Settings, String)] {
+            let r: OceanRenderer = try OceanRenderer(device: device)
+            r.droppedPassForChecks = pass
+            var strict: String = "returned an image"
+            do {
+                let img: CGImage = try StillRenderer.render(settings: s, size: size, scale: 1, warmup: 1, systemIsDark: true,
+                                                            accent: SIMD3<Float>(1, 0, 0), seed: 42, renderer: r, failIfDegraded: true)
+                strict = "returned an image (\(stillPixelHash(img).prefix(12)))"
+            } catch { strict = "threw" }
+            try expect(strict == "threw", "\(pass) missing: the strict path \(strict)")
+            let r2: OceanRenderer = try OceanRenderer(device: device)
+            r2.droppedPassForChecks = pass
+            let lenient: CGImage? = try? StillRenderer.render(settings: s, size: size, scale: 1, warmup: 1, systemIsDark: true,
+                                                              accent: SIMD3<Float>(1, 0, 0), seed: 42, renderer: r2)
+            try expect(lenient != nil, "\(pass) missing: the default path didn't return an image")
+        }
+    }
 }
 
 /// A fresh scratch folder for checks that need real files: under the temporary directory, never the person's folders.
@@ -1202,3 +1423,9 @@ func wallpaperScratch(_ name: String) -> URL {
 
 /// A real file where a still is.
 func wallpaperTouch(_ url: URL) throws { try Data("still".utf8).write(to: url) }
+
+/// A still's pixels, as a hash (equal pixels, equal hash).
+func stillPixelHash(_ img: CGImage) -> String {
+    let data: Data = (img.dataProvider?.data as Data?) ?? Data()
+    return CryptoKit.SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
