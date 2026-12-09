@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zegrt/ascii-animals/releases/download/v3.1/ASCII-Animals.dmg">
+  <a href="https://github.com/zegrt/ascii-animals/releases/download/v3.1.1/ASCII-Animals.dmg">
     <picture>
       <source media="(prefers-color-scheme: light)" srcset="docs/media/download-light.png">
       <img src="docs/media/download-dark.png" width="236" alt="Download for Mac">
     </picture>
   </a>
   <br>
-  <sub><code>version&nbsp;3.1</code> · <code>free</code> · <code>macOS&nbsp;14+</code> · <code>Apple&nbsp;silicon&nbsp;and&nbsp;Intel</code> · <a href="https://github.com/zegrt/ascii-animals/releases/tag/v3.1">what's&nbsp;new</a></sub>
+  <sub><code>version&nbsp;3.1.1</code> · <code>free</code> · <code>macOS&nbsp;14+</code> · <code>Apple&nbsp;silicon&nbsp;and&nbsp;Intel</code> · <a href="https://github.com/zegrt/ascii-animals/releases/tag/v3.1.1">what's&nbsp;new</a></sub>
 </p>
 
 ## Interactive
@@ -37,7 +37,7 @@ Pauses when the desktop is covered or the Mac sleeps, and slows down on battery.
 
 ## Install
 
-1. **[Download](https://github.com/zegrt/ascii-animals/releases/download/v3.1/ASCII-Animals.dmg)**, open it, and drag the app into **Applications**.
+1. **[Download](https://github.com/zegrt/ascii-animals/releases/download/v3.1.1/ASCII-Animals.dmg)**, open it, and drag the app into **Applications**.
 2. **Open it.** The first time only, macOS stops it because it isn't from a registered Apple developer: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 3. **Pick a habitat.** The fish in your menu bar switches it any time. **⌃⌥⌘P** pauses it from anywhere.
 

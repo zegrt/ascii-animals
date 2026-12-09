@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.1.1
+- **The wallpaper starts again as soon as you unlock.** After Settings or About had been open, it could stay paused for up to half a minute after you unlocked the Mac, and for as long as the menu was open if you opened it then.
+
 ## 3.1
 - **The Meadow, a new habitat.** Butterflies drift over a field of flowers: monarchs, blue morphos, swallowtails and cabbage whites. Move the pointer and the air stirs, so the flowers sway and the butterflies veer. Hold it still and one may land on it. Click bare desktop and a flower blooms.
 - **Choose your butterflies.** Pick a line-up (Mixed, Just a Few, Blue Morphos) or turn species on and off, and set how many. Bigger displays get more, up to 12 in all.
