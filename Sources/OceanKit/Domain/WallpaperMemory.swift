@@ -445,6 +445,8 @@ public final class WallpaperKeeper {
         planned[display] = nil
         guard !uninstalling, desktop.displays.contains(display), let file = plan(on: display),
               WallpaperMemory.same(file, request.still) else { return false }
+        // Saved before the file changes: a quit between the two can't leave the old recipe naming new pixels.
+        forgetRecipe(of: request.still)
         do {
             try desktop.replace(request.still, with: request.rendering)
             moved = true

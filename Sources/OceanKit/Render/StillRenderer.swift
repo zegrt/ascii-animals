@@ -111,7 +111,10 @@ public enum StillRecipe {
             parts.append("jumper=\(s.webJumper ? 1 : 0)")
         case .meadow:
             parts.append("butterflies=\(s.meadowButterflies.map { $0.key }.joined(separator: ","))")
-            parts.append("count=\(s.meadowCount)")
+            // What a single-screen still draws: the count for its area, at most the cap (counts past it draw the same).
+            let drawn: Int = min(MeadowTuning.areaCountLimit,
+                                 MeadowTuning.areaCount(s.meadowCount, width: Double(size.width), height: Double(size.height)))
+            parts.append("count=\(drawn)")
         }
         parts.append("light=\(theme.light ? 1 : 0)")
         parts.append("brightness=\(bits(theme.brightness))")

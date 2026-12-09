@@ -1382,6 +1382,18 @@ func wallpaperKeeperChecks() {
         let bigTheme: ThemeParams = ThemeParams.make(d0, systemIsDark: true, accent: red)
         try expect(StillRecipe.digest(settings: d0, theme: bigTheme, size: big, scale: 2) != StillRecipe.digest(settings: d1, theme: bigTheme, size: big, scale: 2),
                    "at 1512x982 (337 and 339 fish) densities 1.0 and 1.005 share a recipe")
+        // The Meadow keys the butterflies a single-screen still draws: past the cap, a higher count draws the same.
+        let wide: CGSize = CGSize(width: 2560, height: 1440)
+        var m7: OceanKit.Settings = OceanKit.Settings.defaults
+        m7.habitat = .meadow; m7.meadowCount = 7
+        var m8: OceanKit.Settings = m7; m8.meadowCount = 8
+        var m2: OceanKit.Settings = m7; m2.meadowCount = 2
+        let wideTheme: ThemeParams = ThemeParams.make(m7, systemIsDark: true, accent: red)
+        let r7: String = StillRecipe.digest(settings: m7, theme: wideTheme, size: wide, scale: 2)
+        let r8: String = StillRecipe.digest(settings: m8, theme: wideTheme, size: wide, scale: 2)
+        let r2: String = StillRecipe.digest(settings: m2, theme: wideTheme, size: wide, scale: 2)
+        try expect(r7 == r8, "at 2560x1440 Meadow counts 7 and 8 (12 drawn each) have different recipes")
+        try expect(r7 != r2, "at 2560x1440 Meadow counts 7 and 2 share a recipe")
     }
 
     // F4. On the wallpaper's strict path a render pass Metal didn't give an encoder fails the still; the default path
