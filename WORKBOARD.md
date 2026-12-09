@@ -274,6 +274,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     display had one desktop Space, so the hidden-Space flash wasn't testable. The build was SIGKILLed at 17:41:17
     (no crash report; cause asked). Noticed: read-back right after a set reports "another picture" (the ~0.3 s
     landing), in 3.1.1's restore too.
+    The kill: the manager's session restarted (its process exited 12 ms before), not s1. Later launches go through
+    a launchd job. Retest (laptop, a second desktop, Meadow to Ocean): swipes show no flash (our window stays put
+    through the slide); Mission Control's Spaces bar shows the desktop not in view at the change with the old
+    habitat, even after visiting it (s1 sets only on a scene change). Proposed s1b: on a Space change, put the
+    current still on the Space in view if it shows an older one of ours (no render, no new file).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
     exact restorability, a durable journal before writes, unresolved writes, cache with several originals, ABI).
   - Visibility re-checks, full-screen trails: after the film.
