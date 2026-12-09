@@ -257,7 +257,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   Space-displays: 2 show our current still, 12 the director's own picture, 12 deleted old stills.
 - Plan `docs/plans/2026-12-09-spaces-plan.md` (the director: "take a step back and review and dblchk and go").
   Double check: Codex, revise before building; routes in the plan. Rows:
-  - s1, stop the needless stills (`briefs/s1.md`): building, one Claude builder on `spaces-s1`.
+  - s1, stop the needless stills (`briefs/s1.md`): built, spaces-s1 @ f482553 (done; 7 new checks, 5 fail on the old
+    behaviour); in review, Codex (review-s1).
   - Film with the director before and after s1: pending the director's time.
   - Visibility re-checks, full-screen trails: after the film.
   - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
