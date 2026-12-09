@@ -261,6 +261,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   grace before pausing, re-check at Space change +100 and +300 ms, know a full-screen Space. 4 full-screen swipe
   trails: a non-opaque window (alpha 0.995) only if the film shows trails, cost measured first. Film with the
   director before and after.
+- The director, 2026-12-09 ("ok and ok"): 5 the app cleans up its own outdated cache copies in the background
+  (cache names are sha256 of the picture's path + size + date; only copies of our stills no longer in use; test
+  with the director first for an "access data from other apps" prompt). One-time cleanup of the director's Mac:
+  409 unused copies (8.6 GB) moved to a holding folder, the 23 in use kept; delete once the director's wallpaper
+  looks fine.
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
