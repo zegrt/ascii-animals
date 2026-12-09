@@ -246,11 +246,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 
 ## 3.1.1 (from the history file)
 
-- Stuck "Paused · Screen Locked" after unlock (the director, 2026-12-09): seen after an 8 h lock with the display off
-  (no system sleep); the app still believed locked 4 s after a Touch ID unlock, freed by the 30 s re-check once the
-  menu closed. Not reproduced by 17 min or short locks; a probe app got every lock/unlock notice promptly, with macOS
-  already reporting unlocked. Root cause unknown (probe stopped by the director). Proposed 3.1.1 = log each lock,
-  unlock, wake and sleep notice with what macOS says, then fix what the log shows. Waiting on the director's go.
+- Stuck "Paused · Screen Locked" after unlock (the director, 2026-12-09; seen at 09:33 and 12:51, both after the
+  display slept while locked). Proven: the 30 s re-check never ran while a menu was open (4m41s this morning).
+  Refuted by a real Touch ID test: held-back notices (a backgrounded app heard the real lock and unlock in 0.2 s).
+  Cause still unknown. PR #19 (hotfix-unlock @ cfbc4d6, 3.1.1): re-check in the common modes, lock-path logging,
+  `.deliverImmediately` kept as a safeguard; Codex review: ship; 326 checks, CI green on b4a24bf. Waiting on the
+  director's merge; then tag v3.1.1, and read the log at the next stuck pause.
 
 - Dropped from 3.1 by the freeze (2026-12-08): the research's live tests (system settings with no app first); the
   window-list occlusion backstop; the pf1 live reveal check and 25 vs 33 fps on the 100 Hz external; energy.sh
