@@ -264,8 +264,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - The director, 2026-12-09 ("ok and ok"): 5 the app cleans up its own outdated cache copies in the background
   (cache names are sha256 of the picture's path + size + date; only copies of our stills no longer in use; test
   with the director first for an "access data from other apps" prompt). One-time cleanup of the director's Mac:
-  409 unused copies (8.6 GB) moved to a holding folder, the 23 in use kept; delete once the director's wallpaper
-  looks fine.
+  409 unused copies (8.6 GB) deleted 2026-12-09 at the director's word, the 23 in use kept.
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
