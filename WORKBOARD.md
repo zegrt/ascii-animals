@@ -260,8 +260,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - s1, stop the needless stills (`briefs/s1.md`): building, one Claude builder on `spaces-s1`.
   - Film with the director before and after s1: pending the director's time.
   - Visibility re-checks, full-screen trails: after the film.
-  - pending: the all-Spaces private writer (held by the double check: restore of every Space first; the director's
-    call). pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
+  - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
+    Design-sized: a written design first (durable per-Space originals, drained writes, pathless, Aerial and dynamic
+    selections, full-screen Spaces), then build after s1. pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
     holding it: hidden Spaces' use can't be known; asked the director again).
   - Done: the director's one-time cache cleanup (409 copies, 8.6 GB, 2026-12-09).
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
