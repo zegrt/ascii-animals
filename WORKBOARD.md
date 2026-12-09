@@ -39,6 +39,9 @@ Last approved state: tag `v3.0.1`.
 - Commits use the repo's author identity and end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
   (Codex reviewers: `Co-Authored-By: Codex <noreply@openai.com>`).
 - Plan and prep is not a go. Nothing starts without the director's go.
+- Live checks with the director only when unavoidable and a minute or two, never 10-minute sessions (the director,
+  2026-12-09: "keep it minium from no won not 10 min ones"). Test builds launch through a launchd job, never the
+  manager's shell.
 - In force from 2026-11-25 (the director: "ok to all three"): one review and one fix round per task. A re-check
   only for a crash, data loss, a privacy leak or a broken habitat. A finding is fixed in 3.1 only if a user would hit
   it in normal use; the rest goes to 3.1.1. The board holds only what's pending.
@@ -279,6 +282,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     through the slide); Mission Control's Spaces bar shows the desktop not in view at the change with the old
     habitat, even after visiting it (s1 sets only on a scene change). Proposed s1b: on a Space change, put the
     current still on the Space in view if it shows an older one of ours (no render, no new file).
+  - s1b (`briefs/s1b.md`; the director: "ok we can do"): building, one Claude builder on spaces-s1 from 9a24724.
+    Then one Codex review; ships with s1 in PR #20.
+  - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
+    not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
     exact restorability, a durable journal before writes, unresolved writes, cache with several originals, ABI).
   - Visibility re-checks, full-screen trails: after the film.
