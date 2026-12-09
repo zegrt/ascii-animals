@@ -271,8 +271,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - Film with the director before and after s1: pending the director's time.
   - Visibility re-checks, full-screen trails: after the film.
   - The all-Spaces private writer: the director, 2026-12-09, "ok to the 2" (use it, with the public fallback).
-    Design-sized: a written design first (durable per-Space originals, drained writes, pathless, Aerial and dynamic
-    selections, full-screen Spaces), then build after s1. pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
+    Design-sized. Design written: `docs/plans/2026-12-09-all-spaces-writer.md` (pending the director's approval;
+    a read-only Spaces probe and one live write in the film session come first), then build after s1. pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
     holding it: hidden Spaces' use can't be known; asked the director again).
   - Done: the director's one-time cache cleanup (409 copies, 8.6 GB, 2026-12-09).
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
