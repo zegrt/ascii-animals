@@ -293,8 +293,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     swipe during the restore wait can misjudge: note. Full-screen Spaces take the same route, untested: note.
     Fix round: s1b @ 0bdac3d (1 and 2 fixed, B6 and B7 fail on eba78e6; manager rerun: 345 passed, 1 failed). The
     failing check is s1b's own B5, which asserts the late read-back that route 2 removed; B7 now asserts the opposite.
-    pending: breaks "never edit or remove a check to make it pass", asked the director whether to retire B5's
-    read-back lines (its no-wait and no-mislog lines stay).
+    B5's read-back lines retired (the director: "ok", 2026-12-10; its no-wait and no-mislog lines stay): spaces-s1 @
+    a801cda, manager rerun 346 passed, 0 failed. CI on PR #20 next, then the director's merge approval.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
