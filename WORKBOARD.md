@@ -282,8 +282,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     through the slide); Mission Control's Spaces bar shows the desktop not in view at the change with the old
     habitat, even after visiting it (s1 sets only on a scene change). Proposed s1b: on a Space change, put the
     current still on the Space in view if it shows an older one of ours (no render, no new file).
-  - s1b (`briefs/s1b.md`; the director: "ok we can do"): building, one Claude builder on spaces-s1 from 9a24724.
-    Then one Codex review; ships with s1 in PR #20.
+  - s1b (`briefs/s1b.md`; the director: "ok we can do"): built, spaces-s1 @ eba78e6 (first run stopped on an API
+    error, resumed on branch s1b, fast-forwarded onto spaces-s1; 344 checks, 5 new, each fails reverted). In review
+    (one Codex reviewer). Noticed: a hidden Space showing a reused A/B file rewritten by two later scene changes
+    matches by name, so a visit doesn't refresh it (s1's known limit; uncommon, not fixed).
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
