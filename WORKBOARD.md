@@ -297,6 +297,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     a801cda, manager rerun 346 passed, 0 failed; CI green on PR #20 at a801cda. The director, 2026-12-10:
     "dblchek and then merge": approved on the double check. Double check: one Codex agent, spaces-s1 @ a801cda
     against main (user-facing issues only); then merge PR #20 and record the hash.
+    Double check (Codex, a801cda): "fix first"; build and 346 checks pass; 4 findings, reproduced with a fake.
+    Routes (the manager): 1 a restore over an unlanded still compares only the photo, so a Space showing the same
+    photo with another crop gets the first Space's crop (confirmed at WallpaperMemory.swift restoreAll): rare (same
+    photo, different crop per Space), one-line fix possible; asked the director (it would be a second fix round).
+    2 a restore during the ~0.3 s landing reads success at once and relies on macOS applying sets in call order
+    (s1b report's noted assumption; the repro had the fake drop our set): note. 3 a repeat set of the same file
+    during landing, no render or file: note. 4 a Space with a different original photo renders its own still on
+    visit (s1b's planned fallback, one file per original): note. pending: merge as is or fix 1 first, asked.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
