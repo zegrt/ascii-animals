@@ -304,7 +304,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     2 a restore during the ~0.3 s landing reads success at once and relies on macOS applying sets in call order
     (s1b report's noted assumption; the repro had the fake drop our set): note. 3 a repeat set of the same file
     during landing, no render or file: note. 4 a Space with a different original photo renders its own still on
-    visit (s1b's planned fallback, one file per original): note. pending: merge as is or fix 1 first, asked.
+    visit (s1b's planned fallback, one file per original): note. The director, 2026-12-10: "Fix crop first" (a
+    second fix round). Fixed by the manager: spaces-s1 @ a4d8538 (`sameLook` guards that set; new check B8 fails on
+    a801cda; 347 passed, 0 failed). Next: one Codex recheck of that fix, CI, then merge.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
