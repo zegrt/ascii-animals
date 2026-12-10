@@ -1527,6 +1527,31 @@ func wallpaperKeeperChecks() {
         try expect(failures.isEmpty, failures.joined(separator: "; "))
     }
 
+    // B8 (s1 double check, finding 1; the director: "Fix crop first", 2026-12-10). A restore over a still that was
+    // set but not read back puts the person's picture again only where it shows the same way: a Space showing the
+    // same photo with another crop keeps its crop.
+    check("wallpaperRestoreKeepsAnotherSpacesCrop") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let cropped = WallpaperEntry(url: a.url, scaling: 1, allowClipping: false, fillColor: [1, 1, 1, 1])
+        c.desk.view(space: 1, on: "S")
+        try c.desk.set(cropped, on: "S")   // the person's own crop on Space 2
+        c.desk.view(space: 0, on: "S")
+        c.desk.landsAfterSeconds["S"] = 0.3
+        let k: WallpaperKeeper = c.keeper()
+        guard refresh(k, c, on: "S", recipe: "r1") != nil else { throw CheckFailure(detail: "control: r1 rendered") }
+        c.desk.pause(1.0)   // the still lands on Space 1
+        _ = c.desk.current(on: "S")
+        let still: WallpaperEntry = c.desk.picture(on: "S", space: 0)
+        try expect(!WallpaperMemory.same(still.url, a.url), "control: the still did not land on Space 1")
+        c.desk.view(space: 1, on: "S")
+        k.restoreAll()
+        c.desk.pause(1.0)
+        _ = c.desk.current(on: "S")
+        let shown: WallpaperEntry = c.desk.picture(on: "S", space: 1)
+        try expect(shown == cropped, "Space 2's crop changed: scaling \(String(describing: shown.scaling)), clipping \(String(describing: shown.allowClipping))")
+    }
+
     // B7 (s1b fix round, review finding 2). A still's set reads nothing back later: no work after the set, no log line
     // after it, also once uninstall began.
     func nothingAfterSet(uninstall: Bool) throws {

@@ -90,3 +90,11 @@ New checks (each fails on eba78e6, all variants):
   the still still landing). The fake does; not verifiable without the real API.
 - If the person swipes between the still's set and a restore, the Space in view may show another own picture: the
   restore then leaves it (finding 3's limit: no Space identity in public reads).
+
+## Double check fix (the director: "Fix crop first", 2026-12-10)
+
+Double check finding 1: a restore over a still set but not read back compared only the photo, so a Space showing the
+same photo with another crop got the first Space's crop. Fixed by the manager: `WallpaperMemory.sameLook` (same file,
+no known difference in scaling, clipping or fill colour) guards that set. New check B8
+`wallpaperRestoreKeepsAnotherSpacesCrop` fails on a801cda and passes now. `swift run -c release OceanChecks`: 347
+passed, 0 failed. Findings 2 to 4: noted on the board, not fixed.

@@ -100,6 +100,18 @@ public struct WallpaperMemory: Codable, Equatable, Sendable {
     /// Whether two URLs name the same file (symlinks resolved).
     public static func same(_ a: URL, _ b: URL) -> Bool { canonical(a.path) == canonical(b.path) }
 
+    /// The same picture shown the same way: the same file, and no known difference in scaling, clipping or fill
+    /// colour (an option not read is no difference; colours within rounding).
+    public static func sameLook(_ a: WallpaperEntry, _ b: WallpaperEntry) -> Bool {
+        guard same(a.url, b.url) else { return false }
+        if let x = a.scaling, let y = b.scaling, x != y { return false }
+        if let x = a.allowClipping, let y = b.allowClipping, x != y { return false }
+        if let x = a.fillColor, let y = b.fillColor, x.count != y.count || zip(x, y).contains(where: { abs($0 - $1) > 0.002 }) {
+            return false
+        }
+        return true
+    }
+
     /// realpath() of the deepest existing ancestor plus the rest, so /tmp and
     /// /private/tmp compare equal even before the file exists.
     static func canonical(_ path: String) -> String {
@@ -526,10 +538,10 @@ public final class WallpaperKeeper {
             }
             if case .own = WallpaperMemory.showing(current, stillsFolder: stillsFolder, foreign: foreign) {
                 // A still set here that hasn't landed: set the person's picture it covers again, over it, only when
-                // that is what shows (never another picture over the person's own).
+                // that is what shows, shown the same way (never another picture or crop over the person's own).
                 guard let still = pending[display],
                       let under = memory.under(WallpaperKeeper.stillEntry(still), on: display, stillsFolder: stillsFolder, foreign: foreign),
-                      WallpaperMemory.same(under.url, current.url) else { continue }
+                      WallpaperMemory.sameLook(under, current) else { continue }
                 do {
                     try desktop.set(under, on: display)
                 } catch {
