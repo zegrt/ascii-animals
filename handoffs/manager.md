@@ -1,12 +1,12 @@
 # Manager handoff
 
-Updated: 2026-12-09 (board after the all-Spaces design; the manager thread compacted 2026-12-09)
-Resume: the main T3 thread for this project (the manager's thread; compacted 2026-11-27, 2026-11-30, 2026-12-09)
-Finished: 3.1 released; 3.1.1 released (stuck pause after unlock: logging, timer in common modes; cause unknown)
-In progress: s1 (spaces-s1 @ 9a24724, draft PR #20, CI green), waiting on the live film with the director, then
-their approval. The manager's fix worktree `../ascii-s1-fix` (detached at spaces-s1): remove when s1 closes.
-Next: the s1 film when the director has ~10 minutes; the director's approval of the all-Spaces design
-(`docs/plans/2026-12-09-all-spaces-writer.md`); their answer on holding automatic cache cleanup.
+Updated: 2026-12-10 (the manager thread compacted 2026-12-10)
+Resume: the main T3 thread for this project (the manager's thread; compacted 2026-11-27, 2026-11-30, 2026-12-09, 2026-12-10)
+Finished: 3.1 and 3.1.1 released; the all-Spaces private writer dropped (swipes don't flash).
+In progress: s1 + s1b, PR #20 (spaces-s1 @ a801cda, CI green, 346 checks). The director, 2026-12-10: "dblchek and
+then merge". A Codex double check is running; on a clean result merge PR #20 and record the hash.
+Next: ship 3.1.2 (version bump, changelog) with the director's go; remove worktrees `../ascii-s1-fix` and
+`../ascii-sharks-wallpaper-s1b` when s1 closes (`git worktree remove`, never --force).
 
 <!-- Board: WORKBOARD.md on main ("Next fix update: Spaces and full-screen apps"). Rules in force: WORKBOARD.md
 "Project rules". History: docs/history/3.1-workboard.md. -->
