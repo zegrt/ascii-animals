@@ -286,6 +286,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     error, resumed on branch s1b, fast-forwarded onto spaces-s1; 344 checks, 5 new, each fails reverted). In review
     (one Codex reviewer). Noticed: a hidden Space showing a reused A/B file rewritten by two later scene changes
     matches by name, so a visit doesn't refresh it (s1's known limit; uncommon, not fixed).
+    Reviewed: review-s1b @ 30e516e, changes requested. Routes (the manager, one fix round): 1 a restore right after an
+    unlanded still set (quit or matching off within ~0.3 s of a swipe) sees the original, then the still lands: fix,
+    a restore covers any display with a still set not yet read back. 2 the late read-back mislogs after a swipe and
+    can recreate the log after uninstall: fix, drop it (the brief allows). 3 public reads have no Space identity, a
+    swipe during the restore wait can misjudge: note. Full-screen Spaces take the same route, untested: note.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
