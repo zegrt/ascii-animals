@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.2
+- **Easier on your disk.** With **Match the lock screen** on, the app shows a still picture of the scene as your desktop picture. It used to make a new still on every display wake, theme change or settings change, and macOS keeps a full-size copy of every desktop picture it has shown. Now a new still is made only when the scene itself changes: a different habitat or a different look.
+- **Every desktop catches up.** Switch to another desktop or a full-screen app, and if it still shows an older still, it gets the current one, with no new picture made.
+- **Your wallpaper comes back reliably.** Quitting, uninstalling or turning off **Match the lock screen** now puts your own wallpaper back even right after you swipe between desktops. A desktop that shows the same photo with a different crop keeps its own crop.
+
 ## 3.1.1
 - **An open menu no longer holds the wallpaper paused.** After an unlock, the wallpaper could stay paused for as long as the 🐟 menu was open; its 30-second check now runs while a menu is open too.
 - **Tracking down a rare pause after unlocking.** Sometimes the wallpaper stays paused for a while after you unlock, reading "Paused · Screen Locked". The app's log now notes each lock, unlock and display sleep and wake, so the next time it happens, **Report a Problem** shows why.
