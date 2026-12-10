@@ -53,3 +53,40 @@ Not run: the app (forbidden by the brief). The live check is the manager's.
   read (~0.3 s on macOS).
 - s1's known limit still holds: a hidden Space showing a reused A or B file whose recipe changed meanwhile matches the
   current recipe by name, so a Space change there does nothing while macOS may show its cached older picture.
+
+## Fix round
+
+Review `review-s1b` @ 30e516e, routes on main's board: finding 1 fix, 2 fix (drop the late read-back), 3 note (no
+change). Status: done with concerns (B5, below).
+
+- **1, a restore before a still lands.** The keeper keeps each still set that didn't read back at once
+  (`unlanded`, per display; cleared when a set reads back and by every restore). `restoreAll` (quit, matching off,
+  uninstall) treats such a display as one to restore: if it reads the person's picture that still covers, it sets
+  that picture again over the pending set and reads it back in the same ~1 s loop as the others. It never sets over
+  any other picture of the person's own. No new waits: one shared bound as before.
+- **2, the late read-back is gone.** `put` logs "not landed yet" and returns; no async work after a set, so nothing
+  logs after uninstall began. `DesktopImages.later` is removed (nothing else used it). The fake's own `later`,
+  `deferred` and `runLater` stay (B5 uses them).
+
+New checks (each fails on eba78e6, all variants):
+- B6 `wallpaperRestoreCoversStillNotLandedYet`: the reviewer's repro. Still r1 on Space 0, Space 1 in view, its
+  set lands after 0.3 s; restore before it lands (quit, matching off, uninstall), then the fake clock passes 1 s.
+  On eba78e6: "quit / matching off / uninstall: the still landed after the restore: Space 1 shows S-…-A.png".
+  Now: Space 1 shows the original; the restore waited within 1 s.
+- B7 `wallpaperStillSetReadsNothingBackLater`: after a late-landing set (and after `beginUninstall()`), no later
+  work is asked and nothing is logged. On eba78e6: "1 later read-backs asked, logged after the set: still on S
+  (first still) reads back a second later" (both).
+
+`swift build -c release`: Build complete. `swift run -c release OceanChecks`: 345 passed, 1 failed:
+`FAIL wallpaperStillSetNeverWaitsForLanding: no later read-back asked (0)`.
+
+### Noticed (fix round)
+
+- **B5 contradicts the option now chosen.** B5 asserts a later read-back is asked and logs "reads back" after
+  `runLater`; the brief's other option (drop it) is now the route, so B5 fails on that line. Not edited. Its intent
+  still holds and its earlier lines pass: a set never waits (0 pauses) and a late landing isn't logged as another
+  picture. The manager decides whether B5's last part is retired.
+- The fix assumes macOS applies two sets to the same display in call order (the restore, called later, wins over
+  the still still landing). The fake does; not verifiable without the real API.
+- If the person swipes between the still's set and a restore, the Space in view may show another own picture: the
+  restore then leaves it (finding 3's limit: no Space identity in public reads).

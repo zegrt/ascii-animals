@@ -227,8 +227,6 @@ public protocol DesktopImages: AnyObject {
     func remove(_ rendered: URL)
     /// Waits before reading again, for a change macOS lands later (about 0.3 s after the call). Blocks: restores only.
     func pause(_ seconds: TimeInterval)
-    /// Runs `work` on the main thread after `seconds`, without blocking (a still's late read-back for the log).
-    func later(_ seconds: TimeInterval, _ work: @escaping () -> Void)
 }
 
 public extension DesktopImages {
@@ -241,9 +239,6 @@ public extension DesktopImages {
     }
     func remove(_ rendered: URL) { try? FileManager.default.removeItem(at: rendered) }
     func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
-    func later(_ seconds: TimeInterval, _ work: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { work() }
-    }
 }
 
 /// One refresh's render (`WallpaperKeeper.stillToRender`): the app renders `recipe` into `rendering`, a temporary
@@ -328,6 +323,9 @@ public final class WallpaperKeeper {
     private var lastRequest = 0
     /// Uninstall began: from now on only restores run.
     private var uninstalling = false
+    /// Stills set on a display's Space in view that didn't read back at once: macOS may land them after a restore
+    /// reads the person's picture there, so a restore puts that picture back over them (`restoreAll`).
+    private var unlanded: [String: URL] = [:]
 
     public init(memory: WallpaperMemory, stillsFolder: URL, foreign: ForeignStills = ForeignStills(folder: URL(fileURLWithPath: "/nonexistent")),
                 desktop: DesktopImages, save: @escaping (WallpaperMemory) -> Void = { _ in },
@@ -438,8 +436,8 @@ public final class WallpaperKeeper {
 
     /// Sets the still on the display's Space in view; whether it reads back at once. Every attempt is logged with the
     /// display, the reason and what read back (a set can take effect although it threw or its read-back failed). It
-    /// never waits: a set macOS hasn't landed yet (about 0.3 s) is read again later for the log only, and nothing
-    /// depends on the result.
+    /// never waits and reads nothing back later: a set macOS hasn't landed yet (about 0.3 s) is logged as such and kept
+    /// in `unlanded`, so a restore before it lands still puts the person's picture back.
     @discardableResult
     private func put(_ still: URL, on display: String, reason: String) -> Bool {
         var threw: String = ""
@@ -449,21 +447,18 @@ public final class WallpaperKeeper {
             threw = ", the set threw (\(error))"   // it may have taken effect anyway: what reads back says
         }
         guard let now = desktop.current(on: display) else {
+            unlanded[display] = still
             log("still set on \(display) (\(reason))\(threw): could not read the wallpaper back")
             return false
         }
         if WallpaperMemory.same(now.url, still) {
+            unlanded[display] = nil
             log("still set on \(display) (\(reason))\(threw): reads back")
             return true
         }
-        // Not landed yet (macOS lands it about 0.3 s later): read again later for the log, never waiting here.
+        // Not landed yet (macOS lands it about 0.3 s later): never waiting here, nothing read back later.
+        unlanded[display] = still
         log("still set on \(display) (\(reason))\(threw): not landed yet")
-        desktop.later(WallpaperKeeper.landingWait) { [weak self] in
-            guard let self else { return }
-            let then: WallpaperEntry? = self.desktop.current(on: display)
-            let landed: Bool = then.map { WallpaperMemory.same($0.url, still) } ?? false
-            self.log("still on \(display) (\(reason)) \(landed ? "reads back" : then == nil ? "could not be read back" : "reads back another picture") a second later")
-        }
         return false
     }
 
@@ -508,12 +503,15 @@ public final class WallpaperKeeper {
     }
 
     /// Put the person's wallpaper back on each display's Space in view, wherever a still (ours, 3.0's or Sharks')
-    /// shows. Counts only what reads back: each display set is read again for up to `landingWait` (macOS lands a set
-    /// about 0.3 s after the call) before it counts as not restored. A Space not in view gets its own back on its next
-    /// visit (`reconcile`).
+    /// shows, or one of our stills was set and hasn't read back yet (`unlanded`: it may land after this reads the
+    /// person's picture, so that picture is set again over it). Counts only what reads back: each display set is read
+    /// again for up to `landingWait` (macOS lands a set about 0.3 s after the call) before it counts as not restored.
+    /// A Space not in view gets its own back on its next visit (`reconcile`).
     @discardableResult
     public func restoreAll() -> RestoreOutcome {
         planned = [:]   // a render on its way goes up only for a refresh after this
+        let pending: [String: URL] = unlanded
+        unlanded = [:]
         var failed: Set<String> = []
         var waiting: [(display: String, target: WallpaperEntry)] = []
         let displays: [String] = desktop.displays
@@ -526,7 +524,20 @@ public final class WallpaperKeeper {
                 }
                 continue
             }
-            if case .own = WallpaperMemory.showing(current, stillsFolder: stillsFolder, foreign: foreign) { continue }
+            if case .own = WallpaperMemory.showing(current, stillsFolder: stillsFolder, foreign: foreign) {
+                // A still set here that hasn't landed: set the person's picture it covers again, over it, only when
+                // that is what shows (never another picture over the person's own).
+                guard let still = pending[display],
+                      let under = memory.under(WallpaperKeeper.stillEntry(still), on: display, stillsFolder: stillsFolder, foreign: foreign),
+                      WallpaperMemory.same(under.url, current.url) else { continue }
+                do {
+                    try desktop.set(under, on: display)
+                } catch {
+                    log("restoring the wallpaper over a still not landed yet threw: \(error)")   // what reads back says
+                }
+                waiting.append((display: display, target: under))
+                continue
+            }
             guard let target = memory.under(current, on: display, stillsFolder: stillsFolder, foreign: foreign) else {
                 failed.insert(display)
                 log("no wallpaper known under a still")

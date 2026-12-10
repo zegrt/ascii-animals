@@ -1491,6 +1491,66 @@ func wallpaperKeeperChecks() {
         try expect(again == nil && c.sets == 0, "after landing: rendered \(again?.lastPathComponent ?? "nothing"), \(c.sets) sets")
     }
 
+    // B6 (s1b fix round, review finding 1). A restore right after a still set that hasn't landed yet: the person's
+    // picture goes back over it, so the still never ends up showing (quit, matching off, uninstall).
+    func restoreBeforeLanding(_ how: String) throws {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard refresh(k, c, on: "S", recipe: "r1") != nil else { throw CheckFailure(detail: "\(how): control: r1 rendered") }
+        c.desk.view(space: 1, on: "S")
+        c.desk.landsAfterSeconds["S"] = 0.3
+        c.sets = 0
+        _ = desktopEvent(.spaceChanged, k, c, on: "S", matching: true, recipe: "r1")
+        let before: WallpaperEntry = c.desk.picture(on: "S", space: 1)
+        try expect(c.sets == 1 && before == a, "\(how): control: \(c.sets) sets, Space 1 shows \(before.url.lastPathComponent) before landing")
+        switch how {
+        case "matching off": k.reconcile(matching: false)
+        case "uninstall":
+            k.beginUninstall()
+            k.restoreAll()
+        default: k.restoreAll()
+        }
+        let waited: TimeInterval = c.desk.waited
+        try expect(waited <= WallpaperKeeper.landingWait + 0.001, "\(how): the restore waited \(waited) s")
+        c.desk.pause(1.0)   // the fake clock passes the landing time
+        _ = c.desk.current(on: "S")   // a read shows what has landed
+        let shown: WallpaperEntry = c.desk.picture(on: "S", space: 1)
+        try expect(shown == a, "\(how): the still landed after the restore: Space 1 shows \(shown.url.lastPathComponent), lines \(c.lines)")
+    }
+    check("wallpaperRestoreCoversStillNotLandedYet") {
+        var failures: [String] = []
+        for how in ["quit", "matching off", "uninstall"] {
+            do { try restoreBeforeLanding(how) } catch { failures.append((error as? CheckFailure)?.detail ?? "\(error)") }
+        }
+        try expect(failures.isEmpty, failures.joined(separator: "; "))
+    }
+
+    // B7 (s1b fix round, review finding 2). A still's set reads nothing back later: no work after the set, no log line
+    // after it, also once uninstall began.
+    func nothingAfterSet(uninstall: Bool) throws {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        c.desk.landsAfterSeconds["S"] = 0.3
+        let k: WallpaperKeeper = c.keeper()
+        guard refresh(k, c, on: "S", recipe: "r1") != nil else { throw CheckFailure(detail: "control: r1 rendered") }
+        if uninstall { k.beginUninstall() }
+        let lines: Int = c.lines.count
+        let asked: Int = c.desk.deferred.count
+        c.desk.runLater()
+        c.desk.pause(1.0)
+        _ = c.desk.current(on: "S")
+        let after: [String] = Array(c.lines.suffix(c.lines.count - lines))
+        try expect(asked == 0 && after.isEmpty, "uninstall \(uninstall): \(asked) later read-backs asked, logged after the set: \(after)")
+    }
+    check("wallpaperStillSetReadsNothingBackLater") {
+        var failures: [String] = []
+        for uninstall in [false, true] {
+            do { try nothingAfterSet(uninstall: uninstall) } catch { failures.append((error as? CheckFailure)?.detail ?? "\(error)") }
+        }
+        try expect(failures.isEmpty, failures.joined(separator: "; "))
+    }
+
     // F5. The recipe keys only what changes the still's pixels, rendered as the wallpaper renders it (fixed seed).
     check("wallpaperRecipeKeysOnlyWhatDraws") {
         guard let device = MTLCreateSystemDefaultDevice() else { throw CheckFailure(detail: "no Metal device") }
