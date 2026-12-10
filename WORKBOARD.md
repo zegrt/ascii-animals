@@ -311,6 +311,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     person's picture back (new check B9 fails on a4d8538; 348 passed, 0 failed). Limits noted: a Space with the same
     photo and exactly our still's options; an option not reported. No third review: CI, then merge (the director's
     "then merge").
+    CI green on 4c66ea3. Merged 2026-12-10: PR #20, spaces-s1 @ 4c66ea3, merge 809ff2d (s1 and s1b closed). Next:
+    3.1.2 (version bump, changelog) on the director's go; remove the worktrees ../ascii-s1-fix and
+    ../ascii-sharks-wallpaper-s1b.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
