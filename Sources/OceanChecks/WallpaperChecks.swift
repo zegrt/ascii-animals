@@ -134,6 +134,18 @@ final class FakeDesktop: DesktopImages {
     var removeFails = false
     /// Listing a stills folder throws.
     var listFails = false
+    /// s1b, delayed landing: on these displays a set shows on read only from the Nth read after it (macOS lands a set
+    /// about 0.3 s after the call). Until then the Space shows what it showed.
+    var landsAfterReads: [String: Int] = [:]
+    /// s1b, delayed landing: on these displays a set shows only once this much (fake) time has passed in `pause`.
+    var landsAfterSeconds: [String: TimeInterval] = [:]
+    /// Sets not landed yet, by display: the Space, the picture, reads to go and the fake time it lands at.
+    private var landing: [String: (space: Int, entry: WallpaperEntry, reads: Int, at: TimeInterval)] = [:]
+    /// The fake time `pause` waited in all (never a real wait), and the number of pauses.
+    private(set) var waited: TimeInterval = 0
+    private(set) var pauses: Int = 0
+    /// Work `later` was asked to run, not run yet (`runLater` runs it).
+    private(set) var deferred: [(after: TimeInterval, work: () -> Void)] = []
 
     /// A display with `spaces` Spaces, each showing `picture`, the first in view.
     func attach(_ display: String, spaces count: Int = 1, showing picture: WallpaperEntry) {
@@ -155,11 +167,28 @@ final class FakeDesktop: DesktopImages {
     var displays: [String] { order.filter { attached.contains($0) } }
     func current(on display: String) -> WallpaperEntry? {
         guard attached.contains(display), !unreadable.contains(display), let s = inView[display] else { return nil }
+        if var l = landing[display] {
+            l.reads -= 1
+            if l.reads <= 0 && waited >= l.at {
+                spaces[display]![l.space] = l.entry
+                landing[display] = nil
+            } else {
+                landing[display] = l
+            }
+        }
         return spaces[display]?[s]
     }
     func set(_ entry: WallpaperEntry, on display: String) throws {
         guard attached.contains(display), !setFails.contains(display), let s = inView[display] else { throw Failure() }
-        if !setIgnored.contains(display) { spaces[display]![s] = entry }
+        if !setIgnored.contains(display) {
+            let reads: Int = landsAfterReads[display] ?? 0
+            let delay: TimeInterval = landsAfterSeconds[display] ?? 0
+            if reads > 0 || delay > 0 {
+                landing[display] = (space: s, entry: entry, reads: reads, at: waited + delay)
+            } else {
+                spaces[display]![s] = entry
+            }
+        }
         onSet?(display)
         if setThrowsAfter.contains(display) { throw Failure() }
     }
@@ -170,6 +199,21 @@ final class FakeDesktop: DesktopImages {
     func removeFile(_ url: URL) throws {
         if removeFails { throw Failure() }
         files.remove(url.standardizedFileURL)
+    }
+    /// Fake time: nothing really waits.
+    func pause(_ seconds: TimeInterval) {
+        waited += seconds
+        pauses += 1
+    }
+    func later(_ seconds: TimeInterval, _ work: @escaping () -> Void) { deferred.append((after: seconds, work: work)) }
+    /// Runs the deferred work, its delay passing in fake time first.
+    func runLater() {
+        let due: [(after: TimeInterval, work: () -> Void)] = deferred
+        deferred = []
+        for d in due {
+            waited += d.after
+            d.work()
+        }
     }
 }
 
@@ -971,6 +1015,8 @@ func wallpaperKeeperChecks() {
             try? desk.removeFile(rendered)
             contents[key(rendered)] = nil
         }
+        func pause(_ seconds: TimeInterval) { desk.pause(seconds) }
+        func later(_ seconds: TimeInterval, _ work: @escaping () -> Void) { desk.later(seconds, work) }
         /// What the file holds: the recipe of the render last moved (or written) there.
         func text(at url: URL) -> String? { contents[key(url)] }
         /// The app's render finished: its temporary file holds the recipe.
@@ -1326,6 +1372,123 @@ func wallpaperKeeperChecks() {
         refresh(k2, c2, on: "S", recipe: "r1")
         let ok: [String] = c2.lines.filter { $0.contains("still set") }
         try expect(ok.count == 1 && ok[0].contains("reads back"), "a set that read back: \(c2.lines)")
+    }
+
+    // MARK: s1b (briefs/s1b.md): the Space in view always matches; restores read back after macOS lands them
+
+    /// The app's response to a desktop event (`WallpaperEvent`), run on the fake: a reconcile, then a refresh to
+    /// `recipe` if the event refreshes. Returns whether a refresh ran and the file it rendered, if any.
+    func desktopEvent(_ event: WallpaperEvent, _ k: WallpaperKeeper, _ c: Counted, on display: String, matching: Bool,
+                      recipe: String) -> (refreshed: Bool, rendered: URL?) {
+        if event.reconciles { k.reconcile(matching: matching) }
+        guard event.refreshDelay(matching: matching) != nil else { return (refreshed: false, rendered: nil) }
+        return (refreshed: true, rendered: refresh(k, c, on: display, recipe: recipe))
+    }
+
+    // B1. A Space change onto a Space showing our older still: our file with the current recipe goes up, no render.
+    check("wallpaperSpaceChangeShowsCurrentRecipeWithoutRender") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        guard let old = refresh(k, c, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: r1 rendered") }
+        c.desk.view(space: 1, on: "S")
+        _ = desktopEvent(.spaceChanged, k, c, on: "S", matching: true, recipe: "r1")
+        guard let current = refresh(k, c, on: "S", recipe: "r2") else { throw CheckFailure(detail: "control: r2 rendered") }
+        try expect(WallpaperMemory.same(c.desk.picture(on: "S", space: 0).url, old), "control: the first Space shows the older still")
+        c.sets = 0
+        c.desk.view(space: 0, on: "S")   // back to the Space with the older still
+        let back: (refreshed: Bool, rendered: URL?) = desktopEvent(.spaceChanged, k, c, on: "S", matching: true, recipe: "r2")
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(back.refreshed && back.rendered == nil && c.sets == 1 && WallpaperMemory.same(shown, current),
+                   "the Space change: refreshed \(back.refreshed), rendered \(back.rendered?.lastPathComponent ?? "nothing"), \(c.sets) sets, shows \(shown.lastPathComponent)")
+        // A wake refreshes nothing (its behaviour is unchanged).
+        c.desk.view(space: 1, on: "S")
+        let wake: (refreshed: Bool, rendered: URL?) = desktopEvent(.wake, k, c, on: "S", matching: true, recipe: "r3")
+        try expect(!wake.refreshed, "a wake refreshed the still")
+    }
+
+    // B2. A Space change onto a Space already showing the current recipe does nothing: no render, no set, no log line.
+    check("wallpaperSpaceChangeOntoCurrentDoesNothing") {
+        let c = Counted(stills)
+        c.desk.attach("S", spaces: 2, showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c, on: "S", recipe: "r1")
+        c.desk.view(space: 1, on: "S")
+        let there: (refreshed: Bool, rendered: URL?) = desktopEvent(.spaceChanged, k, c, on: "S", matching: true, recipe: "r1")
+        try expect(there.refreshed, "a Space change with matching on didn't refresh")
+        c.sets = 0
+        let lines: Int = c.lines.count
+        let memory: WallpaperMemory = k.memory
+        c.desk.view(space: 0, on: "S")
+        let back: (refreshed: Bool, rendered: URL?) = desktopEvent(.spaceChanged, k, c, on: "S", matching: true, recipe: "r1")
+        try expect(back.rendered == nil && c.sets == 0 && c.lines.count == lines && k.memory == memory,
+                   "a Space showing the current recipe: rendered \(back.rendered?.lastPathComponent ?? "nothing"), \(c.sets) sets, lines \(c.lines.suffix(c.lines.count - lines))")
+        // Matching off: a Space change refreshes nothing and the still in view comes down.
+        let off: (refreshed: Bool, rendered: URL?) = desktopEvent(.spaceChanged, k, c, on: "S", matching: false, recipe: "r2")
+        let shown: WallpaperEntry = c.desk.picture(on: "S", space: 0)
+        try expect(!off.refreshed && shown == a, "matching off: refreshed \(off.refreshed), shows \(shown.url.lastPathComponent)")
+    }
+
+    // B3. A restore macOS lands late (0.3 s, or a few reads) counts as restored; displays are read back together.
+    check("wallpaperRestoreLandingLateCountsAsRestored") {
+        for mode in ["seconds", "reads"] {
+            let c = Counted(stills)
+            c.desk.attach("S", showing: a)
+            c.desk.attach("T", showing: b)
+            let k: WallpaperKeeper = c.keeper()
+            refresh(k, c, on: "S", recipe: "r1")
+            refresh(k, c, on: "T", recipe: "r1")
+            for d in ["S", "T"] {
+                if mode == "seconds" { c.desk.landsAfterSeconds[d] = 0.3 } else { c.desk.landsAfterReads[d] = 4 }
+            }
+            let out: RestoreOutcome = k.restoreAll()
+            let s: WallpaperEntry = c.desk.picture(on: "S", space: 0)
+            let t: WallpaperEntry = c.desk.picture(on: "T", space: 0)
+            try expect(out.restored == ["S", "T"] && out.failed.isEmpty && s == a && t == b,
+                       "\(mode): restored \(out.restored), failed \(out.failed), lines \(c.lines)")
+            try expect(c.desk.waited <= WallpaperKeeper.landingWait + 0.001, "\(mode): the restore waited \(c.desk.waited) s")
+            try expect(!c.lines.contains { $0.contains("did not read back") }, "\(mode): logged as not restored: \(c.lines)")
+        }
+    }
+
+    // B4. A restore that never lands still counts as not restored, after about a second at most.
+    check("wallpaperRestoreNeverLandingCountsAsNotRestored") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        let k: WallpaperKeeper = c.keeper()
+        refresh(k, c, on: "S", recipe: "r1")
+        c.desk.setIgnored.insert("S")
+        let out: RestoreOutcome = k.restoreAll()
+        try expect(out.failed == ["S"] && out.restored.isEmpty, "never landed: restored \(out.restored), failed \(out.failed)")
+        let waited: TimeInterval = c.desk.waited
+        try expect(waited >= 0.9 && waited <= 1.05, "it read back for \(waited) s before giving up, not about a second")
+        try expect(c.lines.contains { $0.contains("did not read back") }, "not logged: \(c.lines)")
+        // Nothing to restore: no wait at all.
+        let idle = Counted(stills)
+        idle.desk.attach("S", showing: a)
+        let ki: WallpaperKeeper = idle.keeper()
+        let none: RestoreOutcome = ki.restoreAll()
+        try expect(none == RestoreOutcome() && idle.desk.pauses == 0, "nothing to restore waited \(idle.desk.pauses) times")
+    }
+
+    // B5. A still's set never waits: a set macOS lands late is logged as not landed yet, and read back later for the log.
+    check("wallpaperStillSetNeverWaitsForLanding") {
+        let c = Counted(stills)
+        c.desk.attach("S", showing: a)
+        c.desk.landsAfterSeconds["S"] = 0.3
+        let k: WallpaperKeeper = c.keeper()
+        guard let still = refresh(k, c, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: rendered") }
+        try expect(c.desk.pauses == 0 && c.desk.waited == 0, "the set waited: \(c.desk.pauses) pauses")
+        try expect(!c.lines.contains { $0.contains("another picture") }, "a set not landed yet logged as another picture: \(c.lines)")
+        try expect(c.desk.deferred.count == 1, "no later read-back asked (\(c.desk.deferred.count))")
+        c.desk.runLater()
+        let shown: URL = c.desk.picture(on: "S", space: 0).url
+        try expect(WallpaperMemory.same(shown, still) && c.lines.last?.contains("reads back") == true && c.lines.last?.contains("S") == true,
+                   "the later read-back: shows \(shown.lastPathComponent), last line \(c.lines.last ?? "-")")
+        // Landed: an unchanged scene does nothing.
+        c.sets = 0
+        let again: URL? = refresh(k, c, on: "S", recipe: "r1")
+        try expect(again == nil && c.sets == 0, "after landing: rendered \(again?.lastPathComponent ?? "nothing"), \(c.sets) sets")
     }
 
     // F5. The recipe keys only what changes the still's pixels, rendered as the wallpaper renders it (fixed seed).

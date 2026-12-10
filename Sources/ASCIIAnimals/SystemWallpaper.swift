@@ -112,7 +112,8 @@ final class SystemWallpaper {
         keeper.commit(request)
     }
 
-    /// Put each display's own wallpaper back on its Space in view, wherever a still shows. Only what reads back counts.
+    /// Put each display's own wallpaper back on its Space in view, wherever a still shows. Only what reads back counts,
+    /// within about a second (`WallpaperKeeper.landingWait`): it blocks the main thread that long at most.
     @discardableResult
     func restoreAll() -> RestoreOutcome {
         pending?.cancel()

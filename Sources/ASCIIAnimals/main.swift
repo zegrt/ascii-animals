@@ -66,9 +66,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.refreshSystemWallpaper()
             })
             let ws = NSWorkspace.shared.notificationCenter
-            for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification] {
-                observers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    self?.reconcileWallpaper()
+            let events: [(name: Notification.Name, event: WallpaperEvent)] = [
+                (name: NSWorkspace.activeSpaceDidChangeNotification, event: .spaceChanged),
+                (name: NSWorkspace.didWakeNotification, event: .wake),
+            ]
+            for e in events {
+                observers.append(ws.addObserver(forName: e.name, object: nil, queue: .main) { [weak self] _ in
+                    self?.wallpaperEvent(e.event)
                 })
             }
             observers.append(nc.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -202,6 +206,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func reconcileWallpaper() {
         guard !isUninstalling else { return }
         wallpaper?.reconcile(matching: store.settings.matchSystemWallpaper)
+    }
+
+    /// A Space change or a wake (`WallpaperEvent`): matching off, a still in view comes down; matching on, a Space
+    /// change gets the Space now in view the current still (s1's refresh, debounced).
+    func wallpaperEvent(_ event: WallpaperEvent) {
+        if event.reconciles { reconcileWallpaper() }
+        if let delay = event.refreshDelay(matching: store.settings.matchSystemWallpaper) { refreshSystemWallpaper(delay: delay) }
     }
 
     func refreshSystemWallpaper(delay: TimeInterval = 2) {
