@@ -306,7 +306,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     during landing, no render or file: note. 4 a Space with a different original photo renders its own still on
     visit (s1b's planned fallback, one file per original): note. The director, 2026-12-10: "Fix crop first" (a
     second fix round). Fixed by the manager: spaces-s1 @ a4d8538 (`sameLook` guards that set; new check B8 fails on
-    a801cda; 347 passed, 0 failed). Next: one Codex recheck of that fix, CI, then merge.
+    a801cda; 347 passed, 0 failed). Recheck (Codex, a4d8538): "fix needs change": a read caught mid-landing (photo
+    before, options after) skipped the restore and left the still up. Fixed by the manager: such a read gets the
+    person's picture back (new check B9 fails on a4d8538; 348 passed, 0 failed). Limits noted: a Space with the same
+    photo and exactly our still's options; an option not reported. No third review: CI, then merge (the director's
+    "then merge").
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
