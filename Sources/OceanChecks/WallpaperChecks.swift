@@ -165,8 +165,12 @@ final class FakeDesktop: DesktopImages {
     func exists(_ url: URL) -> Bool { files.contains(url.standardizedFileURL) }
 
     var displays: [String] { order.filter { attached.contains($0) } }
+    /// Double check recheck: the next read on these displays returns this instead (a read caught mid-landing: the
+    /// photo read before a set landed, its options after), once.
+    var tornRead: [String: WallpaperEntry] = [:]
     func current(on display: String) -> WallpaperEntry? {
         guard attached.contains(display), !unreadable.contains(display), let s = inView[display] else { return nil }
+        if let torn = tornRead.removeValue(forKey: display) { return torn }
         if var l = landing[display] {
             l.reads -= 1
             if l.reads <= 0 && waited >= l.at {
@@ -1550,6 +1554,37 @@ func wallpaperKeeperChecks() {
         _ = c.desk.current(on: "S")
         let shown: WallpaperEntry = c.desk.picture(on: "S", space: 1)
         try expect(shown == cropped, "Space 2's crop changed: scaling \(String(describing: shown.scaling)), clipping \(String(describing: shown.allowClipping))")
+    }
+
+    // B9 (the recheck of B8's fix). A read caught mid-landing (the person's photo with our still's options) still gets
+    // the person's picture set again over the still: B8's crop guard never leaves a still up after a restore.
+    func restoreOverTornRead(_ how: String) throws {
+        let c = Counted(stills)
+        let fit = WallpaperEntry(url: a.url, scaling: 1, allowClipping: false, fillColor: [1, 1, 1, 1])
+        c.desk.attach("S", showing: fit)
+        c.desk.landsAfterSeconds["S"] = 0.3
+        let k: WallpaperKeeper = c.keeper()
+        guard let still = refresh(k, c, on: "S", recipe: "r1") else { throw CheckFailure(detail: "\(how): control: r1 rendered") }
+        let look: WallpaperEntry = WallpaperKeeper.stillEntry(still)
+        c.desk.tornRead["S"] = WallpaperEntry(url: fit.url, scaling: look.scaling, allowClipping: look.allowClipping, fillColor: look.fillColor)
+        switch how {
+        case "matching off": k.reconcile(matching: false)
+        case "uninstall":
+            k.beginUninstall()
+            k.restoreAll()
+        default: k.restoreAll()
+        }
+        c.desk.pause(1.0)
+        _ = c.desk.current(on: "S")
+        let shown: WallpaperEntry = c.desk.picture(on: "S", space: 0)
+        try expect(shown == fit, "\(how): after a mid-landing read the still stayed: shows \(shown.url.lastPathComponent)")
+    }
+    check("wallpaperRestoreCoversTornReadMidLanding") {
+        var failures: [String] = []
+        for how in ["quit", "matching off", "uninstall"] {
+            do { try restoreOverTornRead(how) } catch { failures.append((error as? CheckFailure)?.detail ?? "\(error)") }
+        }
+        try expect(failures.isEmpty, failures.joined(separator: "; "))
     }
 
     // B7 (s1b fix round, review finding 2). A still's set reads nothing back later: no work after the set, no log line

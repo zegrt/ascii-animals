@@ -98,3 +98,11 @@ same photo with another crop got the first Space's crop. Fixed by the manager: `
 no known difference in scaling, clipping or fill colour) guards that set. New check B8
 `wallpaperRestoreKeepsAnotherSpacesCrop` fails on a801cda and passes now. `swift run -c release OceanChecks`: 347
 passed, 0 failed. Findings 2 to 4: noted on the board, not fixed.
+
+Recheck of that fix (Codex): a read caught mid-landing (the photo read before the still landed, its options after;
+the two are read apart) has our still's options, so the crop guard skipped the restore and the still stayed up. Fixed
+by the manager: a read with our still's options over the person's photo counts as mid-landing and gets the person's
+picture back. New check B9 `wallpaperRestoreCoversTornReadMidLanding` (fake `tornRead`) fails on a4d8538 in all
+three paths (quit, matching off, uninstall) and passes now: 348 passed, 0 failed. Left as limits: another Space whose
+same photo has exactly our still's options (fill screen, black fill) still gets the first Space's crop; an option
+macOS doesn't report counts as no difference.

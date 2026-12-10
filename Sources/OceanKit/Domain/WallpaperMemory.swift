@@ -538,10 +538,16 @@ public final class WallpaperKeeper {
             }
             if case .own = WallpaperMemory.showing(current, stillsFolder: stillsFolder, foreign: foreign) {
                 // A still set here that hasn't landed: set the person's picture it covers again, over it, only when
-                // that is what shows, shown the same way (never another picture or crop over the person's own).
-                guard let still = pending[display],
-                      let under = memory.under(WallpaperKeeper.stillEntry(still), on: display, stillsFolder: stillsFolder, foreign: foreign),
-                      WallpaperMemory.sameLook(under, current) else { continue }
+                // that is what shows, shown the same way (never another picture or crop over the person's own). A read
+                // with our still's options may be caught mid-landing (the photo and its options are read apart): it
+                // gets the person's picture too, so a still never stays up after a restore.
+                guard let still = pending[display] else { continue }
+                let look: WallpaperEntry = WallpaperKeeper.stillEntry(still)
+                let midLanding = WallpaperEntry(url: current.url, scaling: look.scaling, allowClipping: look.allowClipping, fillColor: look.fillColor)
+                guard let under = memory.under(look, on: display, stillsFolder: stillsFolder, foreign: foreign),
+                      WallpaperMemory.sameLook(under, current)
+                          || (WallpaperMemory.same(under.url, current.url) && WallpaperMemory.sameLook(midLanding, current))
+                else { continue }
                 do {
                     try desktop.set(under, on: display)
                 } catch {
