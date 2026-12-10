@@ -16,6 +16,8 @@ public struct RenderError: Error, CustomStringConvertible {
 public final class OceanRenderer {
     public let device: MTLDevice
     public let queue: MTLCommandQueue
+    /// Checks only: the render pass with this label gets no encoder, as when `makeRenderCommandEncoder` returns nil.
+    public var droppedPassForChecks: String?
     let wakePipe: MTLRenderPipelineState
     let cellsPipe: MTLRenderPipelineState
     let composePipe: MTLRenderPipelineState
@@ -107,6 +109,11 @@ public final class ViewportRenderer {
     /// logged once and frames draw without a ground until the next resize.
     private var groundTextures: [MTLTexture] = []
     private var groundTexturesFailed = false
+    /// A resource this viewport needed failed since it was made (the canvas textures, its ground or its glyph atlas),
+    /// or a render pass got no encoder, so at least one frame drew less than the habitat (black, no ground, the
+    /// Ocean's glyphs, a missing wake or picture). Never reset by a resize: the system wallpaper's still is not
+    /// committed (`StillRenderer.render(failIfDegraded:)` throws). Only that path reads it.
+    public private(set) var degraded = false
     /// Ground uploads since this viewport was made: one per frame whose paint wrote a ground and whose ground textures exist, none otherwise.
     public private(set) var groundUploads = 0
     /// What this viewport has already drawn of its world: steps run through
@@ -177,7 +184,10 @@ public final class ViewportRenderer {
         d.colorAttachments[0].texture = target
         d.colorAttachments[0].loadAction = .dontCare
         d.colorAttachments[0].storeAction = .store
-        guard let enc = cb.makeRenderCommandEncoder(descriptor: d) else { return }
+        guard r.droppedPassForChecks != label, let enc = cb.makeRenderCommandEncoder(descriptor: d) else {
+            degraded = true   // the pass didn't draw
+            return
+        }
         enc.label = label
         enc.setRenderPipelineState(pipe)
         body(enc)
@@ -236,6 +246,7 @@ public final class ViewportRenderer {
                 }
                 overlayUploaded = [Bool](repeating: false, count: ViewportRenderer.inFlight)
             } catch {
+                degraded = true
                 clear(target, cb)
                 return
             }
@@ -259,6 +270,7 @@ public final class ViewportRenderer {
                     }
                 } catch {
                     groundTexturesFailed = true
+                    degraded = true
                     renderLog.error("canvas ground textures failed (\(String(describing: error), privacy: .public)); drawing without a ground")
                 }
             }
@@ -281,6 +293,7 @@ public final class ViewportRenderer {
                 canvasAtlas = try GlyphAtlas.make(device: r.device, cell: grid.cell, scale: scale, middle: .canvas)
             } catch {
                 canvasAtlasFailed = true
+                degraded = true
                 renderLog.error("canvas glyph atlas failed (\(String(describing: error), privacy: .public)); drawing with the Ocean's")
             }
         }
@@ -304,7 +317,10 @@ public final class ViewportRenderer {
         d.colorAttachments[0].loadAction = .clear
         d.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         d.colorAttachments[0].storeAction = .store
-        guard let enc = cb.makeRenderCommandEncoder(descriptor: d) else { return }
+        guard r.droppedPassForChecks != "clear", let enc = cb.makeRenderCommandEncoder(descriptor: d) else {
+            degraded = true   // the frame isn't even black
+            return
+        }
         enc.label = "clear"
         enc.endEncoding()
     }
