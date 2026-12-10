@@ -1471,7 +1471,9 @@ func wallpaperKeeperChecks() {
         try expect(none == RestoreOutcome() && idle.desk.pauses == 0, "nothing to restore waited \(idle.desk.pauses) times")
     }
 
-    // B5. A still's set never waits: a set macOS lands late is logged as not landed yet, and read back later for the log.
+    // B5. A still's set never waits: a set macOS lands late is logged as not landed yet, never as another picture.
+    // (Its later read-back lines were retired with the read-back itself: review-s1b finding 2, the director's "ok",
+    // 2026-12-10; B7 checks no read-back happens.)
     check("wallpaperStillSetNeverWaitsForLanding") {
         let c = Counted(stills)
         c.desk.attach("S", showing: a)
@@ -1480,11 +1482,10 @@ func wallpaperKeeperChecks() {
         guard let still = refresh(k, c, on: "S", recipe: "r1") else { throw CheckFailure(detail: "control: rendered") }
         try expect(c.desk.pauses == 0 && c.desk.waited == 0, "the set waited: \(c.desk.pauses) pauses")
         try expect(!c.lines.contains { $0.contains("another picture") }, "a set not landed yet logged as another picture: \(c.lines)")
-        try expect(c.desk.deferred.count == 1, "no later read-back asked (\(c.desk.deferred.count))")
-        c.desk.runLater()
+        c.desk.pause(1.0)   // the fake clock passes the landing time
+        _ = c.desk.current(on: "S")   // a read shows what has landed
         let shown: URL = c.desk.picture(on: "S", space: 0).url
-        try expect(WallpaperMemory.same(shown, still) && c.lines.last?.contains("reads back") == true && c.lines.last?.contains("S") == true,
-                   "the later read-back: shows \(shown.lastPathComponent), last line \(c.lines.last ?? "-")")
+        try expect(WallpaperMemory.same(shown, still), "after landing: shows \(shown.lastPathComponent)")
         // Landed: an unchanged scene does nothing.
         c.sets = 0
         let again: URL? = refresh(k, c, on: "S", recipe: "r1")
