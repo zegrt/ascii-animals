@@ -348,7 +348,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     reads as a dotted line of light along each break; very dark between waves (builder's Noticed 3); on the
     director's desk the monitor's overhangs past the laptop get beach wedges at its bottom corners (Noticed 1, looks
     wrong; recommend the whole monitor be sea). No review: a sketch for the director's eye, no app code.
-    Next: the director plays with it.
+    The director: "nipe doesnt look or feel right the water stuff". The manager's diagnosis (agreed: "yeah i hope
+    so"): no body to the water, waves as thin lines not foam masses, glow as pinpricks not light, stiff motion, a
+    straight shore; the water is the hero here and needs its own look.
+  - beach1b, reference then three still studies of the water (`briefs/beach1b.md`: A foam as mass, B plus a flow
+    field, C plus light falloff): building (the beach1 builder, new run, branch beach-sketch).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
