@@ -13,6 +13,11 @@ director agreed with ("yeah i hope so"):
 3. The glow doesn't read as light: tiny `. · :` dots are pinpricks at our cell size; light needs mass and falloff.
 4. The motion is stiff: a line slides; no turbulence, no foam swirling or streaking back with the backwash, no flow.
 5. The shoreline is too straight: real beaches have cusps (scallops), which make the swash read.
+6. (The director, later: "it also felt stop motion and not smooth enough even at 60 fps".) Likely cause: everything
+   snaps to the 13 x 19 pt cells and the crests move slowly (22 to 46 pt/s), so a line jumps a whole row about every
+   half second; the 8 Hz sparkle re-roll adds a flicker. The sharks move smoothly on the same grid because edge cells
+   take their brightness from how much of the cell the body covers (five samples a cell), so motion shows as
+   brightness sliding between cells. Measure first (how often a crest changes row, what flickers), then fix the cause.
 Underneath: in our other habitats the material is mostly invisible and only traces show; here the water is the hero,
 so it needs a look of its own.
 
@@ -34,12 +39,16 @@ so it needs a look of its own.
      that moves the foam and glow, so the lace swirls and the backwash pulls streaks seaward.
    - **C, A plus light:** the glow with a falloff around its bright core (dimmer tinted cells and lighter glyphs
      spreading out), so it reads as light, not dots.
-4. Each study is also live in the sketch behind a switch (`?study=a|b|c`, and a chip in the panel), so the director
+4. **Smooth motion, in every study:** no visible stepping or stop-motion at 60, 30 or 15 fps. Moving things fade in
+   and out across cells by coverage (as the sharks' edges do) instead of jumping a row; sparkle may twinkle but must
+   not make the whole wave flicker. Say what you measured before and after.
+5. Each study is also live in the sketch behind a switch (`?study=a|b|c`, and a chip in the panel), so the director
    can watch the one he likes in motion. The old stage 1 look stays reachable as `?study=0`.
 
 ## Checks
 - Look at each still yourself at full size and at a phone-ish small size, and in greyscale (`look.viewing-size`);
   say which you looked at.
+- Watch each study in motion at 60 and 15 fps (a recording or frame sequence) and say whether anything steps.
 - The rest of the screen stays calm; the cost stays small (note frame time at 2560 x 1440 for B, the flow study).
 
 ## Rules

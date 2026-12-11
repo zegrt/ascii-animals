@@ -352,7 +352,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     so"): no body to the water, waves as thin lines not foam masses, glow as pinpricks not light, stiff motion, a
     straight shore; the water is the hero here and needs its own look.
   - beach1b, reference then three still studies of the water (`briefs/beach1b.md`: A foam as mass, B plus a flow
-    field, C plus light falloff): building (the beach1 builder, new run, branch beach-sketch).
+    field, C plus light falloff): building (the beach1 builder, new run, branch beach-sketch). Added before
+    dispatch, the director: "it also felt stop motion and not smooth enough even at 60 fps" (cause to measure:
+    cell-snapped crests and the 8 Hz re-roll; fix by coverage like the sharks' edges).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
