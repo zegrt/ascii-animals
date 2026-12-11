@@ -366,7 +366,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     a 30 m view, crabs at 2 m); the water drawn like a trace; the pointer drawn as a paintbrush; the whole place
     before the core look. Decision: the close camera (about 2 m across a laptop), one small motion test first.
   - beach1c, one motion test of a wave cycle at the 2 m and 5 m cameras, with the pointer, clips at full speed
-    (`briefs/beach1c.md`): building (the same builder, new run).
+    (`briefs/beach1c.md`): building (the same builder, new run). Correction (the director: "buld from scratch with
+    the fluid sim shit in already"): brief rewritten (a shallow-water sim with foam and glow as dye carried by the
+    flow, GPU if possible, nothing reused from beach.html); the builder's run restarted on it.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).

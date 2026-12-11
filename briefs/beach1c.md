@@ -1,4 +1,7 @@
-# Brief beach1c: one motion test of the water at the close camera
+# Brief beach1c: one motion test of the water at the close camera, from scratch, on a fluid sim
+
+Rewritten 2026-12-11 (the director: "buld from scratch with the fluid sim shit in already"): this replaces the
+first version of this brief. Nothing from `beach.html` is reused.
 
 Size: Design
 Board commit: the commit that adds this brief (main)
@@ -26,16 +29,26 @@ Two rounds on the water failed ("still needs work"; the pointer: "atrocious"). T
 2. **The scale sheet.** At the 2 m camera a 1800 pt wide laptop screen shows 2 m of beach (900 pt a metre); at the
    5 m camera, 5 m (360 pt a metre). Every size and speed in the test comes from real metres and seconds through that
    one number. Put the sheet at the top of the test file.
-3. **The test:** `Tools/beach-sketch/swash-test.html`, its own small file (reuse what works: coverage smoothing, the
-   ballistic run-up, the glow field, the flow field). One 1800 x 1169 screen, Dark, no panel. Sea comes in from the
+3. **A real fluid sim at the core, from the first line.** Built from scratch, no code from `beach.html`.
+   - The water is simulated, not scripted: a depth-averaged **shallow-water** sim (water height plus velocity on a
+     grid), so a sheet runs up the sloping sand, thins, stops and drains back by itself, and dry sand is simply
+     height zero. Waves are fed in at the top edge as pulses of water, each different.
+   - **Foam and glow are dye carried by the flow,** the way the well-known WebGL fluid demo carries its colour
+     (paveldogreat.github.io/WebGL-Fluid-Simulation, Stable Fluids, GPU Gems ch. 38), with vorticity confinement so
+     it swirls and laces. Glow is made where the water is stirred (fast flow, the front, the pointer) and fades fast.
+   - Run it on the GPU (WebGL2) if you can, since the app would run it as a Metal pass; the sim grid is finer than the
+     cells and independent of them, and the cells sample it by coverage so nothing steps.
+   - If shallow water won't behave, fall back to incompressible Stable Fluids with a scripted water edge, and say so.
+4. **The test:** `Tools/beach-sketch/swash-test.html`, its own new file. One 1800 x 1169 screen, Dark, no panel. Sea comes in from the
    top, sand below. A loop of single wave cycles, each different: a foam sheet arrives, slides up the sand, slows,
    stops, slides back, its lace drains, the wet sand darkens. The glow lives in the moving water: brightest along the
    front, sparkling while it moves, going dark as it stops. Between waves: dark wet sand, a few sparkles, calm.
    A switch `?camera=2|5` sets the camera; nothing else differs.
-4. **The pointer:** a finger through water. In a moving sheet: a small V wake opening behind it, with sparkles that
-   die in a fraction of a second. On wet sand: a few brief sparkles at most. On dry sand: nothing. Never a stroke of
+5. **The pointer:** a finger through water, put into the sim as a small moving obstacle or push, so its wake comes
+   from the fluid. In a moving sheet: a small V wake opening behind it, with sparkles that die in a fraction of a
+   second. On wet sand: a few brief sparkles at most. On dry sand: nothing. Never a stroke of
    light. Ordinary mouse moves between waves should barely show.
-5. **The clips:** two recordings at full speed, 25 to 30 s each, one per camera, 1800 x 1169, with a scripted pointer
+6. **The clips:** two recordings at full speed, 25 to 30 s each, one per camera, 1800 x 1169, with a scripted pointer
    path that crosses a sheet at least once and wet sand between waves. mp4 under about 10 MB each in
    `Tools/beach-sketch/clips/`. Say the real frame rate of the capture.
 
