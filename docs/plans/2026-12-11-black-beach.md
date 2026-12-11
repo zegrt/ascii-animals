@@ -131,3 +131,28 @@ A live web sketch, like the Meadow's: the shore, waves and glow first, then one 
 the next. Real-world facts used above (plankton flashing on disturbance, ghost crab gait and foraging, hatchlings
 heading for the bright horizon) get checked against sources first, and the numbers come from the sketch, judged by
 eye.
+
+## Fact check (2026-12-11, one research agent; figures from search results, papers not read in full)
+
+- **Plankton glow: true.** Shear from waves, swimmers or a hand sets it off. One cell's flash starts within about
+  15 ms and lasts about 0.1 s; a cell can flash only 1 to 4 times, then needs hours to recharge. A glow that lasts is
+  many cells firing in turn. So: sparkles should be quicker than the concept says (0.1 to 0.3 s each), a stirred
+  patch should glow while it's being stirred and fade within seconds, and a patch stirred hard may stay dimmer for a
+  while afterwards. Colour: blue, peak about 472 to 475 nm, bluer than our default cyan wake colour.
+  (Latz lab, UCSD; PMC2225891; PMC5029497.)
+- **Footprints sparkling on wet sand:** widely reported, no study; one observer says the sand goes dark again when
+  the foot lifts. Treat it as the same short flash.
+- **Wave run-up: true.** The ballistic swash model is the standard one (Shen & Meyer 1963; Hughes & Baldock 2004).
+  The run-up is faster and shorter than the backwash. Bigger sets come from wave groups, roughly every 20 s to 4 min.
+- **Ghost crabs: mostly true.** Nocturnal, pale, burrows from the high-tide line up, forage in the swash (68 % of
+  their diet on two Florida beaches), hear and feel vibration, stalked eyes. Shell about 5 cm. Top speed about
+  2.1 m/s, sideways. Dash-then-freeze is not sourced: keep it as our design choice, not a fact.
+- **A ray lighting up the water:** not sourced for rays specifically; it follows from the same mechanism as fish
+  trails, which are documented.
+- **Hatchlings: partly true.** Mostly at night, often in groups, crawl a few metres a minute; they head for the
+  lower, open horizon (the sea), not strictly the brightest. Ghost crabs do prey on them: leave that out.
+
+What changes in the concept: shorter sparkles, glow that lasts only while stirred, a bluer default glow (to judge
+by eye against the Wake colour), sets from irregular wave groups, crab dashes judged by eye (real speed would cross
+a laptop screen in about a second at our drawing scale). Suggestion, not in the concept yet: spent plankton, so a
+path you stir again and again glows less until it recovers.
