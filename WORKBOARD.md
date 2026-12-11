@@ -388,6 +388,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     at a clear angle peeling, the drain leaves fingers and patches; the lit sea's leading edge can still read as one
     clean slanted edge before the foam reaches it; unbroken waves stay dark. Concerns: the clip's pointer crosses
     a film, not an arriving sheet; camera 5 shows the skew as a bow. Shown to the director.
+    The director: "mm the backwash isnt visible now".
+  - beach1e, the backwash shows again and every wave shows coming in (`briefs/beach1e.md`): building (the same
+    builder, new run). The director: "ok" to both fixes in one brief (lace that slides back, glow at the slower
+    pace, a wet sheen; a ragged edge, a faint glow on unbroken waves).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
