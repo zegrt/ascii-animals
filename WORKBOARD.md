@@ -316,6 +316,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     removed. 3.1.2: the director's "ok" to the changelog draft, 2026-12-10: version 3.1.2 (build 11), CHANGELOG,
     README links; 348 passed. CI on 9b7a7fe cancelled five times (GitHub had no macOS runner), passed on the
     sixth (2026-12-11). Released 2026-12-11: tag v3.1.2 on 9b7a7fe, release workflow green, DMG and zip up.
+    After the update the director saw the old wallpaper when swiping up from a full-screen app: matching was off,
+    from their "Restore Original Wallpaper" click on 2026-12-10 (that item also stops matching). Back on: "it works
+    now". Noticed (suggestion, not approved): say in the menu that Restore Original Wallpaper stops matching, for 3.2.
+    Open with the director: two memory notes (3.1.2 status; live checks a minute or two at most), no answer yet.
   - All-Spaces writer: dropped (the manager's step back: swipes don't flash; it would only fix thumbnails of desktops
     not visited since a change).
   - All-Spaces design: Codex double check says redesign (scope of a private write incl. "Show on all Spaces",
