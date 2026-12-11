@@ -375,6 +375,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     not play the clips in real time. The manager's look (frames every 1.5 s): the water now behaves like water
     (lobed fronts, drain fingers, lace); the moving front is a uniform band of tiles 4 to 6 rows deep; everything
     is dim and sand and sea barely differ. Shown to the director (clips and live page).
+    The director: "rest looks good but the water wave coming in looks like a line in both sizes"; "ok" to the
+    manager's fix (waves at an angle and in pieces, foam by how hard it breaks, variety in the band) and to the
+    2 m camera.
+  - beach1d, the incoming wave stops being a line (`briefs/beach1d.md`): building (the same builder, new run).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
