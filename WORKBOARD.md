@@ -333,7 +333,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
 - New habitats (the director, 2026-12-11: "do it one at a time and think properly about the fundementals"; shortlist:
   murmuration, tide pool, jellyfish, penguins, koi, coral reef, black beach). Fundamentals written:
   `docs/plans/2026-12-11-habitat-fundamentals.md`. First, the black beach, in words:
-  `docs/plans/2026-12-11-black-beach.md`, waiting on the director. No sketch or build until go.
+  `docs/plans/2026-12-11-black-beach.md`. The director: "ok" (2026-12-11), asked whether it needs a fluid sim
+  (the manager: no; a ballistic run-up per column, a glow field like the wake, cell ripples at most). Rows:
+  - beach1, the sketch's stage 1, shore, waves and glow (`briefs/beach1.md`): building (one Claude builder,
+    branch beach-sketch). Stages 2 (one crab) and 3 (the rest) after the director sees stage 1.
+  - Fact check of the concept's real-world claims (one research agent, read-only, report to the manager).
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
