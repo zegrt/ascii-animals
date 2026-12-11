@@ -20,8 +20,10 @@ sea, and light that comes and goes.
 
 ## The view
 
-Seen from above, like the other three. The sea lies along the bottom of each screen, about the lower third, with a
-shoreline that wanders. Above it, black sand.
+Seen from above, like the other three. The sea comes in from the top of each screen and the beach lies along the
+bottom edge (the director, 2026-12-11: "i want the beach to be at the bottome dge and the oean to come from the
+top"). Waves roll down the screen and break on the sand. The shoreline wanders; where it sits is a slider, judged
+by eye (a starting point: the lower third is beach).
 
 - **The sea:** near black. Long, dim swell lines drift slowly toward the shore, so the water is never dead.
 - **The wave:** a swell line steepens, breaks into a bright line of glow along its length, runs up the sand as a thin
@@ -29,8 +31,8 @@ shoreline that wanders. Above it, black sand.
   The wet sand it leaves keeps a faint sheen that fades over a few seconds.
 - **The wet band:** the strip the waves reach. Darker than dry sand, with a faint sheen. Anything moving here leaves
   sparkles: footprints of light.
-- **Dry sand:** above the wet band. Black, with a sparse, dim grain that never moves (drawn once and cached). It's
-  the calm part of the screen, where the desktop icons and windows mostly sit.
+- **Dry sand:** below the wet band, along the bottom edge. Black, with a sparse, dim grain that never moves (drawn
+  once and cached). It's the calmest part of the screen.
 
 Waves never repeat. Each has its own size, angle along the shore and run-up shape. Every few minutes a set of bigger
 waves comes in and runs further up: the beach's rare big moment.
@@ -62,7 +64,7 @@ the animals you watch most of the time.
   a burst of a few dozen centimetres at real speed, a short skid, then complete stillness for a moment, eyes up. Slow
   sideways steps when foraging. Turns are springs; dashes ease in over a few frames, so they have weight, not pops.
 - **What they want:** food in the wet band. They follow each backwash down the sand, pick at it with their claws, and
-  run back uphill before the next run-up reaches them. You can read the hesitation: a crab watches the water, edges
+  run back up the beach (down the screen) before the next run-up reaches them. You can read the hesitation: a crab watches the water, edges
   down, freezes, dashes.
 - **Senses:** they feel vibration through the sand. A wave's run-up, a fast pointer or another crab nearby, inside a
   range, makes them freeze or bolt. They don't know where the pointer is unless it's close or moving.
@@ -103,15 +105,16 @@ Both can be turned off in Settings, like the Web's flies and jumper.
 
 ## Screens and edges
 
-- Each screen gets its own shoreline along its bottom edge, so every screen has a sea. With one habitat across
+- Each screen gets its own beach along its bottom edge and its own sea from the top. With one habitat across
   displays, crabs may run across a shared side edge into the next screen.
 - Crabs slip off side edges and come back; nothing appears from nowhere (new crabs come out of burrows or from the
   side).
 
 ## Cost
 
-It should be one of the cheapest habitats: mostly black, the dry sand static and cached, and change concentrated in
-the shoreline band and around a few crabs. The glow field is the main per-frame work, about the size of the Ocean's
+It should still be cheap: mostly black, the dry sand static and cached. With the sea above, the swell lines cross
+more of the screen than in the first draft, so keep them dim and sparse; the bright change stays in the shoreline
+band and around a few crabs. The glow field is the main per-frame work, about the size of the Ocean's
 wake. Budget as always: no more than the Ocean.
 
 ## Open, for the sketch to settle by eye

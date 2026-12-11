@@ -337,6 +337,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   (the manager: no; a ballistic run-up per column, a glow field like the wake, cell ripples at most). Rows:
   - beach1, the sketch's stage 1, shore, waves and glow (`briefs/beach1.md`): building (one Claude builder,
     branch beach-sketch). Stages 2 (one crab) and 3 (the rest) after the director sees stage 1.
+    Correction 2026-12-11 (the director: "i want the beach to be at the bottome dge and the oean to come from the
+    top"): sea from the top, beach along the bottom edge, shoreline height a slider. Brief and concept updated;
+    sent to the builder mid-run (a layout change, the rest of the build stands).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).

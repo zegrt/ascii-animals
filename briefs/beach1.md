@@ -20,8 +20,11 @@ Read first, in this order:
 ## Do
 1. `Tools/beach-sketch/beach.html`, one self-contained file, running full window at 60 Hz fixed steps (the app's
    clock: fixed 1/60 s, at most 4 steps a frame), with an fps choice of 60/30/15 that looks the same at each.
-2. **The view, from above:** sea along the bottom third with a wandering shoreline; wet band; black dry sand with a
-   sparse, dim, static grain (drawn once). Dim swell lines drift shoreward so the water is never dead.
+2. **The view, from above:** the sea comes in from the top of the screen and the beach lies along the bottom edge
+   (correction, the director, 2026-12-11: "i want the beach to be at the bottome dge and the oean to come from the
+   top"). Waves roll down the screen and break on the sand. A wandering shoreline whose height is a slider (start:
+   the lower third is beach); wet band; black dry sand along the bottom with a sparse, dim, static grain (drawn
+   once). Dim swell lines drift down toward the shore so the water is never dead.
 3. **Waves:** no fluid simulation. Each wave is a crest line along the shore that steepens, breaks into a line of glow,
    runs up the sand as a thin sheet that decelerates (ballistic run-up, worked out per column along the shore, with
    noise so the edge is uneven), stops, and slides back. Every wave differs in size, angle and run-up shape; no fixed
