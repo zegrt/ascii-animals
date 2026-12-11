@@ -40,7 +40,7 @@ Read first, in this order:
    waves carry it in; on sand it stays. Hold still: nothing yet (it belongs to the crabs).
 6. **Several screens** (the director, 2026-12-11: "also keep in ming multiple screens"): a layout choice in the
    panel that draws the desk scaled into the window, with the real gaps between screens: one screen; a 2560x1440
-   monitor directly above a 1512x982 laptop (the director's desk); two screens side by side with different bottom
+   monitor directly above a 1800x1169 laptop (the director's desk); two screens side by side with different bottom
    edges. One beach across the desk: along the bottom edge of the lowest screen under each stretch, sea above it, so
    waves from the monitor roll down into the laptop and break there; a screen with a screen below it gets no beach.
    Waves and glow continue across touching edges as one world. Plus "one habitat across displays" off: each screen
