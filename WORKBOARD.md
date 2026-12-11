@@ -392,6 +392,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach1e, the backwash shows again and every wave shows coming in (`briefs/beach1e.md`): building (the same
     builder, new run). The director: "ok" to both fixes in one brief (lace that slides back, glow at the slower
     pace, a wet sheen; a ragged edge, a faint glow on unbroken waves).
+    Built: beach-sketch @ 812b684 (done with concerns, `reports/beach1e.md`): foam on the thin film lasts 5 s and
+    rides the drain back as lace; the drain's glow speed is divided by `drain`; a wet sheen on the face fading over
+    about 4 s; runnels in the bed (about 2.5 mm, drifting) make the edge tongued; unbroken fronts glow at 30 % of
+    white water; pace unchanged; clip `clips/swash-camera2-v3.mp4`, pointer through an arriving sheet; 0 jumps at 60
+    and 30 fps; 2.5 ms at 2560 x 1440. The drain's light is back to about beach1c's. Manager's look (wave 2's drain,
+    v2 against v3): v3's draining film shows lit fingers where v2's was dark; still subtle, below the arrival.
+    Concerns: one blob, not lace, in wave 1's drain; the sheen may read as water lasting longer. Shown to the
+    director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
