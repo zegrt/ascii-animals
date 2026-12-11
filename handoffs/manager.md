@@ -1,11 +1,10 @@
 # Manager handoff
 
-Updated: 2026-12-10 (the manager thread compacted 2026-12-10)
+Updated: 2026-12-11 (the manager thread compacted 2026-12-10)
 Resume: the main T3 thread for this project (the manager's thread; compacted 2026-11-27, 2026-11-30, 2026-12-09, 2026-12-10)
-Finished: 3.1 and 3.1.1 released; the all-Spaces private writer dropped (swipes don't flash).
+Finished: 3.1, 3.1.1 and 3.1.2 (2026-12-11, Spaces fixes) released; the all-Spaces private writer dropped (swipes don't flash).
 In progress: nothing building. s1 + s1b merged 2026-12-10 (PR #20, merge 809ff2d, 348 checks).
-Next: ship 3.1.2 (version bump, changelog) with the director's go; remove worktrees `../ascii-s1-fix` and
-`../ascii-sharks-wallpaper-s1b` when s1 closes (`git worktree remove`, never --force).
+Next: 3.2 (PR #17, the sauce pass); the stuck pause after unlock: read the 3.1.1+ log at the next one.
 
 <!-- Board: WORKBOARD.md on main ("Next fix update: Spaces and full-screen apps"). Rules in force: WORKBOARD.md
 "Project rules". History: docs/history/3.1-workboard.md. -->
