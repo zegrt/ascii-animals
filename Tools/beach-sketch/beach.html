@@ -114,7 +114,7 @@ input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 
 <button id="toggle" type="button" aria-expanded="true" aria-controls="panel">Hide tweaks</button>
 <aside id="panel" aria-label="Beach settings">
   <header>
-    <h1>Black beach sketch · stage 1</h1>
+    <h1>Black beach sketch · water studies</h1>
     <p>The shore, the waves and the glow. Move through the water or over the wet sand to stir the plankton; click to drop a scrap of seaweed. B brings a big set now, Space pauses, H hides this panel.</p>
   </header>
   <div id="controls"></div>
@@ -176,6 +176,11 @@ const colX = (s, c) => Math.min(s.x + (c + 0.5) * cw, s.x + s.w - 0.5);
 const PERIOD = 9;   // the mean gap between waves, s
 const f2 = v => (+v).toFixed(2), x2 = v => (+v).toFixed(2) + ' ×', sec = v => (+v).toFixed(2).replace(/0$/, '') + ' s';
 const CONTROLS = [
+  { group: 'Water study', items: [
+    { k: 'study', type: 'choice', label: 'Study', def: 'a',
+      options: [['0', 'Stage 1'], ['a', 'A · foam'], ['b', 'B · flow'], ['c', 'C · light']],
+      hint: 'A: the broken wave as a band of foam (lit tiles, brightest at the front) fraying into lace, a lobed run-up, cusps on the shore. B: A, with a flow that swirls the lace and pulls the backwash into streaks. C: A, with the light falling off around its core. Stage 1: the old look, as it was. Also ?study=0|a|b|c.' },
+  ] },
   { group: 'Glow', items: [
     { k: 'glow', label: 'Glow brightness', min: 0, max: 2, step: 0.01, def: 1, fmt: x2,
       hint: 'How bright the plankton light is wherever something stirs the water or the wet sand. 0: dark.' },
@@ -248,6 +253,9 @@ let set = normalize(null);
 try { set = normalize(JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { /* storage blocked: defaults */ }
 if (params.get('defaults') === '1') set = normalize(null);
 { const u = {}; for (const [k, v] of params) if (k.startsWith('s.') && k.slice(2) in DEFAULTS) u[k.slice(2)] = urlValue(k.slice(2), v); set = normalize(u, set); }
+if (params.has('study')) set = normalize({ study: params.get('study').toLowerCase() }, set);
+/** `?screen=1800x1169`: One screen is a screen of that size (pt), fitted into the window, instead of the window. */
+const SCREEN = (params.get('screen') || '').match(/^(\d+)x(\d+)$/);
 function save() { try { localStorage.setItem(STORE, JSON.stringify(set)); } catch (e) { /* ignore */ } }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -323,6 +331,7 @@ let fullDirty = true, repaintAll = true;
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 let screens = [], worlds = [], layoutKey = '';
+const deskKey = () => set.layout + '|' + set.across + '|' + (set.layout === 'one' && !SCREEN ? WIN_W + 'x' + WIN_H : '');
 function deskScreens() {
   if (set.layout === 'desk') return [
     { name: '2560 × 1440 monitor', x: 0, y: 0, w: 2560, h: 1440, gx: 0, gy: 0 },
@@ -330,18 +339,19 @@ function deskScreens() {
   if (set.layout === 'side') return [
     { name: '1728 × 1117 laptop', x: 0, y: 180, w: 1728, h: 1117, gx: 0, gy: 0 },
     { name: '2560 × 1440 monitor', x: 1728, y: 0, w: 2560, h: 1440, gx: 1, gy: 0 }];
+  if (SCREEN) return [{ name: SCREEN[1] + ' × ' + SCREEN[2] + ' screen', x: 0, y: 0, w: +SCREEN[1], h: +SCREEN[2], gx: 0, gy: 0 }];
   return [{ name: 'this window', x: 0, y: 0, w: WIN_W, h: WIN_H, gx: 0, gy: 0 }];
 }
 
 /** Where each screen sits in the window: scale k (window px per pt) and offset. */
 function place() {
-  const one = set.layout === 'one';
+  const one = set.layout === 'one', fit = !one || SCREEN;
   const pad = one ? 0 : 30, gap = one ? 0 : 16;
   const x0 = Math.min(...screens.map(s => s.x)), y0 = Math.min(...screens.map(s => s.y));
   const x1 = Math.max(...screens.map(s => s.x + s.w)), y1 = Math.max(...screens.map(s => s.y + s.h));
   const gxs = Math.max(...screens.map(s => s.gx)), gys = Math.max(...screens.map(s => s.gy));
-  const k = one ? 1 : Math.min((WIN_W - 2 * pad - gap * gxs) / (x1 - x0), (WIN_H - 2 * pad - gap * gys) / (y1 - y0));
-  const ox = one ? 0 : (WIN_W - (x1 - x0) * k - gap * gxs) / 2, oy = one ? 0 : (WIN_H - (y1 - y0) * k - gap * gys) / 2;
+  const k = !fit ? 1 : Math.min((WIN_W - 2 * pad - gap * gxs) / (x1 - x0), (WIN_H - 2 * pad - gap * gys) / (y1 - y0));
+  const ox = !fit ? 0 : (WIN_W - (x1 - x0) * k - gap * gxs) / 2, oy = !fit ? 0 : (WIN_H - (y1 - y0) * k - gap * gys) / 2;
   for (const s of screens) {
     s.k = k; s.dx = ox + (s.x - x0) * k + s.gx * gap; s.dy = oy + (s.y - y0) * k + s.gy * gap;
     s.K = k * DPR; s.ox = s.dx * DPR; s.oy = s.dy * DPR;
@@ -359,6 +369,11 @@ function makeScreen(d, id) {
   s.spark = F32(N); s.spark2 = F32(N); s.sheen = F32(N); s.wet = F32(N); s.sea = new Uint8Array(N);
   s.grainG = new Uint8Array(N); s.grainA = F32(N);
   s.sea0c = F32(s.cols); s.topC = F32(s.cols); s.rCap = F32(s.cols);
+  // the studies: the waterline at each column's left and right quarter (coverage), the cusp there, and the foam
+  s.sea0L = F32(s.cols); s.sea0R = F32(s.cols); s.cuspC = F32(s.cols); s.frontSeed = new Int32Array(s.cols);
+  s.fw = s.cols * FSX; s.fh = s.rows * FSY; const FN = s.fw * s.fh;
+  s.F = F32(FN); s.Fa = F32(FN); s.Fb = F32(FN); s.fq0 = 0; s.fq1 = -1;
+  s.U = F32(N); s.V = F32(N); s.T = F32(N); s.FV = F32(N); s.HB1 = F32(N); s.HB2 = F32(N); s.HALO = F32(N); s.CG = new Uint8Array(N);
   s.frontS = F32(s.cols); s.frontV = F32(s.cols); s.frontV0 = F32(s.cols); s.frontAx = F32(s.cols);
   s.GR = F32(N); s.GG = F32(N); s.GB = F32(N); s.HB = new Uint8Array(N); s.KR = F32(N); s.KG = F32(N); s.KB = F32(N);
   s.GI = new Uint8Array(N); s.IR = F32(N); s.IG = F32(N); s.IB = F32(N); s.IA = F32(N);
@@ -408,6 +423,8 @@ function makeWorld(ss, id) {
     const wander = (26 * n1(x / 760, wd.seed + 1) + 9 * n1(x / 190, wd.seed + 2)) * S;
     shore[j] = Math.min(shore[j] + wander, bottom[j] + 3 * ch);
     shore[j] = Math.max(shore[j], top[j] + Math.min(h * 0.2, 120));
+    // the studies: beach cusps, a row of shallow bays (landward, down the screen) with pointed horns between
+    if (STUDY !== '0') shore[j] = Math.min(shore[j] + CUSP_A * S * cuspAt(x, wd.seed), bottom[j] + 3 * ch);
   }
   wd.shoreA = shore; wd.bottomA = bottom; wd.topA = top; wd.STEP = STEP;
   // (no blending across a change of lowest screen: the two sides are different screens' shores)
@@ -415,7 +432,8 @@ function makeWorld(ss, id) {
   for (const s of ss) {
     for (let c = 0; c < s.cols; c++) {
       const x = colX(s, c), j = clamp(Math.floor((x - wd.x0) / STEP), 0, n - 1);
-      s.sea0c[c] = wd.sea0(x); s.topC[c] = top[j];
+      s.sea0c[c] = wd.sea0(x); s.topC[c] = top[j]; s.cuspC[c] = cuspAt(x, wd.seed);
+      s.sea0L[c] = wd.sea0(Math.max(s.x, x - cw / 4)); s.sea0R[c] = wd.sea0(Math.min(s.x + s.w - 0.5, x + cw / 4));
       s.rCap[c] = Math.max(6 * S, 0.8 * (bottom[j] - s.sea0c[c]));
       for (let r = 0; r < s.rows; r++) s.sea[r * s.cols + c] = s.y + (r + 0.5) * ch < s.sea0c[c] ? 1 : 0;
     }
@@ -424,12 +442,13 @@ function makeWorld(ss, id) {
 }
 
 function buildDesk() {
+  STUDY = set.study;
   const shown = deskScreens();
   const maxW = Math.max(...shown.map(s => s.w));
   cw = Math.min(13, Math.max(8, Math.round(maxW / 124))); ch = Math.round(cw * 1.45); S = cw / 13;
   screens = shown.map((d, i) => makeScreen(d, i));
   worlds = set.across ? [makeWorld(screens, 0)] : screens.map((s, i) => makeWorld([s], i));
-  layoutKey = set.layout + '|' + set.across + '|' + (set.layout === 'one' ? WIN_W + 'x' + WIN_H : '');
+  layoutKey = deskKey();
   weeds = []; ptrQ = [];
   place();
   warm();
@@ -460,7 +479,7 @@ function tauFor(D) {
 }
 let simT = 0;
 
-function waveArrays(n) { return { tA: F32(n), tB: F32(n), Db: F32(n), R: F32(n), tUp: F32(n), hold: F32(n), g: F32(n), gb: F32(n), v0: F32(n), ax: F32(n), env: F32(n) }; }
+function waveArrays(n) { return { lobe: F32(n), tA: F32(n), tB: F32(n), Db: F32(n), R: F32(n), tUp: F32(n), hold: F32(n), g: F32(n), gb: F32(n), v0: F32(n), ax: F32(n), env: F32(n) }; }
 
 /** A wave of the given boost (1: an ordinary one; above 1: one of a set). */
 function spawnWave(wd, boost) {
@@ -480,6 +499,11 @@ function spawnWave(wd, boost) {
       const D0 = s.sea0c[c] - s.topC[c] + 70 * S + Math.abs(w.theta) * wd.w * 0.5 + w.curv + off;
       const tA = simT + tauFor(D0);
       let Rr = 50 * S * Math.pow(ax, 0.9) * (0.7 + 0.6 * vnoise(x / (120 * S), 1.5, sd + 2)) * (0.86 + 0.28 * vnoise(x / (30 * S), 2.5, sd + 4));
+      if (STUDY !== '0') {
+        // the studies: the run-up front in rounded lobes (points between them), and further into the cusps' bays
+        a.lobe[c] = lobeAt(x, w.seed);
+        Rr *= (0.8 + 0.2 * a.lobe[c]) * (0.85 + 0.35 * s.cuspC[c]);
+      }
       Rr = Math.max(2 * S, Math.min(Rr, s.rCap[c], RMAX * S));
       const tUp = (1.2 + 0.75 * Math.min(ax, 2.2)) * (0.85 + 0.3 * vnoise(x / (80 * S), 3.5, sd + 5));
       const hold = 0.12 + 0.45 * vnoise(x / (50 * S), 4.5, sd + 6);
@@ -576,18 +600,222 @@ function decayGlow(s, dt, sparkToo) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  The water studies (beach1b). Stage 1 drew a broken wave as a line of light dots; here it is foam, a mass.
+//  Foam lives on a field finer than the cells (2 × 3 per cell), so as a front moves it covers part of a cell and the
+//  cell's brightness slides (the sharks' edges do this with five samples a cell); nothing jumps a row. The bore
+//  lays foam behind its front, thickest and brightest at the front; it thins away, the thin parts first, so what
+//  is left behind opens into lace. B moves it with a small flow; C lets its light fall off around the core.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+let STUDY = '0';
+const FSX = 2, FSY = 3;          // foam samples a cell, across and down
+const CUSP_A = 22;               // how far a cusp's bay reaches landward, pt at a 13 pt cell
+const FOAM_LIFE = 2, FOAM_THIN = 0.12;   // foam fades as F/life + thin a second: thin foam goes first
+
+/** A row of cells along x, each [0, 1) across, with jittered edges: which one x is in, and where in it. */
+function rowOf(x, size, seed) {
+  const k0 = Math.floor(x / size);
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const a = (k + 0.3 * (hash3(k, 1, seed) - 0.5)) * size, b = (k + 1 + 0.3 * (hash3(k + 1, 1, seed) - 0.5)) * size;
+    if (x >= a && x < b) return { k, u: (x - a) / (b - a) };
+  }
+  return { k: k0, u: 0.5 };
+}
+/** Beach cusps: 0 at a horn, up to 1 in the middle of a bay; bays about 190 pt apart, each its own depth. */
+function cuspAt(x, seed) { const q = rowOf(x, 190 * S, seed + 71); return (0.6 + 0.4 * hash3(q.k, 2, seed + 71)) * Math.sin(Math.PI * q.u); }
+/** A front's lobes: 1 in the middle of a lobe, 0 at the points between; 80 to 150 pt wide, per wave (narrower
+ *  ones would not show: a lobe has to span several cells and more than a row). */
+function lobeAt(x, seed) { const q = rowOf(x, (80 + 70 * hash3(seed, 3, 5)) * S, seed % 99991); const v = 2 * q.u - 1; return (0.7 + 0.3 * hash3(q.k, 4, seed % 99991)) * Math.sqrt(Math.max(0, 1 - v * v)); }
+
+/** Lace: a tiling net of threads (1) around holes (0), from cellular noise. At our cell size a thread is a cell and
+ *  a hole a few cells, so the holes stay empty when a cell takes the mean of its samples. */
+const LACE_N = 128, LACE_T = 6;  // texels, pt per texel: holes about 48 pt across, threads about a cell wide
+const LACE = (() => {
+  const t = new Float32Array(LACE_N * LACE_N), G = 16, cell = LACE_N / G, pts = [];
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) pts.push([(i + 0.15 + 0.7 * hash3(i, j, 901)) * cell, (j + 0.15 + 0.7 * hash3(i, j, 902)) * cell]);
+  for (let y = 0; y < LACE_N; y++) for (let x = 0; x < LACE_N; x++) {
+    let d1 = 1e9, d2 = 1e9; const gi = Math.floor(x / cell), gj = Math.floor(y / cell);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = (gi + di + G) % G, jj = (gj + dj + G) % G, p = pts[jj * G + ii];
+      const px = p[0] + (gi + di - ii) * cell, py = p[1] + (gj + dj - jj) * cell, d = Math.hypot(px - x, py - y);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    t[y * LACE_N + x] = 1 - smooth(0.4, 2.6, d2 - d1);
+  }
+  return t;
+})();
+const laceAt = (x, y) => { const i = ((Math.floor(x / (LACE_T * S)) % LACE_N) + LACE_N) % LACE_N, j = ((Math.floor(y / (LACE_T * S)) % LACE_N) + LACE_N) % LACE_N; return LACE[j * LACE_N + i]; };
+
+/** Lay foam on column c between ya and yb (screen pt, yb the front): thickest at the front, with the wave's own
+ *  lace in it. A foam sample takes the larger of what it has and what is laid, weighted by how much of it the
+ *  band covers, so a front moving into a sample raises it smoothly. */
+function depositBand(s, c, ya, yb, lvl, seed) {
+  if (yb <= ya || lvl <= 0) return;
+  const sx = cw / FSX, sy = ch / FSY, F = s.F;
+  const q0 = Math.max(0, Math.floor(ya / sy)), q1 = Math.min(s.fh - 1, Math.floor(yb / sy));
+  if (q1 < q0) return;
+  const ox = hash3(seed, 7, 1) * 997, oy = hash3(seed, 7, 2) * 997, span = yb - ya;
+  for (let k = 0; k < FSX; k++) {
+    const j = c * FSX + k, wx = s.x + (j + 0.5) * sx;
+    for (let q = q0; q <= q1; q++) {
+      const top = q * sy, ov = (Math.min(yb, top + sy) - Math.max(ya, top)) / sy; if (ov <= 0) continue;
+      const mid = Math.min(yb, top + 0.5 * sy), ramp = 0.6 + 0.4 * clamp((mid - ya) / span, 0, 1);
+      // laid thick enough that it all reads solid at first; the lace in it shows as it thins (holes go first)
+      const v = lvl * ramp * (0.45 + 0.55 * laceAt(wx + ox, s.y + top + oy)) * Math.min(1, ov);
+      const i = q * s.fw + j; if (v > F[i]) F[i] = v;
+    }
+    if (q0 < s.fq0 || s.fq1 < s.fq0) s.fq0 = q0;
+    if (q1 > s.fq1) s.fq1 = q1;
+  }
+}
+
+/** The bore, a broken wave running in: a roller of foam behind a lobed front, brightest just after it breaks. */
+function foamBore(s, a, c, D, tau, seed) {
+  const since = a.tB[c] - tau, ax = a.ax[c], x = colX(s, c);
+  const yF = s.sea0c[c] - D + 30 * S * a.lobe[c] * Math.min(1, since / 0.8) - s.y;
+  // the roller's depth, ragged along the wave (its back edge is torn, its front is the lobed rim)
+  // the break grows in from the crest line (over about a third of a second), it doesn't appear: a column that
+  // has just broken has a thin, dim roller that thickens and brightens
+  const grow = smooth(0, 0.6, since);
+  const Lr = (22 + 26 * Math.min(ax, 1.6)) * S * (0.08 + 0.92 * grow) * (0.55 + 0.9 * vnoise(x / (38 * S), since * 0.6, seed % 7919));
+  let lvl = (1.15 + 0.6 * Math.min(ax, 1.6)) * (0.75 + 0.25 * D / a.Db[c]) * (0.1 + 0.9 * smooth(0, 0.55, since));
+  if (since < 1) lvl *= 1 + 0.3 * smooth(1, 0.5, since);
+  lvl *= 0.65 + 0.35 * patch(x, s.y + yF);
+  depositBand(s, c, yF - Lr, yF, lvl, seed);
+  if (STUDY === 'b') {
+    // the water the bore pushes along, and the churn it leaves behind (turbulence, for the flow)
+    const v = crestV(tau), T = s.T, V = s.V, cols = s.cols;
+    const r0 = Math.max(0, Math.floor((yF - 3 * Lr) / ch)), r1 = Math.min(s.rows - 1, Math.floor(yF / ch));
+    for (let r = r0; r <= r1; r++) {
+      const i = r * cols + c, d = yF - (r + 0.5) * ch, w = clamp(1 - d / (3 * Lr), 0, 1);
+      V[i] += 0.6 * v * w; const tt = Math.min(1, 0.5 + 0.5 * ax) * w; if (tt > T[i]) T[i] = tt;
+    }
+  }
+}
+
+/** The swash on the sand, in the studies: wets the sand and lays the sheen by how much of each cell it covers, and
+ *  carries a rim of foam at its front while it runs up. */
+function swashFoam(s, c, y0, yF, vel, ax, sheenL, rA, rB) {
+  const cols = s.cols;
+  for (let r = rA; r <= rB; r++) {
+    const i = r * cols + c, top = r * ch, cov = clamp((Math.min(yF, top + ch) - Math.max(y0, top)) / ch, 0, 1);
+    if (cov > s.wet[i]) s.wet[i] = cov;
+    if (s.sheen[i] < sheenL * cov) s.sheen[i] = sheenL * cov;
+  }
+  if (WARM) return;
+  const sw = yF - y0, v0 = Math.max(1e-3, s.frontV0[c]);
+  if (vel > 0) {
+    const Ls = (10 + 14 * Math.min(ax, 1.5)) * S, lvl = (0.85 + 0.6 * Math.min(1, ax)) * (0.45 + 0.55 * vel / v0);
+    depositBand(s, c, Math.max(y0 - 4 * S, yF - Ls), yF, lvl, s.frontSeed[c]);
+  }
+  if (STUDY === 'b') {
+    // the sheet's own flow: up the sand behind the front, then back; the backwash runs in rills (faster in some
+    // columns than its neighbours), which is what draws the foam out into streaks
+    const x = colX(s, c), rill = vel < 0 ? 1 + 0.7 * n1(x / (22 * S), s.frontSeed[c] % 7919) : 1;
+    for (let r = Math.max(0, rA - 1); r <= rB; r++) {
+      const i = r * cols + c, yy = (r + 0.5) * ch, f = clamp((yy - y0) / Math.max(1, sw), 0, 1);
+      s.V[i] = vel * (vel > 0 ? 0.4 + 0.6 * f : 0.55 + 0.45 * f) * rill;
+    }
+  }
+}
+
+/** Foam fades: the thin parts first, so a thick band frays into lace. Off the water it sinks into the sand fast. */
+function decayFoam(s, dt) {
+  const F = s.F, fw = s.fw, cols = s.cols, kT = dt * FOAM_THIN, kL = dt / FOAM_LIFE;
+  if (s.fq1 < s.fq0) return;
+  let lo = s.fh, hi = -1;
+  for (let q = s.fq0; q <= s.fq1; q++) {
+    const r = (q / FSY) | 0, yy = (q + 0.5) * (ch / FSY);
+    for (let j = 0; j < fw; j++) {
+      const i = q * fw + j; let v = F[i]; if (v <= 0) continue;
+      const c = (j / FSX) | 0, ci = r * cols + c;
+      const water = s.sea[ci] || yy <= s.sea0c[c] - s.y + s.frontS[c] + 2;
+      v -= v * kL + kT; if (!water) v -= v * dt * 2.5;
+      if (v <= 0.004) { F[i] = 0; continue; }
+      F[i] = v; if (q < lo) lo = q; if (q > hi) hi = q;
+    }
+  }
+  s.fq0 = lo; s.fq1 = hi;
+}
+
+// ── B: the flow ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Bilinear sample of a grid (w × h) at grid coordinates (x, y), samples at integer points, clamped. */
+function bilin(A, w, h, x, y) {
+  x = clamp(x, 0, w - 1.001); y = clamp(y, 0, h - 1.001);
+  const i = x | 0, j = y | 0, fx = x - i, fy = y - j, o = j * w + i;
+  return (A[o] * (1 - fx) + A[o + 1] * fx) * (1 - fy) + (A[o + w] * (1 - fx) + A[o + w + 1] * fx) * fy;
+}
+/** The flow, per cell: what the bore and the sheet set (foamBore, swashFoam), an undertow, and curl-noise eddies
+ *  where the bore has churned the water. Then the foam (MacCormack: two traces back and forth, so lace isn't blurred
+ *  away) and the glow ride on it. */
+function flowStep(s, dt) {
+  const { cols, rows, U, V, T } = s, kT = Math.exp(-dt / 2.2), L = 40 * S;
+  let r0 = rows, r1 = -1;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c; let t = T[i];
+    if (t > 0) {
+      t *= kT; if (t < 0.01) t = 0; T[i] = t;
+      if (t > 0) {
+        const x = s.x + (c + 0.5) * cw, y = s.y + (r + 0.5) * ch, ph = simT * 0.25, h = 0.35 * L;
+        const dpy = vnoise(x / L + ph, (y + h) / L - ph, 313) - vnoise(x / L + ph, (y - h) / L - ph, 313);
+        const dpx = vnoise((x + h) / L + ph, y / L - ph, 313) - vnoise((x - h) / L + ph, y / L - ph, 313);
+        const A = 48 * S * t * (L / (2 * h));
+        U[i] += A * dpy; V[i] += -A * dpx - 5 * S * t;
+      }
+    }
+    if (U[i] || V[i]) { if (r < r0) r0 = r; if (r > r1) r1 = r; }
+  }
+  // the foam rows in play: where there is foam or any flow, with a little margin
+  let q0 = Math.min(s.fq1 >= s.fq0 ? s.fq0 : s.fh, r0 * FSY) - 2, q1 = Math.max(s.fq1, r1 * FSY + FSY - 1) + 2;
+  q0 = Math.max(0, q0); q1 = Math.min(s.fh - 1, q1);
+  if (r1 >= 0 && q1 >= q0) {
+    const fw = s.fw, fh = s.fh, F = s.F, Fa = s.Fa, Fb = s.Fb, sx = cw / FSX, sy = ch / FSY;
+    const vel = (j, q, o) => { const cx = (j + 0.5) / FSX - 0.5, cy = (q + 0.5) / FSY - 0.5; o[0] = bilin(U, cols, rows, cx, cy) * dt / sx; o[1] = bilin(V, cols, rows, cx, cy) * dt / sy; };
+    const o = [0, 0];
+    const lo = Math.max(0, q0 - 1), hi = Math.min(fh - 1, q1 + 1);
+    Fa.set(F.subarray(lo * fw, (hi + 1) * fw), lo * fw); Fb.set(Fa.subarray(lo * fw, (hi + 1) * fw), lo * fw);
+    for (let q = q0; q <= q1; q++) for (let j = 0; j < fw; j++) { vel(j, q, o); if (o[0] || o[1]) Fa[q * fw + j] = bilin(F, fw, fh, j - o[0], q - o[1]); }
+    for (let q = q0; q <= q1; q++) for (let j = 0; j < fw; j++) { vel(j, q, o); if (o[0] || o[1]) Fb[q * fw + j] = bilin(Fa, fw, fh, j + o[0], q + o[1]); }
+    let nlo = fh, nhi = -1;
+    for (let q = q0; q <= q1; q++) for (let j = 0; j < fw; j++) {
+      const i = q * fw + j; vel(j, q, o);
+      let v = Fa[i];
+      if (o[0] || o[1]) {
+        v += 0.5 * (F[i] - Fb[i]);
+        const x = clamp(j - o[0], 0, fw - 1.001), y = clamp(q - o[1], 0, fh - 1.001), b = (y | 0) * fw + (x | 0);
+        const mn = Math.min(F[b], F[b + 1], F[b + fw], F[b + fw + 1]), mx = Math.max(F[b], F[b + 1], F[b + fw], F[b + fw + 1]);
+        v = clamp(v, mn, mx);
+      }
+      Fb[i] = v; if (v > 0.004) { if (q < nlo) nlo = q; if (q > nhi) nhi = q; }
+    }
+    F.set(Fb.subarray(q0 * fw, (q1 + 1) * fw), q0 * fw);
+    if (nhi >= nlo) { s.fq0 = Math.min(s.fq1 >= s.fq0 ? s.fq0 : nlo, nlo); s.fq1 = Math.max(s.fq1, nhi); }
+    // the glow (pointer, rings) rides on the same flow, cell by cell
+    const A = s.spark, B = s.spark2;
+    B.set(A);
+    for (let r = Math.max(0, r0 - 1); r <= Math.min(rows - 1, r1 + 1); r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c; if (!U[i] && !V[i]) continue;
+      B[i] = bilin(A, cols, rows, c - U[i] * dt / cw, r - V[i] * dt / ch);
+    }
+    s.spark = B; s.spark2 = A;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 //  One step (fixed 1/60 s)
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 let stepN = 0, WARM = false;
 function step(dt) {
   simT += dt; stepN++;
-  for (const s of screens) decayGlow(s, dt, !WARM);
+  for (const s of screens) { decayGlow(s, dt, !WARM); if (STUDY !== '0') decayFoam(s, dt); }
   for (const wd of worlds) {
     schedule(wd);
-    for (const s of wd.screens) { s.frontS.fill(0); s.frontV.fill(0); s.frontV0.fill(0); s.frontAx.fill(0); }
+    for (const s of wd.screens) { s.frontS.fill(0); s.frontV.fill(0); s.frontV0.fill(0); s.frontAx.fill(0); if (STUDY === 'b') { s.U.fill(0); s.V.fill(0); } }
     for (const w of wd.waves) if (w.kind === 'wave') waveStep(wd, w);
     for (const s of wd.screens) swashStep(s, dt);
+    if (STUDY === 'b' && !WARM) for (const s of wd.screens) flowStep(s, dt);
     stepRings(wd, dt);
     wd.waves = wd.waves.filter(w => simT < w.tEnd + 0.5);
   }
@@ -605,6 +833,7 @@ function waveStep(wd, w) {
       if (tau > 0) {
         const Db = a.Db[c]; if (!Db || WARM) continue;
         const D = shoalD(tau); if (D > Db) continue;
+        if (STUDY !== '0') { foamBore(s, a, c, D, tau, w.seed); continue; }
         // Broken: a line of glow running in. Brightest the moment it breaks, a bore fading toward the shore.
         const y = s.sea0c[c] - D - s.y, r = Math.floor(y / ch); if (r < -1 || r > s.rows) continue;
         const ax = a.ax[c], frac = D / Db, since = a.tB[c] - tau;
@@ -621,7 +850,7 @@ function waveStep(wd, w) {
       else if (u < tUp + a.hold[c]) { sw = Rr; vel = 0; }
       else { const d = u - tUp - a.hold[c]; sw = Rr - 0.5 * a.gb[c] * d * d; vel = -a.gb[c] * d; }
       if (sw <= 0 || sw <= s.frontS[c]) continue;
-      s.frontS[c] = sw; s.frontV[c] = vel; s.frontV0[c] = a.v0[c]; s.frontAx[c] = a.ax[c];
+      s.frontS[c] = sw; s.frontV[c] = vel; s.frontV0[c] = a.v0[c]; s.frontAx[c] = a.ax[c]; s.frontSeed[c] = w.seed;
     }
   }
 }
@@ -637,6 +866,7 @@ function swashStep(s, dt) {
     const rA = Math.max(0, Math.floor(y0 / ch)), rB = Math.min(rows - 1, Math.floor(yF / ch));
     if (rB < 0 || rA > rows - 1) continue;
     const sheenL = 0.5 * Math.min(1, ax + 0.3);
+    if (STUDY !== '0') { swashFoam(s, c, y0, yF, vel, ax, sheenL, rA, rB); continue; }
     for (let r = rA; r <= rB; r++) {
       const i = r * cols + c; if (s.sea[i]) continue;
       s.wet[i] = 1; if (s.sheen[i] < sheenL) s.sheen[i] = sheenL;
@@ -796,6 +1026,7 @@ function drawLine(s, col, minA) {
 }
 
 function buildScreen(s, wd) {
+  if (STUDY !== '0') return buildStudy(s, wd);
   const { cols, rows, GR, GG, GB, sea, wet, sheen, frontS } = s;
   s.GI.fill(0); s.HB.fill(0);
   const bg = P.bg, wt = P.wet, sn = P.seaNear, sf = P.seaFar, sh = P.sheet, gr = P.grain, gl = GLOW;
@@ -883,6 +1114,188 @@ function buildScreen(s, wd) {
     }
   }
   // 4. Seaweed.
+  for (const w of weeds) if (w.wd === wd) drawWeed(s, w);
+}
+
+// ── The studies' drawing ──────────────────────────────────────────────────────────────────────────────────────
+
+/** A slow, smooth twinkle for about a third of the cells (each its own rate and phase): sparkle that never makes
+ *  the whole wave flicker, and never switches a cell on or off. */
+const twinkle = key => hash3(key, 0, 13) < 0.35 ? 0.78 + 0.22 * Math.sin(TAU * ((1.5 + 3 * hash3(key, 0, 14)) * simT + hash3(key, 0, 15))) : 1;
+/** A thin line drawn by coverage: its strength is shared between the two rows it overlaps, so it slides. */
+function drawBand(s, col, minA) {
+  const h = 0.5 * ch;
+  for (let c = 0; c < s.cols; c++) {
+    const a = LA[c]; if (a < minA) continue;
+    const y = LY[c], ya = y - h / 2; if (!(ya > -ch && ya < s.rows * ch)) continue;
+    const yl = c > 0 && LA[c - 1] >= minA ? LY[c - 1] : y, yr = c < s.cols - 1 && LA[c + 1] >= minA ? LY[c + 1] : y;
+    const g = lineGlyph(2 * cw, yr - yl, 0.5), r0 = Math.floor(ya / ch);
+    for (let r = r0; r <= r0 + 1; r++) {
+      if (r < 0 || r >= s.rows) continue;
+      const ov = (Math.min(ya + h, (r + 1) * ch) - Math.max(ya, r * ch)) / h, aa = a * ov;
+      const i = r * s.cols + c; if (aa < minA || (s.GI[i] && s.IA[i] >= aa)) continue;
+      putGlyph(s, i, g, col, aa);
+    }
+  }
+}
+function gaussK(sig, R) { const k = []; let t = 0; for (let d = -R; d <= R; d++) { const v = Math.exp(-d * d / (2 * sig * sig)); k.push(v); t += v; } return k.map(v => v / t); }
+const HK1x = gaussK(1, 3), HK1y = gaussK(0.7, 2), HK2x = gaussK(2.5, 7), HK2y = gaussK(1.75, 5);
+/** Separable blur of rows r0…r1 of src into dst (tmp: scratch), kernels across and down. */
+function blur(s, src, dst, tmp, r0, r1, kx, ky) {
+  const cols = s.cols, Rx = (kx.length - 1) / 2, Ry = (ky.length - 1) / 2;
+  const a0 = Math.max(0, r0 - Ry), a1 = Math.min(s.rows - 1, r1 + Ry);
+  for (let r = a0; r <= a1; r++) for (let c = 0; c < cols; c++) {
+    let v = 0; for (let d = -Rx; d <= Rx; d++) { const cc = c + d; if (cc >= 0 && cc < cols) v += src[r * cols + cc] * kx[d + Rx]; }
+    tmp[r * cols + c] = v;
+  }
+  for (let r = r0; r <= r1; r++) for (let c = 0; c < cols; c++) {
+    let v = 0; for (let d = -Ry; d <= Ry; d++) { const rr = r + d; if (rr >= a0 && rr <= a1) v += tmp[rr * cols + c] * ky[d + Ry]; }
+    dst[r * cols + c] = v;
+  }
+}
+
+function buildStudy(s, wd) {
+  const { cols, rows, GR, GG, GB, wet, sheen, frontS, FV } = s;
+  s.GI.fill(0); s.HB.fill(0);
+  const bg = P.bg, wt = P.wet, sn = P.seaNear, sf = P.seaFar, sh = P.sheet, gr = P.grain, gl = GLOW, gk = set.glow;
+  const ox = Math.round(s.x / cw), oy = Math.round(s.y / ch);
+  // 1. Ground, by how much of each cell the sea, the sheet and the sand cover (no hard steps); a fixed dither of
+  //    under one level breaks up the 8-bit bands of the near-black gradients.
+  for (let r = 0; r < rows; r++) {
+    const top = r * ch, bot = top + ch, ym = top + 0.5 * ch;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, y0 = s.sea0c[c] - s.y, yL = s.sea0L[c] - s.y, yR = s.sea0R[c] - s.y, sw = frontS[c];
+      const cs = 0.5 * (clamp((yL - top) / ch, 0, 1) + clamp((yR - top) / ch, 0, 1));
+      let csh = 0;
+      if (sw > 0) csh = 0.5 * (clamp((Math.min(yL + sw, bot) - Math.max(yL, top)) / ch, 0, 1) + clamp((Math.min(yR + sw, bot) - Math.max(yR, top)) / ch, 0, 1));
+      csh = Math.min(csh, 1 - cs); const cl = 1 - cs - csh;
+      const ts = smooth(0, 600 * S, y0 - ym), thin = clamp((ym - y0) / Math.max(1, sw), 0, 1) * 0.6, k = Math.min(1, wet[i] * 1.3);
+      let R0 = cs * lerp(sn[0], sf[0], ts) + csh * lerp(sh[0], wt[0], thin) + cl * lerp(bg[0], wt[0], k);
+      let G0 = cs * lerp(sn[1], sf[1], ts) + csh * lerp(sh[1], wt[1], thin) + cl * lerp(bg[1], wt[1], k);
+      let B0 = cs * lerp(sn[2], sf[2], ts) + csh * lerp(sh[2], wt[2], thin) + cl * lerp(bg[2], wt[2], k);
+      if (s.grainG[i]) { const a = P.grainA * s.grainA[i] * (1 - 0.85 * wet[i]) * cl; if (a > 0.02) putGlyph(s, i, s.grainG[i], gr, a); }
+      const sv = sheen[i] * gk;
+      if (sv > 0.01) {
+        if (LIGHT) { const m = 1 + P.sheenTint * sv; R0 *= m; G0 *= m; B0 *= m; }
+        else { const m = P.sheenTint * sv; R0 += gl[0] * m; G0 += gl[1] * m; B0 += gl[2] * m; }
+      }
+      const d = hash3(c + ox, r + oy, 91) - 0.5;
+      GR[i] = R0 + d; GG[i] = G0 + d; GB[i] = B0 + d;
+    }
+  }
+  // 2. Swell lines and the crests of waves not yet broken, drawn by coverage. A broken wave is foam (below).
+  const swA = P.swellA * set.swell;
+  for (const w of wd.waves) {
+    const a = w.sc[s.id];
+    for (let c = 0; c < cols; c++) {
+      LA[c] = 0;
+      const tau = a.tA[c] - simT; if (tau <= 0) continue;
+      const D = shoalD(tau), x = s.x + (c + 0.5) * cw;
+      LY[c] = s.sea0c[c] - D - s.y;
+      if (w.kind === 'ripple') {
+        const env = a.env[c]; if (!env || swA <= 0) continue;
+        const gate = smooth(0.4, 0.5, vnoise(x / (46 * S) + simT * 0.05, 0.5, w.seed % 9973));
+        LA[c] = gate * swA * 0.42 * w.alpha * env * smooth(40 * S, 160 * S, D) * smooth(0, 4, simT - w.born);
+        continue;
+      }
+      const Db = a.Db[c], ax = a.ax[c];
+      if (Db && D <= Db) continue;
+      const steep = Db ? smooth(Db + 240 * S, Db, D) : 0.5 * smooth(260 * S, 40 * S, D);
+      const gate = smooth(0.4 - 0.42 * steep, 0.5 - 0.42 * steep, vnoise(x / (52 * S) + simT * 0.04, 0.5, w.seed % 9973));
+      LA[c] = gate * swA * (0.3 + 0.6 * steep) * Math.min(1, 0.35 + ax) * (Db ? 1 : smooth(0, 50 * S, D));
+    }
+    drawBand(s, P.swell, 0.02);
+  }
+  // 3. The sheen's faint dots, fixed in place, by how strong it is.
+  for (let i = 0; i < s.N; i++) {
+    const sv = sheen[i] * gk; if (sv < 0.04) continue;
+    const r = (i / cols) | 0, c = i - r * cols, key = ((c + ox) * 7919 + (r + oy) * 104729) | 0;
+    const h = hash3(key, 1, 5), a = (0.1 + 0.35 * sv) * smooth(h - 0.08, h + 0.08, sv * 0.36 * (set.calm ? 0.35 : 1) + 0.04 * sv);
+    if (a > 0.02 && (!s.GI[i] || s.IA[i] < a)) putGlyph(s, i, G['.'], P.glowInk, a);
+  }
+  // 4. Foam per cell: the mean of its samples (its coverage).
+  const fr0 = Math.max(0, Math.floor(s.fq0 / FSY)), fr1 = Math.min(rows - 1, Math.floor(s.fq1 / FSY)), have = s.fq1 >= s.fq0;
+  FV.fill(0);
+  if (have) {
+    const F = s.F, fw = s.fw, inv = gk / (FSX * FSY);
+    for (let r = fr0; r <= fr1; r++) for (let c = 0; c < cols; c++) {
+      let t = 0;
+      for (let qy = 0; qy < FSY; qy++) { const o = (r * FSY + qy) * fw + c * FSX; for (let qx = 0; qx < FSX; qx++) t += F[o + qx]; }
+      FV[r * cols + c] = t * inv;
+    }
+  }
+  // 5. C: the light falls off around its core: a soft halo (two blurs, the second 2.5 × wider, from the bright
+  //    parts only) tints the water and brings light glyphs out around the foam.
+  const HALO = s.HALO; let hr0 = 0, hr1 = -1;
+  if (STUDY === 'c' && have) {
+    hr0 = Math.max(0, fr0 - 5); hr1 = Math.min(rows - 1, fr1 + 5);
+    const B1 = s.HB1, B2 = s.HB2;
+    for (let r = hr0; r <= hr1; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c, v = FV[i]; B1[i] = v * smooth(0.22, 0.75, v); }
+    blur(s, B1, B2, HALO, hr0, hr1, HK2x, HK2y);   // wide, into B2 (HALO as scratch)
+    blur(s, B1, B1, HALO, hr0, hr1, HK1x, HK1y);   // near, in place: rows are read through the scratch first
+    for (let r = hr0; r <= hr1; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, hv = 1.6 * (0.6 * B1[i] + 0.4 * B2[i]); HALO[i] = hv;
+      if (hv < 0.01) continue;
+      const m = Math.min(1.1, hv);
+      if (LIGHT) { const tc = toneP(gl, 200); GR[i] = lerp(GR[i], tc[0], 0.3 * m); GG[i] = lerp(GG[i], tc[1], 0.3 * m); GB[i] = lerp(GB[i], tc[2], 0.3 * m); }
+      else { GR[i] += gl[0] * 0.17 * m; GG[i] += gl[1] * 0.17 * m; GB[i] += gl[2] * 0.17 * m; }
+      const key = ((c + ox) * 7919 + (r + oy) * 104729) | 0;
+      if (hash3(key, 5, 21) < 0.5) {
+        const a = 0.55 * smooth(0.04, 0.55, hv) * twinkle(key);
+        if (a > 0.02 && (!s.GI[i] || s.IA[i] < a)) putGlyph(s, i, hash3(key, 5, 22) < 0.3 ? G[':'] : G['·'], P.glowInk, a);
+      }
+    }
+  }
+  // 6. The glow from the pointer, rings and scraps: fixed glyphs, fading in and out (no on/off re-roll).
+  const ink = P.glowInk;
+  for (let i = 0; i < s.N; i++) {
+    const e = s.spark[i] * gk; if (e < 0.04) continue;
+    const r = (i / cols) | 0, c = i - r * cols, key = ((c + ox) * 7919 + (r + oy) * 104729) | 0;
+    const bk = smooth(GLOW_BLOCK - 0.1, GLOW_BLOCK + 0.2, e);
+    if (bk > 0) {
+      const t = clamp((e - GLOW_BLOCK) / 0.6, 0, 1);
+      if (LIGHT) { const tl = toneP(P.tile, 150 + 60 * t); putBlock(s, i, lerp(GR[i], tl[0], bk), lerp(GG[i], tl[1], bk), lerp(GB[i], tl[2], bk)); }
+      else { const kk = (0.3 + 0.32 * t) * bk; putBlock(s, i, lerp(GR[i], gl[0] * kk, bk), lerp(GG[i], gl[1] * kk, bk), lerp(GB[i], gl[2] * kk, bk)); }
+      putGlyph(s, i, SKIN[clamp(Math.round((1 - t) * 8 + hash3(key, 2, 3) - 0.5), 0, 8)], t > 0.55 ? P.carveLit : P.carveDeep, bk);
+      if (bk > 0.5) continue;
+    }
+    const h = hash3(key, 1, 9), pres = smooth(h - 0.15, h + 0.15, 0.3 + e * 1.2);
+    const a = ((LIGHT ? 0.5 : 0.42) + 0.58 * Math.min(1, e * 1.3)) * pres * smooth(0.04, 0.14, e) * twinkle(key) * (1 - bk);
+    if (a < 0.02 || (s.GI[i] && s.IA[i] >= a)) continue;
+    const q = hash3(key, 1, 11);
+    putGlyph(s, i, e < 0.25 ? (q < 0.5 ? G['.'] : G['·']) : e < 0.6 ? (q < 0.6 ? G[':'] : G['·']) : (q < 0.6 ? G['*'] : G[':']), ink, a);
+  }
+  // 7. Foam: lit tiles (inset, the glow colour, dark carved glyphs) where it is thick, brightest at the front; lace
+  //    where it thins: light glyphs in the glow colour. Both fade in and out with the foam, so nothing pops.
+  if (!have) s.CG.fill(0);
+  else { for (let i = 0; i < fr0 * cols; i++) s.CG[i] = 0; for (let i = (fr1 + 1) * cols; i < s.N; i++) s.CG[i] = 0; }
+  if (have) for (let r = fr0; r <= fr1; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, v = FV[i]; if (v < 0.03) { s.CG[i] = 0; continue; }
+    const key = ((c + ox) * 7919 + (r + oy) * 104729) | 0;
+    const tile = smooth(0.28, 0.55, v), t = smooth(0.4, 1.5, v);
+    if (tile > 0.004) {
+      let tr, tg, tb;
+      if (LIGHT) { const tl = toneP(P.tile, 150 + 70 * t); tr = tl[0]; tg = tl[1]; tb = tl[2]; }
+      else { const kk = 0.14 + 0.6 * t; tr = gl[0] * kk; tg = gl[1] * kk; tb = gl[2] * kk; }
+      putBlock(s, i, lerp(GR[i], tr, tile), lerp(GG[i], tg, tile), lerp(GB[i], tb, tile));
+      // the carved glyph comes in as the tile passes half, as the lace glyph goes: no cell swaps one for the other.
+      // Sparser the brighter: it can only get sparser while the cell brightens, and it holds while the tile fades,
+      // so the brightness lives in the tile and the glyphs don't churn as the foam thins.
+      if (tile >= 0.5) {
+        const g = 1 + clamp(Math.round((1 - t) * 8 + hash3(key, 3, 3) - 0.5), 0, 8);
+        if (!s.CG[i] || g < s.CG[i]) s.CG[i] = g;
+        putGlyph(s, i, SKIN[s.CG[i] - 1], s.CG[i] <= 4 ? P.carveLit : P.carveDeep, smooth(0.5, 0.8, tile)); continue;
+      }
+    }
+    if (tile < 0.25) s.CG[i] = 0;
+    const la = smooth(0.07, 0.32, v) * (1 - smooth(0.2, 0.5, tile));
+    // lace is thinner foam, so dimmer than the dense front
+    const a = (LIGHT ? 0.95 : 0.85) * la * (0.35 + 0.65 * smooth(0.07, 0.5, v)) * twinkle(key);
+    if (a < 0.02 || (s.GI[i] && s.IA[i] >= a)) continue;
+    const q = hash3(key, 3, 11);
+    putGlyph(s, i, q < 0.6 ? G[':'] : q < 0.92 ? G['·'] : G['*'], ink, a);
+  }
+  // 8. Seaweed.
   for (const w of weeds) if (w.wd === wd) drawWeed(s, w);
 }
 
@@ -991,7 +1404,7 @@ function warm() {
   simT = 0; stepN = 0;
   let far = 0;
   for (const s of screens) for (let c = 0; c < s.cols; c++) far = Math.max(far, s.sea0c[c] - s.topC[c]);
-  const secs = clamp(+(params.get('warm') || 0) || (tauFor(far + 80 * S) + 22), 5, 600);
+  const secs = clamp(+(params.get('warm') || 0) || (tauFor(far + 80 * S) + 22), 5, 1200);
   WARM = true;
   for (let t = 0; t < secs - 6; t += 1 / 60) step(1 / 60);
   WARM = false;
@@ -1016,7 +1429,7 @@ const onChange = ui(function onChange(k) {
   save();
   if (k === 'theme' || k === 'glowColour') setTheme();
   if (k === 'calm' || k === 'grid') repaintAll = true;
-  if (k === 'layout' || k === 'across' || k === 'beach') buildDesk();
+  if (k === 'layout' || k === 'across' || k === 'beach' || k === 'study') buildDesk();
 });
 function addReset(row, label, defText, isDef, reset) {
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rs'; btn.textContent = '↺';
@@ -1077,13 +1490,13 @@ function refreshAll() { for (const k in refresh) refresh[k](); }
 
 document.getElementById('reset').addEventListener('click', ui(() => {
   const was = set; set = normalize(null); save(); refreshAll(); setTheme();
-  if (was.layout !== set.layout || was.across !== set.across || was.beach !== set.beach) buildDesk();
+  if (was.layout !== set.layout || was.across !== set.across || was.beach !== set.beach || was.study !== set.study) buildDesk();
 }));
 document.getElementById('bigset').addEventListener('click', bigSetNow);
 const pauseBtn = document.getElementById('pause');
 pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Play' : 'Pause'; ptrQ = []; });
 document.getElementById('copy').addEventListener('click', async () => {
-  const text = JSON.stringify({ sketch: 'beach s1', ...set }, null, 2);
+  const text = JSON.stringify({ sketch: 'beach s1b', ...set }, null, 2);
   const btn = document.getElementById('copy');
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
@@ -1132,20 +1545,67 @@ function loop(now) {
   }
 }
 
+/** What the viewer sees, frame by frame (`look`: debug only). Steps the sea as the app would at `fps` for `secs`,
+ *  draws each frame, reads it back and takes every cell's mean luminance (0 to 255, inside its grid lines).
+ *  A *jump* is a cell whose luminance changes in one frame by more than half of its whole swing over the window
+ *  (its brightest minus its darkest; cells that never swing by 12 are left out): a cell switching on or off, or a
+ *  line leaving one row for the next. A front sliding through a cell by coverage takes several frames and never
+ *  jumps. *Flicker* is how much the light (each cell's luminance above 12, summed) wobbles from frame to frame
+ *  around its 0.3 s average (rms, as a share of the mean). */
+function measure(fps, secs) {
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), s = screens[0], N = s.N;
+  const all = new Float32Array(F * N), HBs = new Uint8Array(F * N), GIs = new Uint8Array(F * N); const tot = [];
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) step(H_STEP);
+    render();
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data, W = canvas.width;
+    let sum = 0;
+    for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+      const x0 = s.X[c] + 2, x1 = s.X[c + 1] - 1, y0 = s.Y[r] + 2, y1 = s.Y[r + 1] - 1;
+      let L = 0, m = 0;
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const o = (y * W + x) * 4; L += 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]; m++; }
+      const i = r * s.cols + c, v = m ? L / m : 0; all[f * N + i] = v; sum += Math.max(0, v - 12);
+    }
+    HBs.set(s.HB, f * N); GIs.set(s.GI, f * N);
+    tot.push(sum);
+  }
+  let jumps = 0, swinging = 0; const why = {}, rows = new Int32Array(s.rows);
+  for (let i = 0; i < N; i++) {
+    let lo = 1e9, hi = -1e9; for (let f = 0; f < F; f++) { const v = all[f * N + i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (hi - lo < 12) continue; swinging++;
+    const lim = 0.5 * (hi - lo);
+    for (let f = 1; f < F; f++) {
+      const a = all[(f - 1) * N + i], b = all[f * N + i]; if (Math.abs(b - a) <= lim) continue;
+      jumps++; rows[(i / s.cols) | 0]++;
+      const h0 = HBs[(f - 1) * N + i], h1 = HBs[f * N + i], g0 = GIs[(f - 1) * N + i], g1 = GIs[f * N + i];
+      const k = (h0 !== h1 ? 'tile ' + (h1 ? 'on' : 'off') : h1 ? 'tile' : 'glyph') + (g0 !== g1 ? (g1 ? (g0 ? ', glyph changes' : ', glyph on') : ', glyph off') : '') + (b > a ? ', up' : ', down');
+      why[k] = (why[k] || 0) + 1;
+    }
+  }
+  const k = Math.max(1, Math.round(0.15 * fps)); let e2 = 0, mean = 0, cnt = 0;
+  for (let f = k; f < tot.length - k; f++) { let a = 0; for (let j = -k; j <= k; j++) a += tot[f + j]; a /= 2 * k + 1; e2 += (tot[f] - a) ** 2; mean += tot[f]; cnt++; }
+  return { fps, secs, from: +(simT - secs).toFixed(2), jumpsPerSec: +(jumps / secs).toFixed(1), cellsThatSwing: swinging, why, rows: Array.from(rows),
+    flicker: +(Math.sqrt(e2 / Math.max(1, cnt)) / Math.max(1, mean / Math.max(1, cnt))).toFixed(4) };
+}
+
 function start() {
   resize();
   setTheme();
   buildDesk();
+  // A still: `?warm=T` runs the sea to T s, `&after=1.5` on for 1.5 s more, `&freeze=1` holds it there.
+  if (params.has('after')) for (let k = Math.round(+params.get('after') * 60); k > 0; k--) step(H_STEP);
+  if (params.get('freeze') === '1') { paused = true; pauseBtn.textContent = 'Play'; }
+  if (params.get('still') === '1') { toggle.style.display = 'none'; panel.style.display = 'none'; }
   buildPanel();
   setPanel(params.has('panel') ? params.get('panel') !== '0' : window.innerWidth > 900);
-  if (params.get('debug') === '1') window.__beach = { step, render, bigSetNow, dropWeed: ui(dropWeed), onChange, perf, toWorld,
-    get set() { return set; }, get worlds() { return worlds; }, get screens() { return screens; }, get t() { return simT; }, get weeds() { return weeds; } };
+  if (params.get('debug') === '1') window.__beach = { step, render, bigSetNow, dropWeed: ui(dropWeed), onChange, perf, toWorld, measure,
+    get set() { return set; }, get worlds() { return worlds; }, get screens() { return screens; }, get t() { return simT; }, get weeds() { return weeds; },
+    get paused() { return paused; }, set paused(v) { paused = v; } };
   requestAnimationFrame(loop);
 }
 window.addEventListener('resize', ui(() => {
   resize();
-  const key = set.layout + '|' + set.across + '|' + (set.layout === 'one' ? WIN_W + 'x' + WIN_H : '');
-  if (key !== layoutKey) buildDesk(); else place();
+  if (deskKey() !== layoutKey) buildDesk(); else place();
 }));
 
 const fontReady = document.fonts && document.fonts.load ? document.fonts.load('600 14px "Geist Mono"') : Promise.resolve();
