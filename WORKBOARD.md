@@ -381,6 +381,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach1d, the incoming wave stops being a line (`briefs/beach1d.md`): building (the same builder, new run).
     Added mid-run (the director: "also needs to be a bit slower the waves and water receeding especially"): Do 4,
     about 0.8 x incoming and 0.6 x drain to start, both as URL parameters; sent to the builder.
+    Built: beach-sketch @ 0664271 (done with concerns, `reports/beach1d.md`): waves arrive at 5 to 15 degrees
+    and peel, crest height varies along the wave, foam comes from how hard it breaks, glow follows the foam;
+    `?wave=0.8&drain=0.6` gives run-up 0.79 x and drain 1.56 x as long; clip `clips/swash-camera2-v2.mp4`; 0
+    jumps at 60 and 30 fps. Manager's look (frame sheets 8.5 to 22.5 s): wave 2 arrives in pieces with gaps, wave 3
+    at a clear angle peeling, the drain leaves fingers and patches; the lit sea's leading edge can still read as one
+    clean slanted edge before the foam reaches it; unbroken waves stay dark. Concerns: the clip's pointer crosses
+    a film, not an arriving sheet; camera 5 shows the skew as a bow. Shown to the director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
