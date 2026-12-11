@@ -400,6 +400,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     v2 against v3): v3's draining film shows lit fingers where v2's was dark; still subtle, below the arrival.
     Concerns: one blob, not lace, in wave 1's drain; the sheen may read as water lasting longer. Shown to the
     director.
+    The director: "cool" (2026-12-11): the water is done. Next: stage 2, one ghost crab; the manager's plan in words
+    to the director first.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
