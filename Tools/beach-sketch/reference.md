@@ -78,3 +78,68 @@ everywhere else.
 - **Where it's dark.** Right in front of each foam band (the trough, 5), the deep water outside the break, the
   clear water between bands (7), and the sheet once it's still. The darkest water sits next to the brightest foam
   (`look.edge-and-pocket`).
+
+## Close up (beach1c)
+
+For the close camera: about 2 m of beach across the screen (`?camera=2`) or 5 m (`?camera=5`). Links only; nothing
+here is committed.
+
+**Pictures and film**
+
+13. [Espuma a recuar na praia do Porto Santo](https://commons.wikimedia.org/wiki/File:Espuma_a_recuar_na_praia_do_Porto_Santo_%286305761568%29.jpg).
+    Foam drawing back over wet sand, seen almost straight down, a pebble for scale. Lace with round holes, threads
+    much thinner than the holes; the wet sand is darker than the dry and shines.
+14. [Padrão de espuma sobre a areia no Porto Santo](https://commons.wikimedia.org/wiki/File:Padr%C3%A3o_de_espuma_sobre_a_areia_no_Porto_Santo_%286305762712%29.jpg).
+    A lace pattern on sand, top-down. Holes 2 to 8 cm across (estimated from the grain and the frame), stretched
+    downslope as it drains.
+15. [Espuma da rebentação a cobrir a areia no Porto Santo](https://commons.wikimedia.org/wiki/File:Espuma_da_rebenta%C3%A7%C3%A3o_a_cobrir_a_areia_no_Porto_Santo_%286305757580%29.jpg).
+    The edge of a sheet with its lace: a dense rim, then lace, then clear sheet.
+16. [Wave & swash line, Sand Beach, Maine](https://commons.wikimedia.org/wiki/File:Wave_%26_swash_line_%28Sand_Beach%2C_Mt._Desert_Island%2C_Maine%2C_USA%29_1.jpg).
+    A swash rim close up: a bubbly edge a few cm deep, scalloped, with the last run-up's line behind it.
+17. [Current lineations & swash lines, San Salvador Island](https://commons.wikimedia.org/wiki/File:Current_lineations_%26_swash_lines_on_aragonite_sand_beach_%28San_Salvador_Island%2C_Bahamas%29_1_%2815986557271%29.jpg).
+    Old swash lines left on the sand and fine streaks aligned with the backwash.
+18. [Bioluminescence at Paraparaumu Beach 1](https://commons.wikimedia.org/wiki/File:Bioluminescence_at_Paraparaumu_Beach_1.jpg)
+    and [224020](https://commons.wikimedia.org/wiki/File:Bioluminescence_at_Paraparaumu_Beach_224020.jpg).
+    At night the moving edge of the sheet glows as a band with sparks in it; the water behind and the sand stay dark.
+19. [Strandwellen (Periodendauer)](https://commons.wikimedia.org/wiki/File:Strandwellen_%28Periodendauer%29.webm).
+    A film of waves on a beach with the periods marked: 8.32, 7.36, 8.52 and 5.72 s, so about 5.7 to 8.5 s
+    between arrivals.
+20. [Swash zone and beachface morphology](https://commons.wikimedia.org/wiki/File:Swash_zone_and_beachface_morphology.JPG).
+    A diagram of the swash lens: thick at the start, thinning to a film at the top of the run-up.
+
+**Text**
+
+- Coastal Wiki, [Swash zone dynamics](https://www.coastalwiki.org/wiki/Swash_zone_dynamics): run-up and backwash
+  velocities in the field reach 2 to 5 m/s; run-up is usually shorter than the backwash; the flow is a thin sheet
+  that diverges, so the swash lens thins rapidly; for short-wave bores the fastest flow is at the start of
+  inundation, then an almost linear slowing; infiltration matters on coarse sand.
+- Hoernemann, [Field observations of wave runup on a sand beach](https://archive.org/details/fieldobservation00hoer)
+  (1967): at the top of the run-up the water momentarily stops and only a thin layer is left; the backwash speeds up
+  steadily; an incoming foam line is slowed, or stopped, by the previous backwash, so successive run-ups differ.
+- Benbow, [A temporal and spatial analysis of wave-generated foam patterns in the surf zone](https://archive.org/details/atemporalndspati1094547904)
+  (2015): from above, foam holes grow steadily as the foam ages (at surf-zone scale, about 0.1 m² a second).
+
+**What makes it read up close**
+
+- The moving edge is the event: a dense rim, then lace, then clear sheet (13, 15, 16).
+- Lace: thin threads around holes, holes growing and stretching downslope as the sheet drains (13, 14; Benbow).
+- The sheet slows to a stop, thins to a film, then drains back faster and faster (Hoernemann; Coastal Wiki).
+- Each run-up is different, because the last backwash gets in the way (Hoernemann; 19).
+- At night the light is in the moving edge, with sparks; still water and sand are dark (18).
+- Wet sand is darker than dry and stays so for a while (13).
+
+**Numbers for a small swash, and where they come from**
+
+| | value | source |
+|---|---|---|
+| front speed at the start of the run-up | field 2 to 5 m/s; a small swash on a calm day estimated at 1 to 1.5 m/s | Coastal Wiki (field); the small-swash value is my estimate |
+| run-up time | 1 to 2 s | estimate, from run-up shorter than backwash (Coastal Wiki) and 6 to 9 s periods (19) |
+| drain time | 2 to 4 s | estimate, same reasoning |
+| run-up length | 0.5 to 1 m | estimate for a small swash on a 0.08 slope |
+| lace holes | 2 to 8 cm | estimate from 13 and 14 |
+| wave interval | 5.7 to 8.5 s | film 19 |
+| beach slope | tan β 0.08 | estimate (a moderate sand beach) |
+
+What the sketch's sim actually does (measured at x 2.5 m, seed 7): the bore reaches the shore 4.7 cm deep at about
+0.5 m/s, runs 0.83 m up the slope in about 2.3 s, stops, and drains in 2 to 2.5 s as a 1 mm film at about 0.3 m/s.
+Its front is slower than the estimate above; the run-up length and the times fall inside the estimates.

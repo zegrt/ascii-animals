@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swash test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@600&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; position: absolute; left: 0; top: 0; image-rendering: auto; }
+  #err { color: #c88; font: 13px ui-monospace, monospace; padding: 16px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   THE SCALE SHEET. One number turns metres into points: PT_PER_M. Everything below is in metres and seconds.
+
+   camera        screen width   pt per metre   one cell (13 × 18.9 pt)   screen height (1169 pt)
+   ?camera=2     2 m            900            1.45 × 2.1 cm             1.30 m
+   ?camera=5     5 m            360            3.6 × 5.2 cm              3.25 m
+
+   thing (real)                          size or speed           at camera 2        at camera 5
+   beach face slope                      tan β 0.08 (est.)       -                  -
+   still water depth at the inflow edge  12.8 cm                 -                  -
+   incoming bore (inner surf, broken)    2.5 to 6 cm high        -                  -
+   swash front, start of the run-up      1 to 1.5 m/s            900 to 1350 pt/s   360 to 540 pt/s
+   run-up length (small swash)           0.5 to 1 m              450 to 900 pt      180 to 360 pt
+   run-up time / drain time              1 to 2 s / 2 to 4 s     -                  -
+   sheet depth near the front            2 to 10 mm              -                  -
+   foam lace holes                       2 to 8 cm               20 to 70 pt        7 to 30 pt
+   a finger in the water                 2 cm wide               18 pt              7 pt
+   wave interval                         6.5 to 9.5 s            -                  -
+   glow after the water stops            fades in about 0.35 s   -                  -
+   a sparkle (one dinoflagellate flash)  0.45 s (up in 0.15)    -                  -
+   sim grid                              6.25 mm                 5.6 pt (finer      2.25 pt
+                                                                 than a cell)
+   measured in this sim (x 2.5 m, seed 7): front 0.5 to 0.6 m/s at the shoreline (450 to 540 pt/s at camera 2),
+   run-up 0.83 m in about 2.3 s, drain 2 to 2.5 s as a 1 mm film at about 0.3 m/s. Slower than the sheet above;
+   see the report.
+   Sources and estimates: Tools/beach-sketch/reference.md, "Close up".
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+const Q = new URLSearchParams(location.search);
+const CAMERA = Q.get('camera') === '5' ? 5 : 2;
+const PT_PER_M = 1800 / CAMERA;                       // the one number
+
+// The world (metres; x along the shore, y landward, down the screen).
+const DOMAIN_W = 5.0, DOMAIN_H = 3.5;                 // the sim covers the 5 m camera's view (and some sand below)
+const DX = 0.00625;                                   // sim grid, 6.25 mm
+const NX = Math.round(DOMAIN_W / DX), NY = Math.round(DOMAIN_H / DX);
+const SLOPE = 0.08;                                   // beach face, tan β
+const Y_SHORE = 1.6;                                  // still water line, from the inflow edge
+const G = 9.81;
+const NSUB = 8, DT_FRAME = 1 / 60, DT = DT_FRAME / NSUB;
+// Where each camera looks (top-left of the screen, in metres). Camera 5 sees the whole sim from the inflow edge;
+// camera 2 sees a 2 m crop around the swash zone. Same world, same waves; only the camera differs.
+const VIEW = CAMERA === 5 ? { x: 0, y: 0 } : { x: 1.5, y: 1.3 };
+
+// The screen: 1800 × 1169 pt unless ?screen=WxH or ?screen=window.
+const SCR = (() => {
+  const s = Q.get('screen');
+  if (s === 'window') return { w: innerWidth, h: innerHeight };
+  const m = (s || '').match(/^(\d+)x(\d+)$/);
+  return m ? { w: +m[1], h: +m[2] } : { w: 1800, h: 1169 };
+})();
+const DPR = Q.has('dpr') ? +Q.get('dpr') : (devicePixelRatio || 1);
+// The app's grid: cw = clamp(round(w/124), 8, 13), ch from cw, cells stretched to fill the screen exactly.
+const CW0 = Math.max(8, Math.min(13, Math.round(SCR.w / 124))), CH0 = Math.round(CW0 * 19 / 13);
+const COLS = Math.round(SCR.w / CW0), ROWS = Math.round(SCR.h / CH0);
+const CELL_W = SCR.w / COLS, CELL_H = SCR.h / ROWS;
+
+// Seeded randomness for the waves.
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const SEED = +(Q.get('seed') || 7);
+const rand = rng(SEED);
+const between = (a, b) => a + (b - a) * rand();
+
+// ─── WebGL2 ────────────────────────────────────────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+function fail(msg) { document.body.innerHTML = '<div id="err">' + msg + '</div>'; throw new Error(msg); }
+if (!gl) fail('WebGL2 is not available.');
+if (!gl.getExtension('EXT_color_buffer_float')) fail('EXT_color_buffer_float is not available.');
+
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const int NX = ${NX}, NY = ${NY};
+const float DX = ${DX.toFixed(6)}, G = ${G.toFixed(3)}, DOMAIN_W = ${DOMAIN_W.toFixed(3)};
+const float EPS = 1e-4;                       // thinner than this is dry
+uniform sampler2D S;                          // h, u (right face), v (lower face), unused
+uniform sampler2D B;                          // bed elevation (m, still water = 0)
+ivec2 W(ivec2 p) { p.x = (p.x % NX + NX) % NX; p.y = clamp(p.y, 0, NY - 1); return p; }
+vec4 st(ivec2 p) { return texelFetch(S, W(p), 0); }
+float bed(ivec2 p) { return texelFetch(B, W(p), 0).r; }
+uint pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x ^ v.y ^ v.z; }
+float hash(ivec2 p, int k) { return float(pcg(uvec3(uvec2(p + 65536), uint(k)))) * (1.0 / 4294967296.0); }
+// Cellular noise on a lattice that wraps along the shore (n lattice cells across the domain).
+float worley(vec2 q, int n) {
+  vec2 i = floor(q), f = fract(q); float d = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 c = ivec2(i) + ivec2(x, y); c.x = (c.x % n + n) % n;
+    vec2 o = vec2(hash(c, 11), hash(c, 12));
+    d = min(d, length(vec2(x, y) + o - f));
+  }
+  return d;
+}
+float vnoise(vec2 q, int n) {
+  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  ivec2 c = ivec2(i); int x0 = (c.x % n + n) % n, x1 = (x0 + 1) % n;
+  float a = hash(ivec2(x0, c.y), 21), b = hash(ivec2(x1, c.y), 21), cc = hash(ivec2(x0, c.y + 1), 21), d = hash(ivec2(x1, c.y + 1), 21);
+  return mix(mix(a, b, f.x), mix(cc, d, f.x), f.y);
+}
+uniform vec2 uRidge;          // surface curvature (1/m) where ridges start and saturate
+// Light on the ridges of the water's surface (wake arms, wavelets): convex free surface, read fresh every frame.
+float ridge(ivec2 t, float h, float b) {
+  // Two texels apart (12.5 mm): a crease one or two texels wide is grid noise, not a ridge you could see.
+  if (h < 0.003) return 0.0;
+  ivec2 X = ivec2(2, 0), Y = ivec2(0, 2);
+  vec4 l = st(t - X), r = st(t + X), u = st(t - Y), d = st(t + Y);
+  if (min(min(l.r, r.r), min(u.r, d.r)) < 0.002) return 0.0;
+  float e = h + b;
+  float lap = ((l.r + bed(t - X)) + (r.r + bed(t + X)) + (u.r + bed(t - Y)) + (d.r + bed(t + Y)) - 4.0 * e) / (4.0 * DX * DX);
+  return smoothstep(uRidge.x, uRidge.y, -lap);
+}
+`;
+const VERT = `#version 300 es
+const vec2 P[3] = vec2[3](vec2(-1, -1), vec2(3, -1), vec2(-1, 3));
+void main() { gl_Position = vec4(P[gl_VertexID], 0, 1); }`;
+
+// The incoming waves, the same function on the GPU and here.
+const WAVES_GLSL = `
+uniform vec4 uWA[4];   // t0 (s), height (m), decay (s), crest delay (s)
+uniform vec4 uWB[4];   // phases of the alongshore envelope and crest, envelope depth
+float etaIn(float x, float t) {
+  float e = 0.0, X = 6.2831853 * x / DOMAIN_W;
+  for (int k = 0; k < 4; k++) {
+    vec4 a = uWA[k], b = uWB[k];
+    if (a.y <= 0.0) continue;
+    float tau = t - a.x - a.w * (0.5 + 0.5 * sin(X + b.z)) - 0.09 * sin(5.0 * X + 2.3 * b.z) - 0.07 * sin(11.0 * X + 1.7 * b.x) - 0.04 * sin(23.0 * X + 0.7 * b.y);
+    if (tau <= 0.0) continue;
+    float env = 1.0 + b.w * sin(X + b.x) + 0.5 * b.w * sin(3.0 * X + b.y)
+              + 0.16 * sin(7.0 * X + 3.1 * b.x) + 0.12 * sin(13.0 * X + 2.2 * b.y) + 0.08 * sin(29.0 * X + 1.3 * b.z);
+    e += a.y * env * (1.0 - exp(-tau / 0.15)) * exp(-tau / a.z);
+  }
+  return e;
+}`;
+
+// Pass 1 of a substep: velocities. Semi-Lagrangian advection, gravity on the water surface, wet/dry faces,
+// bottom friction, vorticity confinement, the finger, the inflow edge (Flather: waves in, backwash out).
+const FS_VEL = HEAD + WAVES_GLSL + `
+uniform sampler2D VC;
+uniform float uDT, uT, uCF, uKLIN, uUMAX;
+uniform vec4 uFinger;      // grid x, grid y, radius (m), strength 0..1
+uniform vec2 uFingerV;     // m/s
+out vec4 o;
+float sampU(vec2 pos) { vec2 q = pos - vec2(0.5, 0.0); ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  return mix(mix(st(i).g, st(i + ivec2(1, 0)).g, f.x), mix(st(i + ivec2(0, 1)).g, st(i + ivec2(1, 1)).g, f.x), f.y); }
+float sampV(vec2 pos) { vec2 q = pos - vec2(0.0, 0.5); ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  return mix(mix(st(i).b, st(i + ivec2(1, 0)).b, f.x), mix(st(i + ivec2(0, 1)).b, st(i + ivec2(1, 1)).b, f.x), f.y); }
+// The finger pushes water out of its way, ahead and to the sides (a bow), and barely drags it: it parts the sheet.
+vec2 fingerPush(vec2 pos) {
+  if (uFinger.w <= 0.0) return vec2(0.0);
+  vec2 d = pos - uFinger.xy; d.x -= float(NX) * round(d.x / float(NX));
+  float r = length(d) * DX, sp = min(length(uFingerV), 0.8);
+  if (r > 2.0 * uFinger.z || sp < 0.02) return vec2(0.0);
+  vec2 out_ = d / max(length(d), 1e-4), dir = uFingerV / max(length(uFingerV), 1e-4);
+  float w = uFinger.w * (1.0 - smoothstep(0.6 * uFinger.z, 2.0 * uFinger.z, r));
+  float ahead = 0.35 + 0.65 * max(0.0, dot(out_, dir));
+  return w * (0.9 * sp * ahead * out_ + 0.15 * uFingerV);
+}
+float face(float vel, float h0, float h1, float b0, float b1, float vAcross, vec2 vcf, vec2 pos, float push) {
+  bool d0 = h0 < EPS, d1 = h1 < EPS;
+  if ((d0 && d1) || (d0 && b0 > h1 + b1) || (d1 && b1 > h0 + b0)) return 0.0;
+  vel -= uDT * G * ((h1 + b1) - (h0 + b0)) / DX;
+  float hf = 0.5 * (h0 + h1);
+  vel += uDT * vcf.x * smoothstep(0.002, 0.01, hf);
+  float sp = length(vec2(vel, vAcross));
+  vel /= 1.0 + uDT * (uCF * sp + uKLIN) / max(hf, 0.0015);
+  vel = mix(vel, push, min(1.0, abs(push) * 4.0) * 0.25);
+  return clamp(vel, -uUMAX, uUMAX);
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 s = st(p), sR = st(p + ivec2(1, 0)), sD = st(p + ivec2(0, 1));
+  float b = bed(p), bR = bed(p + ivec2(1, 0)), bD = bed(p + ivec2(0, 1));
+  vec2 vcC = texelFetch(VC, W(p), 0).xy;
+  // u on the right face
+  vec2 pu = vec2(p) + vec2(0.5, 0.0);
+  float vf = 0.25 * (st(p + ivec2(0, -1)).b + s.b + st(p + ivec2(1, -1)).b + sR.b);
+  float u = sampU(pu - uDT * vec2(s.g, vf) / DX);
+  u = face(u, s.r, sR.r, b, bR, vf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(1, 0)), 0).xy), pu, fingerPush(pu).x);
+  // v on the lower face
+  vec2 pv = vec2(p) + vec2(0.0, 0.5);
+  float uf = 0.25 * (st(p + ivec2(-1, 0)).g + s.g + st(p + ivec2(-1, 1)).g + sD.g);
+  float v = sampV(pv - uDT * vec2(uf, s.b) / DX);
+  v = face(v, s.r, sD.r, b, bD, uf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(0, 1)), 0).xy).yx, pv, fingerPush(pv).y);
+  if (p.y == 0) {                         // the inflow edge: waves in, whatever comes back goes out
+    float d0 = max(-b, 0.02), x = (float(p.x) + 0.5) * DX;
+    v = sqrt(G / d0) * (2.0 * etaIn(x, uT) - (sD.r - d0));
+    u = 0.0;
+  }
+  if (p.y >= NY - 2) v = 0.0;
+  o = vec4(s.r, u, v, 0.0);
+}`;
+
+// Pass 2 of a substep: water height from the fluxes through the four faces (upwind), infiltration into the sand.
+const FS_H = HEAD + WAVES_GLSL + `
+uniform float uDT, uT, uKINF;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 s = st(p);
+  float h = s.r;
+  if (p.y == 0) { o = vec4(max(-bed(p), 0.02) + etaIn((float(p.x) + 0.5) * DX, uT), s.g, s.b, 0.0); return; }
+  vec4 l = st(p - ivec2(1, 0)), u = st(p - ivec2(0, 1)), r = st(p + ivec2(1, 0)), d = st(p + ivec2(0, 1));
+  float FR = s.g * (s.g > 0.0 ? h : r.r), FL = l.g * (l.g > 0.0 ? l.r : h);
+  float GD = s.b * (s.b > 0.0 ? h : d.r), GU = u.b * (u.b > 0.0 ? u.r : h);
+  h -= uDT / DX * (FR - FL + GD - GU);
+  h -= uDT * uKINF * smoothstep(0.0, 0.004, bed(p));
+  o = vec4(max(h, 0.0), s.g, s.b, 0.0);
+}`;
+
+// Once a frame: vorticity, strain, convergence, speed at cell centres.
+const FS_CURL = HEAD + `
+out vec4 o;
+vec2 vel(ivec2 p) { return vec2(0.5 * (st(p).g + st(p - ivec2(1, 0)).g), 0.5 * (st(p).b + st(p - ivec2(0, 1)).b)); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 l = vel(p - ivec2(1, 0)), r = vel(p + ivec2(1, 0)), u = vel(p - ivec2(0, 1)), d = vel(p + ivec2(0, 1));
+  vec4 s = st(p);
+  float ux = (s.g - st(p - ivec2(1, 0)).g) / DX, vy = (s.b - st(p - ivec2(0, 1)).b) / DX;
+  float uy = (d.x - u.x) / (2.0 * DX), vx = (r.y - l.y) / (2.0 * DX);
+  float wet = smoothstep(0.0005, 0.003, s.r);
+  float curl = (vx - uy) * wet;
+  float strain = sqrt(2.0 * (ux * ux + vy * vy) + (uy + vx) * (uy + vx)) * wet;
+  float conv = max(0.0, -(ux + vy)) * wet;
+  o = vec4(curl, strain, conv, length(vel(p)) * wet);
+}`;
+
+// Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
+const FS_VC = HEAD + `
+uniform sampler2D C; uniform float uVC;
+out vec4 o;
+float w(ivec2 p) { return abs(texelFetch(C, W(p), 0).x); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 n = vec2(w(p + ivec2(1, 0)) - w(p - ivec2(1, 0)), w(p + ivec2(0, 1)) - w(p - ivec2(0, 1))) * 0.5;
+  n /= length(n) + 1e-5;
+  float c = texelFetch(C, W(p), 0).x;
+  o = vec4(uVC * vec2(n.y * c, -n.x * c) * DX, 0.0, 0.0);
+}`;
+
+// The lace's coordinates, carried by the flow: two layers (metres), each reset to the world in turn and crossfaded
+// (a flow map), so the lace drifts, stretches and swirls with the water without smearing away.
+const LACE_P = 2.4;   // seconds between resets of a layer
+const FS_UV = HEAD + `
+uniform sampler2D U; uniform float uDT, uT;
+out vec4 o;
+vec4 uv(ivec2 p) { return texelFetch(U, W(p), 0); }
+vec4 samp(vec2 q) { ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  vec4 a = uv(i), b = uv(i + ivec2(1, 0)), c = uv(i + ivec2(0, 1)), d = uv(i + ivec2(1, 1));
+  // unwrap across the alongshore seam before mixing
+  float L = DOMAIN_W;
+  b.xz += L * round((a.xz - b.xz) / L); c.xz += L * round((a.xz - c.xz) / L); d.xz += L * round((a.xz - d.xz) / L);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+vec2 vel(ivec2 p) { return vec2(0.5 * (st(p).g + st(p - ivec2(1, 0)).g), 0.5 * (st(p).b + st(p - ivec2(0, 1)).b)); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 xy = (vec2(p) + 0.5) * DX;
+  vec4 r = samp(vec2(p) - uDT * vel(p) / DX);
+  float pa = fract(uT / ${LACE_P.toFixed(2)}), pa0 = fract((uT - uDT) / ${LACE_P.toFixed(2)});
+  float pb = fract(uT / ${LACE_P.toFixed(2)} + 0.5), pb0 = fract((uT - uDT) / ${LACE_P.toFixed(2)} + 0.5);
+  if (pa < pa0) r.xy = xy;
+  if (pb < pb0) r.zw = xy;
+  o = r;
+}`;
+
+// Dye, carried by the flow (MacCormack): r foam, g glow, b sparkle age (0 = none), a wet sand.
+const FS_DYE1 = HEAD + `
+uniform sampler2D D; uniform float uDT;
+out vec4 o;
+vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
+vec4 samp(vec2 q) { ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  return mix(mix(dye(i), dye(i + ivec2(1, 0)), f.x), mix(dye(i + ivec2(0, 1)), dye(i + ivec2(1, 1)), f.x), f.y); }
+vec2 vel(ivec2 p) { return vec2(0.5 * (st(p).g + st(p - ivec2(1, 0)).g), 0.5 * (st(p).b + st(p - ivec2(0, 1)).b)); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 d = dye(p);
+  vec2 back = vec2(p) - uDT * vel(p) / DX;
+  vec4 a = samp(back);
+  o = vec4(a.rg, d.b, d.a);
+}`;
+const FS_DYE2 = HEAD + WAVES_GLSL + `
+uniform sampler2D D, F, C;          // original dye, forward-advected dye, curl/strain
+uniform float uDT, uT, uFrame;
+uniform vec4 uFinger; uniform vec2 uFingerV;
+uniform vec4 uK;                    // foam from convergence, foam from speed, glow gain, sparkle rate in water
+uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
+uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
+out vec4 o;
+vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
+vec4 fwd(ivec2 p) { return texelFetch(F, W(p), 0); }
+vec4 sampF(vec2 q) { ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
+  return mix(mix(fwd(i), fwd(i + ivec2(1, 0)), f.x), mix(fwd(i + ivec2(0, 1)), fwd(i + ivec2(1, 1)), f.x), f.y); }
+vec2 vel(ivec2 p) { return vec2(0.5 * (st(p).g + st(p - ivec2(1, 0)).g), 0.5 * (st(p).b + st(p - ivec2(0, 1)).b)); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 d = dye(p), s = st(p), c = texelFetch(C, W(p), 0);
+  vec2 v = vel(p);
+  // MacCormack: forward, back again, correct, clamp to the four texels the forward step read.
+  vec2 back = vec2(p) - uDT * v / DX;
+  vec2 fa = fwd(p).rg;
+  vec2 bb = sampF(vec2(p) + uDT * v / DX).rg;
+  vec2 m = fa + 0.5 * (d.rg - bb);
+  ivec2 i = ivec2(floor(back));
+  vec2 a0 = dye(i).rg, a1 = dye(i + ivec2(1, 0)).rg, a2 = dye(i + ivec2(0, 1)).rg, a3 = dye(i + ivec2(1, 1)).rg;
+  m = clamp(m, min(min(a0, a1), min(a2, a3)), max(max(a0, a1), max(a2, a3)));
+  float foam = m.r, glow = m.g, spark = d.b, wet = d.a;
+  float h = s.r, wp = smoothstep(0.0003, 0.002, h);
+  vec2 xy = (vec2(p) + 0.5) * DX;
+  float spd = c.w, strain = c.y, conv = c.z;
+  // The front: moving water with dry sand just ahead of it (the run-up's leading edge, not the backwash).
+  // Foam piles in the leading 4 cm; the glow lights the leading 16 cm, softer the farther from the tip, so the bright
+  // band is deep enough for the cells to follow it without popping (it moves about half a cell a frame).
+  float front = 0.0, frontWide = 0.0;
+  if (spd > 0.05 && wp > 0.0) {
+    vec2 dir = v / max(length(v), 1e-4);
+    for (int k = 1; k <= 16; k++) {
+      float dry = 1.0 - smoothstep(0.0003, 0.0015, st(ivec2(floor(vec2(p) + 0.5 + dir * float(k) * 1.6))).r);
+      if (k <= 4) front = max(front, dry);
+      frontWide = max(frontWide, dry * (1.0 - 0.05 * float(k)));
+    }
+  }
+  float fw = 0.0;                    // the finger's reach
+  if (uFinger.w > 0.0) {
+    vec2 dd = vec2(p) + 0.5 - uFinger.xy; dd.x -= float(NX) * round(dd.x / float(NX));
+    fw = uFinger.w * (1.0 - smoothstep(0.6 * uFinger.z, 2.5 * uFinger.z, length(dd) * DX));
+  }
+  front *= 1.0 - fw; frontWide *= 1.0 - fw;   // a finger parts the water; it doesn't make foam
+  float stir = (1.0 - fw) * spd * (1.0 + 4.0 * front);
+  // Foam: piled up at the front, with holes; it frays (thin foam goes first).
+  foam += uDT * wp * (uK.x * front * spd + uK.y * conv);
+  float life = mix(uK2.w, uK2.z, wp);
+  foam -= uDT * (foam / life + 0.1);
+  foam *= 1.0 - 0.3 * fw * min(1.0, length(uFingerV) / 0.15);      // the finger parts the foam
+  // Glow: made where the water is stirred, gone about 0.35 s after it stops.
+  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spd - 0.1) + 4.0 * frontWide * spd);
+  glow -= uDT * glow / 0.35;
+  // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
+  if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
+  else {
+    float area = DX * DX;
+    float rate = uK.w * wp * max(0.0, stir - 0.12) + uK2.x * wet * (1.0 - wp);
+    rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * wet * (1.0 - wp));   // in the sheet; fewer on wet sand
+    if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
+      vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
+      float fv = length(uFingerV), behind = fv > 0.05 ? smoothstep(0.0, 0.03, -dot(dd, uFingerV / fv)) : 0.0;
+      float near = 1.0 - smoothstep(0.08, 0.25, length(dd));
+      rate += uSparkWake * uFinger.w * behind * near * min(1.0, fv / 0.3) * ridge(p, h, bed(p));
+    }
+    if (hash(p, int(uFrame) * 3 + 1) < rate * area * uDT) spark = 1e-3;
+  }
+  // Wet sand: wets at once, dries over minutes.
+  wet = wp > 0.0 ? wet + (1.0 - wet) * min(1.0, uDT / 0.15) * wp : wet;
+  wet -= uDT * wet / 120.0 * smoothstep(0.0, 0.01, bed(p));
+  if (p.y == 0) {                        // the inflow edge: the bore's broken face brings foam, only while it arrives
+    float e = etaIn(xy.x, uT), rise = smoothstep(0.0, 0.006, e - etaIn(xy.x, uT - 0.05));
+    vec2 q = vec2(xy.x, -uT * 1.1);
+    foam = rise * smoothstep(0.012, 0.035, e) * (0.5 + 0.4 * vnoise(q / (DOMAIN_W / 12.0), 12));
+    glow = rise * smoothstep(0.012, 0.045, e) * 0.3;
+  }
+  o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 1.0));
+}`;
+
+// The cells: each cell samples the sim by coverage (exact box filter over the sim texels under it).
+const FS_CELLS = HEAD + `
+uniform sampler2D D, U;
+uniform float uT;
+float laceAt(vec2 q) { return smoothstep(0.12, 0.5, worley(q / (DOMAIN_W / 84.0), 84)); }   // 1 foam, 0 hole; holes 2 to 6 cm
+uniform vec2 uView;           // metres, top-left of the screen
+uniform vec2 uCell;           // cell size in metres
+uniform float uSparkE;        // a flash's light, in sim texels' worth of full brightness
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec2 lo = (uView + vec2(c) * uCell) / DX, hi = lo + uCell / DX;
+  ivec2 i0 = ivec2(floor(lo)), i1 = ivec2(ceil(hi)) - 1;
+  vec4 a0 = vec4(0), a1 = vec4(0); float wsum = 0.0;
+  for (int y = 0; y < 12; y++) {
+    int ty = i0.y + y; if (ty > i1.y) break;
+    float wy = min(hi.y, float(ty + 1)) - max(lo.y, float(ty));
+    for (int x = 0; x < 9; x++) {
+      int tx = i0.x + x; if (tx > i1.x) break;
+      float w = (min(hi.x, float(tx + 1)) - max(lo.x, float(tx))) * wy;
+      ivec2 t = ivec2(tx, ty);
+      vec4 s, d; float b;
+      float mask = 1.0;
+      if (ty >= NY) { s = vec4(0); d = vec4(0); b = 1.0; }
+      else {
+        s = st(t); d = texelFetch(D, W(t), 0); b = bed(t);
+        if (d.r > 0.01) {
+          vec4 q = texelFetch(U, W(t), 0);
+          float pa = fract(uT / ${LACE_P.toFixed(2)}), wa = 1.0 - abs(2.0 * pa - 1.0);
+          float l = wa * laceAt(q.xy) + (1.0 - wa) * laceAt(q.zw);
+          float e = 0.72 - 0.42 * clamp(d.r / 1.4, 0.0, 1.0);        // thin foam keeps only its threads
+          mask = smoothstep(e, e + 0.18, l);
+        }
+      }
+      float wp = smoothstep(0.0003, 0.002, s.r);
+      float sp = d.b > 0.0 ? (d.b < 0.333 ? d.b / 0.333 : exp(-(d.b - 0.333) * 5.6)) : 0.0;   // up in 0.15 s, gone by 0.45 s
+      a0 += w * vec4(wp, d.r * mask, d.g * (0.45 + 0.55 * mask), sp);
+      float rg = ty < NY ? ridge(t, s.r, b) : 0.0;
+      a1 += w * vec4(d.a, s.r, smoothstep(0.0003, 0.004, s.r) * (1.0 - smoothstep(0.004, 0.02, s.r)), rg);
+      wsum += w;
+    }
+  }
+  a0 /= wsum; a1 /= wsum;
+  a0.w = min(1.5, a0.w * uSparkE);   // mean flash light over the cell × a flash's light: farther cameras see dimmer cells
+  o0 = a0; o1 = a1;
+}`;
+
+// The picture: tiles inset 1 pt with carved glyphs where the water glows as a body, light glyphs for lace and
+// sparkles, the ground by coverage (dry sand, wet sand, water).
+const RAMP = ':;t%SX8#@';
+const GLYPHS = ' ' + RAMP + '·*+.,\'`';
+const FS_DRAW = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D C0, C1, A;
+uniform vec2 uScr;            // screen, pt
+uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
+out vec4 o;
+uint pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x ^ v.y ^ v.z; }
+float hash(ivec2 p, int k) { return float(pcg(uvec3(uvec2(p + 65536), uint(k)))) * (1.0 / 4294967296.0); }
+vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
+float glyph(float gi, vec2 local, vec2 cell) {
+  vec2 a = vec2(uSlotW, uSlotH) * 0.5 + (local - cell * 0.5) * uDpr;
+  if (a.x < 0.0 || a.y < 0.0 || a.x > uSlotW || a.y > uSlotH) return 0.0;
+  return texture(A, vec2((gi * uSlotW + a.x) / (uNG * uSlotW), a.y / uSlotH)).a;
+}
+void main() {
+  vec2 pt = vec2(gl_FragCoord.x, uScr.y * uDpr - gl_FragCoord.y) / uDpr;
+  vec2 cell = uScr / vec2(uCols, uRows);
+  ivec2 c = ivec2(min(floor(pt / cell), vec2(uCols - 1.0, uRows - 1.0)));
+  vec2 local = pt - vec2(c) * cell;
+  vec4 a = texelFetch(C0, c, 0), b = texelFetch(C1, c, 0);
+  float water = a.x, foam = a.y, glow = a.z, spark = a.w, wet = b.x, depth = b.y, film = b.z, ridge = b.w;
+  // Ground.
+  vec3 DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.), FILM = rgb(5., 13., 18.), SHALLOW = rgb(3., 9., 13.), DEEP = rgb(1., 4., 8.);
+  vec3 CYAN = rgb(110., 230., 255.), FOAM = rgb(72., 86., 96.), CARVE_LIT = rgb(14., 15., 19.), CARVE_DEEP = rgb(27., 29., 36.);
+  vec3 ground = mix(DRY, WETC, wet);
+  vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
+  sea = mix(sea, FILM, film / max(water, 0.05));
+  ground = mix(ground, sea, water);
+  ground += CYAN * 0.16 * min(glow, 1.0) * water;
+  vec3 col = ground;
+  // Dry sand grain: sparse, dim, fixed; gone where the sand is wet.
+  float hg = hash(c, 1);
+  if (hg < 0.2) {
+    float gi = 1.0 + 9.0 + 3.0 + floor(hash(c, 2) * 4.0);
+    col = mix(col, rgb(150., 142., 130.), 0.15 * (1.0 - wet) * (1.0 - water) * glyph(gi, local, cell));
+  }
+  // The water's light: glow makes it bright, foam alone stays dim.
+  float lum = 0.35 * foam + 1.3 * glow + 0.5 * ridge;
+  float gshare = clamp((1.3 * glow + 0.5 * ridge) / max(lum, 1e-4), 0.0, 1.0);
+  vec3 lit = mix(FOAM, CYAN, gshare);
+  float tile = smoothstep(0.42, 0.7, lum);
+  // Lace and faint light: light glyphs on the dark ground, fixed per cell.
+  float la = smoothstep(0.14, 0.45, lum) * (1.0 - tile);
+  if (la > 0.0) {
+    float r = hash(c, 3);
+    float gi = r < 0.55 ? 1.0 + 9.0 : (r < 0.85 ? 1.0 : 2.0);        // · : ;
+    col = mix(col, lit * (0.6 + 0.4 * smoothstep(0.14, 0.45, lum)), la * glyph(gi, local, cell));
+  }
+  // Tiles: inset 1 pt, a carved glyph that gets sparser as the light grows (crossfaded, never switched).
+  if (tile > 0.0) {
+    float inX = smoothstep(1.0 - 0.5 / uDpr, 1.0 + 0.5 / uDpr, local.x) * (1.0 - smoothstep(cell.x - 1.0 - 0.5 / uDpr, cell.x - 1.0 + 0.5 / uDpr, local.x));
+    float inY = smoothstep(1.0 - 0.5 / uDpr, 1.0 + 0.5 / uDpr, local.y) * (1.0 - smoothstep(cell.y - 1.0 - 0.5 / uDpr, cell.y - 1.0 + 0.5 / uDpr, local.y));
+    float t = smoothstep(0.42, 1.5, lum);
+    vec3 tc = lit * (0.5 + 0.5 * t);
+    float k = clamp((1.0 - t) * 8.0 + hash(c, 4) * 0.8 - 0.4, 0.0, 8.0);
+    float k0 = floor(k), f = k - k0;
+    float g = mix(glyph(1.0 + k0, local, cell), glyph(1.0 + min(k0 + 1.0, 8.0), local, cell), f);
+    vec3 carve = k0 < 4.0 ? CARVE_LIT : CARVE_DEEP;
+    vec3 tileCol = mix(tc, carve, g);
+    col = mix(col, tileCol, tile * inX * inY);
+  }
+  // Sparkles: a bright light glyph, fading in and out with the flash.
+  float sa = clamp(spark, 0.0, 1.0);
+  if (sa > 0.0) {
+    float r = hash(c, 5);
+    float gi = r < 0.45 ? 1.0 + 9.0 + 1.0 : (r < 0.8 ? 1.0 + 9.0 + 2.0 : 1.0 + 9.0);   // * + ·
+    col = mix(col, rgb(175., 245., 255.), sa * glyph(gi, local, cell));
+  }
+  o = vec4(col, 1.0);
+}`;
+
+// Each cell's light eases toward the sim's value (frame-rate independent): a crest thinner and faster than the
+// cells can show fades instead of popping, and anything that lasts keeps its full light.
+const FS_EASE = `#version 300 es
+precision highp float;
+uniform sampler2D R0, R1, P0, P1;
+uniform vec4 uA, uR;          // per-frame approach when rising / falling: water, foam, glow, sparkle
+uniform vec2 uRg;             // the same for ridge light
+uniform vec2 uCap;            // the most water and sparkle may change in this frame
+uniform float uCapD;          // the most the lace or the tile may change in this frame
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+float lum(vec4 a, vec4 b) { return 0.35 * a.y + 1.3 * a.z + 0.5 * b.w; }
+vec2 drawn(float l) { return vec2(smoothstep(0.14, 0.45, l), smoothstep(0.42, 0.7, l)); }   // lace and tile, as FS_DRAW
+float moved(vec2 a, vec2 b) { vec2 d = abs(a - b); return max(d.x, d.y); }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 r0 = texelFetch(R0, c, 0), r1 = texelFetch(R1, c, 0), p0 = texelFetch(P0, c, 0), p1 = texelFetch(P1, c, 0);
+  vec4 d0 = (r0 - p0) * mix(uR, uA, step(p0, r0));
+  float d1 = (r1.w - p1.w) * (r1.w > p1.w ? uRg.x : uRg.y);
+  // The light channels move together, scaled down only while the light crosses the lace and tile ramps.
+  vec2 D0 = drawn(lum(p0, p1)); float lo = 0.0, hi = 1.0;
+  if (moved(drawn(lum(p0 + vec4(0, d0.yz, 0), vec4(0, 0, 0, p1.w + d1))), D0) > uCapD) {
+    for (int i = 0; i < 10; i++) {
+      float m = 0.5 * (lo + hi);
+      if (moved(drawn(lum(p0 + m * vec4(0, d0.yz, 0), vec4(0, 0, 0, p1.w + m * d1))), D0) > uCapD) hi = m; else lo = m;
+    }
+  } else lo = 1.0;
+  o0 = p0 + vec4(clamp(d0.x, -uCap.x, uCap.x), lo * d0.yz, clamp(d0.w, -uCap.y, uCap.y));
+  o1 = vec4(r1.xyz, p1.w + lo * d1);
+}`;
+
+function compile(fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh), lines = src.split('\n');
+      const m = log.match(/0:(\d+)/); const at = m ? +m[1] : 0;
+      fail('Shader error:\n' + log + '\n' + lines.slice(Math.max(0, at - 4), at + 2).join('\n'));
+    }
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail('Link error: ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), name = a.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, a.name); }
+  return { p, u };
+}
+function tex(w, h, internal, format, type, data, filter) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data || null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter || gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter || gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function target(w, h, data, n) {
+  const ts = [], fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  for (let i = 0; i < (n || 1); i++) {
+    const t = tex(w, h, gl.RGBA32F, gl.RGBA, gl.FLOAT, data); ts.push(t);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+  }
+  if (n > 1) gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) fail('Framebuffer incomplete.');
+  return { t: ts[0], ts, fb, w, h };
+}
+
+// ─── The world: bed, still water ───────────────────────────────────────────────────────────────────────────────
+const bedData = new Float32Array(NX * NY), stateData = new Float32Array(NX * NY * 4), dyeData = new Float32Array(NX * NY * 4);
+{
+  const r2 = rng(SEED * 31 + 5);
+  const ph = [r2() * 6.283, r2() * 6.283, r2() * 6.283], rip = [];
+  for (let k = 0; k < 24; k++) rip.push([1 + Math.floor(r2() * 40), r2() * 6.283, (r2() - 0.5) * 30, r2() * 6.283]);
+  const bumps = []; for (let k = 0; k < 8; k++) bumps.push([8 + Math.floor(r2() * 13), r2() * 6.283, 10 + r2() * 14, r2() * 6.283]);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = (i + 0.5) * DX, y = (j + 0.5) * DX, X = 2 * Math.PI * x / DOMAIN_W;
+    let b = (y - Y_SHORE) * SLOPE;
+    b += 0.006 * Math.sin(2 * X + ph[0]) * Math.exp(-(((y - Y_SHORE - 0.5) / 0.6) ** 2));   // two gentle cusps, 2.5 m apart
+    b += 0.003 * Math.sin(3 * X + ph[1] + 2 * y);
+    let rr = 0; for (const [kx, p, ky, q] of rip) rr += Math.sin(kx * X + p) * Math.sin(ky * y + q);   // sand roughness, a few mm
+    b += 0.0009 * rr / Math.sqrt(rip.length);
+    let bump = 0; for (let k = 0; k < bumps.length; k++) { const [kx, p, ky, q] = bumps[k]; bump += Math.sin(kx * X + p + 0.8 * Math.sin(ky * 0.37 * y + q)) * Math.sin(ky * y + q); }
+    b += 0.0035 * bump / Math.sqrt(bumps.length);       // sand undulations 25 to 60 cm across, a few mm high
+    const o = j * NX + i;
+    bedData[o] = b;
+    stateData[o * 4] = Math.max(0, -b);
+    dyeData[o * 4 + 3] = b < 0 ? 1 : 0;
+  }
+}
+const bedTex = tex(NX, NY, gl.R32F, gl.RED, gl.FLOAT, bedData);
+let SA = target(NX, NY, stateData), SB = target(NX, NY, stateData);
+let DA = target(NX, NY, dyeData), DB = target(NX, NY, dyeData);
+const uvData = new Float32Array(NX * NY * 4);
+for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const o = (j * NX + i) * 4; uvData[o] = uvData[o + 2] = (i + 0.5) * DX; uvData[o + 1] = uvData[o + 3] = (j + 0.5) * DX; }
+let UA = target(NX, NY, uvData), UB = target(NX, NY, uvData);
+const DT1 = target(NX, NY), CURL = target(NX, NY), VCT = target(NX, NY);
+const CELLS = target(COLS, ROWS, null, 2);
+let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = -1;
+
+const P = {
+  vel: compile(FS_VEL), h: compile(FS_H), curl: compile(FS_CURL), vc: compile(FS_VC),
+  uv: compile(FS_UV), dye1: compile(FS_DYE1), dye2: compile(FS_DYE2), cells: compile(FS_CELLS), ease: compile(FS_EASE), draw: compile(FS_DRAW),
+};
+const vao = gl.createVertexArray();
+
+// Tunables (physical where they can be; see the sheet).
+const K = {
+  CF: 0.012,           // bottom friction factor (est.)
+  KLIN: 0.0004,        // a little laminar drag for the thinnest film (m/s)
+  KINF: 0.0006,        // infiltration into the sand above the still water line (m/s, est.)
+  VC: 7.0,             // vorticity confinement
+  foamFront: 10, foamConv: 0.0, glowGain: 2.0, sparkWater: 120,
+  sparkWet: 3, sparkFinger: 1800, sparkWake: 6000, foamLifeWater: 3.0, foamLifeSand: 2.2,
+  sparkE: 10,          // a flash is as bright as this many sim texels at full light
+  easeUp: 0.04, easeDown: 0.1, easeWater: 0.05, easeSparkUp: 0.05, easeSparkDown: 0.06,   // cell light easing (s)
+  capWater: 5, capSpark: 9,   // the fastest change per second of water cover and a flash
+  capDrawn: 5,                // and of the lace and the tile (0 to 1): each takes 0.2 s to come on, 6 frames at 30 fps
+  ridgeLo: 6, ridgeHi: 30,   // surface curvature (1/m) that lights a ridge: a 2 mm wake arm on 30 mm of water is about 15
+};
+
+// ─── Waves: a loop of single cycles, each different ────────────────────────────────────────────────────────────
+const waves = [];
+let nextWave = 1.5;
+function scheduleWaves(t) {
+  while (nextWave < t + 3) {
+    waves.push({
+      t0: nextWave, A: between(0.03, 0.06), T: between(0.9, 1.9), D: between(0.0, 0.18),
+      p1: rand() * 6.283, p2: rand() * 6.283, p3: rand() * 6.283, env: between(0.1, 0.3),
+    });
+    nextWave += between(6.5, 9.5);
+  }
+  while (waves.length && t - waves[0].t0 > 8 * waves[0].T + 1) waves.shift();
+}
+const WA = new Float32Array(16), WB = new Float32Array(16);
+function packWaves() {
+  WA.fill(0); WB.fill(0);
+  waves.slice(-4).forEach((w, k) => { WA.set([w.t0, w.A, w.T, w.D], k * 4); WB.set([w.p1, w.p2, w.p3, w.env], k * 4); });
+}
+
+// ─── The finger ────────────────────────────────────────────────────────────────────────────────────────────────
+const finger = { x: -1, y: -1, vx: 0, vy: 0, lastMove: -99, strength: 0, tx: null, ty: null };
+const FINGER_R = 0.012;              // metres: a fingertip about 2 cm wide
+function fingerFeed(xm, ym) { finger.tx = xm; finger.ty = ym; }     // where the pointer is, in metres
+function fingerStep(t) {             // once a sim frame: velocity from the frame's move, lifted when it rests
+  if (finger.tx !== null) {
+    if (finger.x < 0) { finger.x = finger.tx; finger.y = finger.ty; }
+    const dx = finger.tx - finger.x, dy = finger.ty - finger.y;
+    if (Math.hypot(dx, dy) > 2e-4) finger.lastMove = t;
+    finger.vx += (dx / DT_FRAME - finger.vx) * 0.5; finger.vy += (dy / DT_FRAME - finger.vy) * 0.5;
+    finger.x = finger.tx; finger.y = finger.ty;
+  }
+  const target = t - finger.lastMove < 0.8 ? 1 : 0;   // a resting pointer is a finger lifted out of the water
+  finger.strength += (target - finger.strength) * Math.min(1, DT_FRAME / (target ? 0.08 : 0.3));
+}
+// A scripted pointer for the clips (metres, seconds since the clip started): rest on wet sand, wander a little
+// between waves, then cross a running sheet and a draining one.
+const SCRIPT = Q.get('script') === '1';
+function scriptAt(t) {
+  const keys = [                                       // t, x, y (world metres)
+    [0, 2.05, 2.25], [1.5, 2.05, 2.25], [3.2, 2.45, 2.15], [4.0, 2.6, 2.3], [5.5, 2.6, 2.3],
+    [6.0, 1.85, 1.95], [7.2, 3.1, 2.05], [7.8, 3.15, 2.05], [8.6, 2.2, 1.85], [10, 2.2, 1.85],
+    [13.0, 2.2, 1.85], [14.5, 2.9, 2.35], [16, 2.9, 2.35], [17.2, 1.8, 2.02], [17.8, 1.8, 2.02], [19.3, 3.2, 1.98],
+    [20, 3.2, 1.98], [21, 2.6, 2.4], [22, 2.0, 2.3], [24.2, 2.0, 2.3], [25.4, 3.0, 1.92], [26.2, 2.3, 2.05], [31, 2.3, 2.05],
+  ];
+  let k = 0; while (k < keys.length - 2 && keys[k + 1][0] <= t) k++;
+  const [t0, x0, y0] = keys[k], [t1, x1, y1] = keys[k + 1];
+  const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), e = u * u * (3 - 2 * u);
+  return [x0 + (x1 - x0) * e, y0 + (y1 - y0) * e];
+}
+let clipT0 = 0;
+
+// ─── Stepping ──────────────────────────────────────────────────────────────────────────────────────────────────
+let simT = 0, frameN = 0;
+function bindTex(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+function run(prog, out, texs, set) {
+  gl.useProgram(prog.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fb : null);
+  gl.viewport(0, 0, out ? out.w : canvas.width, out ? out.h : canvas.height);
+  let unit = 0;
+  for (const [name, t] of Object.entries(texs)) { bindTex(unit, t); if (prog.u[name]) gl.uniform1i(prog.u[name], unit); unit++; }
+  if (set) set(prog.u);
+  gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function fingerUniforms(u) {
+  gl.uniform4f(u.uFinger, finger.x / DX, finger.y / DX, FINGER_R, finger.strength);
+  gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
+}
+function stepFrame() {
+  scheduleWaves(simT); packWaves();
+  if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
+  fingerStep(simT);
+  // Once a frame: curl, confinement.
+  run(P.curl, CURL, { S: SA.t, B: bedTex });
+  run(P.vc, VCT, { S: SA.t, B: bedTex, C: CURL.t }, u => gl.uniform1f(u.uVC, K.VC));
+  for (let k = 0; k < NSUB; k++) {
+    const t = simT + k * DT;
+    run(P.vel, SB, { S: SA.t, B: bedTex, VC: VCT.t }, u => {
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN);
+      gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
+    });
+    run(P.h, SA, { S: SB.t, B: bedTex }, u => {
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF);
+      gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB);
+    });
+  }
+  simT += DT_FRAME; frameN++;
+  // Dye.
+  run(P.curl, CURL, { S: SA.t, B: bedTex });
+  run(P.dye1, DT1, { S: SA.t, B: bedTex, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
+  run(P.dye2, DB, { S: SA.t, B: bedTex, D: DA.t, F: DT1.t, C: CURL.t }, u => {
+    gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
+    gl.uniform4f(u.uK, K.foamFront, K.foamConv, K.glowGain, K.sparkWater);
+    gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
+    gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
+    gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
+  });
+  [DA, DB] = [DB, DA];
+  run(P.uv, UB, { S: SA.t, B: bedTex, U: UA.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); });
+  [UA, UB] = [UB, UA];
+}
+
+// ─── Drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
+let atlasTex = null, slotW = 0, slotH = 0;
+function buildAtlas() {
+  slotW = Math.round(CW0 * DPR); slotH = Math.round(CH0 * DPR);
+  const cv = document.createElement('canvas'); cv.width = slotW * GLYPHS.length; cv.height = slotH;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.font = `600 ${Math.round(CH0 * 0.74) * DPR}px "Geist Mono", ui-monospace, monospace`;
+  [...GLYPHS].forEach((g, i) => cx.fillText(g, i * slotW + slotW / 2, slotH / 2 + DPR));
+  atlasTex = tex(cv.width, cv.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+}
+function layout() {
+  canvas.width = Math.round(SCR.w * DPR); canvas.height = Math.round(SCR.h * DPR);
+  const s = Math.min(innerWidth / SCR.w, innerHeight / SCR.h);
+  canvas.style.width = SCR.w * s + 'px'; canvas.style.height = SCR.h * s + 'px';
+  canvas.style.left = (innerWidth - SCR.w * s) / 2 + 'px'; canvas.style.top = (innerHeight - SCR.h * s) / 2 + 'px';
+}
+function render() {
+  run(P.cells, CELLS, { S: SA.t, B: bedTex, D: DA.t, U: UA.t }, u => {
+    gl.uniform1f(u.uT, simT);
+    gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
+    gl.uniform2f(u.uView, VIEW.x, VIEW.y); gl.uniform2f(u.uCell, CELL_W / PT_PER_M, CELL_H / PT_PER_M); gl.uniform1f(u.uSparkE, K.sparkE);
+  });
+  const dt = easeT < 0 ? 1e9 : Math.max(0, simT - easeT); easeT = simT;
+  const k = tau => 1 - Math.exp(-dt / tau);
+  run(P.ease, EB, { R0: CELLS.ts[0], R1: CELLS.ts[1], P0: EA.ts[0], P1: EA.ts[1] }, u => {
+    gl.uniform4f(u.uA, k(K.easeWater), k(K.easeUp), k(K.easeUp), k(K.easeSparkUp));
+    gl.uniform4f(u.uR, k(K.easeWater), k(K.easeDown), k(K.easeDown), k(K.easeSparkDown));
+    gl.uniform2f(u.uRg, k(K.easeUp), k(K.easeDown));
+    const c = Math.min(dt, 1);
+    gl.uniform2f(u.uCap, K.capWater * c, K.capSpark * c); gl.uniform1f(u.uCapD, K.capDrawn * c);
+  });
+  [EA, EB] = [EB, EA];
+  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex }, u => {
+    gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
+    gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);
+    gl.uniform1f(u.uSlotW, slotW); gl.uniform1f(u.uSlotH, slotH); gl.uniform1f(u.uNG, GLYPHS.length);
+  });
+}
+
+// Pointer → metres.
+canvas.addEventListener('pointermove', e => {
+  if (SCRIPT) return;
+  const r = canvas.getBoundingClientRect();
+  const xp = (e.clientX - r.left) / r.width * SCR.w, yp = (e.clientY - r.top) / r.height * SCR.h;
+  fingerFeed(VIEW.x + xp / PT_PER_M, VIEW.y + yp / PT_PER_M);
+});
+
+// ─── The loop ──────────────────────────────────────────────────────────────────────────────────────────────────
+const FPS = [60, 30, 15].includes(+Q.get('fps')) ? +Q.get('fps') : 60;
+const perf = { ms: 0, fps: 0 };
+let paused = false, last = 0, acc = 0, msSum = 0, nFrames = 0, statT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (last && now - last < 1000 / FPS - 3) return;
+  const real = last ? Math.min(0.25, (now - last) / 1000) : DT_FRAME;
+  last = now;
+  const t0 = performance.now();
+  if (!paused) { acc += real; let n = 0; while (acc >= DT_FRAME - 1e-6 && n < 4) { stepFrame(); acc -= DT_FRAME; n++; } if (n === 4) acc = 0; }
+  render();
+  msSum += performance.now() - t0; nFrames++;
+  if (now - statT > 1000) { perf.ms = msSum / nFrames; perf.fps = nFrames * 1000 / (now - statT || 1000); msSum = 0; nFrames = 0; statT = now; }
+}
+
+// ─── Checks (debug) ────────────────────────────────────────────────────────────────────────────────────────────
+// Per-cell light, read back from the drawn picture: jumps (a one-frame change bigger than half a cell's whole swing),
+// flicker, and the share of cells that change each frame (the energy cost).
+function readCells() {
+  const w = canvas.width, h = canvas.height, px = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const out = new Float32Array(COLS * ROWS), sx = w / SCR.w;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const x0 = Math.ceil(c * CELL_W * sx) + 1, x1 = Math.floor((c + 1) * CELL_W * sx) - 1;
+    const y0 = Math.ceil(r * CELL_H * sx) + 1, y1 = Math.floor((r + 1) * CELL_H * sx) - 1;
+    let L = 0, m = 0;
+    for (let y = y0; y < y1; y += 1) { const row = (h - 1 - y) * w; for (let x = x0; x < x1; x += 1) { const o = (row + x) * 4; L += 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2]; m++; } }
+    out[r * COLS + c] = m ? L / m : 0;
+  }
+  return out;
+}
+function measure(fps, secs) {
+  const wasPaused = paused; paused = true;
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), N = COLS * ROWS, all = new Float32Array(F * N), tot = [], changed = [];
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) stepFrame();
+    render();
+    const v = readCells(); all.set(v, f * N);
+    let sum = 0, ch = 0; for (let i = 0; i < N; i++) { sum += v[i]; if (f && Math.abs(v[i] - all[(f - 1) * N + i]) > 0.5) ch++; }
+    tot.push(sum); if (f) changed.push(ch / N);
+  }
+  let jumps = 0, swinging = 0;
+  for (let i = 0; i < N; i++) {
+    let lo = 1e9, hi = -1e9; for (let f = 0; f < F; f++) { const v = all[f * N + i]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (hi - lo < 12) continue; swinging++;
+    for (let f = 1; f < F; f++) if (Math.abs(all[f * N + i] - all[(f - 1) * N + i]) > 0.5 * (hi - lo)) jumps++;
+  }
+  const k = Math.max(1, Math.round(0.15 * fps)); let e2 = 0, mean = 0, cnt = 0;
+  for (let f = k; f < F - k; f++) { let a = 0; for (let j = -k; j <= k; j++) a += tot[f + j]; a /= 2 * k + 1; e2 += (tot[f] - a) ** 2; mean += tot[f]; cnt++; }
+  const sorted = changed.slice().sort((a, b) => a - b);
+  paused = wasPaused;
+  return { fps, secs, from: +(simT - secs).toFixed(2), jumpsPerSec: +(jumps / secs).toFixed(2), cellsThatSwing: swinging, cells: N,
+    flicker: +(Math.sqrt(e2 / Math.max(1, cnt)) / Math.max(1, mean / Math.max(1, cnt))).toFixed(4),
+    changedPerFrame: { mean: +(changed.reduce((a, b) => a + b, 0) / changed.length).toFixed(4), p90: +sorted[Math.floor(0.9 * sorted.length)].toFixed(4), max: +sorted[sorted.length - 1].toFixed(4) } };
+}
+// Which layer makes the jumps: for each jump, the cell's water, foam, glow, sparkle and ridge before and after.
+function readCellTex() {
+  const n = COLS * ROWS, a = new Float32Array(n * 4), b = new Float32Array(n * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, EA.fb);      // the eased light the picture is drawn from
+  gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, COLS, ROWS, gl.RGBA, gl.FLOAT, a);
+  gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, COLS, ROWS, gl.RGBA, gl.FLOAT, b);
+  gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  return { a, b };
+}
+function jumpCauses(fps, secs) {
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), N = COLS * ROWS, L = new Float32Array(F * N), T = [];
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) stepFrame();
+    render(); L.set(readCells(), f * N);
+    const { a, b } = readCellTex(), q = new Float32Array(N * 5);
+    for (let i = 0; i < N; i++) { q[i * 5] = a[i * 4]; q[i * 5 + 1] = 0.35 * a[i * 4 + 1]; q[i * 5 + 2] = 1.3 * a[i * 4 + 2]; q[i * 5 + 3] = a[i * 4 + 3]; q[i * 5 + 4] = 0.5 * b[i * 4 + 3]; }
+    T.push(q);
+  }
+  const names = ['water', 'foam', 'glow', 'spark', 'ridge'], by = { water: 0, foam: 0, glow: 0, spark: 0, ridge: 0 }, ex = [];
+  for (let i = 0; i < N; i++) {
+    let lo = 1e9, hi = -1e9; for (let f = 0; f < F; f++) { const v = L[f * N + i]; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (hi - lo < 12) continue;
+    for (let f = 1; f < F; f++) if (Math.abs(L[f * N + i] - L[(f - 1) * N + i]) > 0.5 * (hi - lo)) {
+      let best = 0, bd = -1; for (let k = 0; k < 5; k++) { const d = Math.abs(T[f][i * 5 + k] - T[f - 1][i * 5 + k]); if (d > bd) { bd = d; best = k; } }
+      by[names[best]]++;
+      if (ex.length < 40) ex.push({ f, col: i % COLS, row: Math.floor(i / COLS), dL: +(L[f * N + i] - L[(f - 1) * N + i]).toFixed(1), swing: +(hi - lo).toFixed(1),
+        before: Array.from(T[f - 1].slice(i * 5, i * 5 + 5)).map(v => +v.toFixed(2)), after: Array.from(T[f].slice(i * 5, i * 5 + 5)).map(v => +v.toFixed(2)) });
+    }
+  }
+  return { by, ex };
+}
+// Frame time with the GPU work flushed (a 1-pixel read after each frame).
+function bench(frames) {
+  const px = new Uint8Array(4), ts = [];
+  for (let f = 0; f < frames; f++) {
+    const t0 = performance.now(); stepFrame(); render(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0);
+  }
+  ts.sort((a, b) => a - b);
+  return { median: +ts[ts.length >> 1].toFixed(2), p90: +ts[Math.floor(ts.length * 0.9)].toFixed(2), max: +ts[ts.length - 1].toFixed(2) };
+}
+// Frame capture for the clips: deterministic 60 fps frames, posted to the capture server as PNGs.
+async function capture(frames, startIndex) {
+  paused = true;
+  for (let f = 0; f < frames; f++) {
+    stepFrame(); render();
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    await fetch('/frame?i=' + (startIndex + f), { method: 'POST', body: blob });
+  }
+  return { done: frames, t: simT };
+}
+// A water sample (for checking the physics): depth, velocity at a world point.
+function probe(xm, ym) {
+  const i = Math.floor(xm / DX), j = Math.floor(ym / DX), px = new Float32Array(4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(i, j, 1, 1, gl.RGBA, gl.FLOAT, px);
+  return { h: px[0], u: px[1], v: px[2] };
+}
+function fieldRow(xm) {      // depth and v down a column (world x), every 2.5 cm
+  const i = Math.floor(xm / DX), px = new Float32Array(NY * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, px);
+  const out = []; for (let j = 0; j < NY; j += 4) out.push([+(j * DX).toFixed(3), +(px[j * 4] * 1000).toFixed(1), +px[j * 4 + 2].toFixed(2)]);
+  return out;
+}
+
+function dyeRow(xm) {        // foam, glow, sparkle, wet, and curl/strain/conv/speed down a column, every 2.5 cm
+  const i = Math.floor(xm / DX), a = new Float32Array(NY * 4), c = new Float32Array(NY * 4), s = new Float32Array(NY * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, DA.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, a);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, CURL.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, c);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, s);
+  const out = []; for (let j = 0; j < NY; j += 4) if (s[j * 4] > 0.0003 || a[j * 4] > 0.01) out.push([+(j * DX).toFixed(3), +(s[j * 4] * 1000).toFixed(1), +a[j * 4].toFixed(2), +a[j * 4 + 1].toFixed(2), +c[j * 4 + 1].toFixed(1), +c[j * 4 + 2].toFixed(1), +c[j * 4 + 3].toFixed(2)]);
+  return out;
+}
+
+// ─── Start ─────────────────────────────────────────────────────────────────────────────────────────────────────
+async function start() {
+  layout();
+  try { await Promise.race([document.fonts.load(`600 ${Math.round(CH0 * 0.74)}px "Geist Mono"`), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
+  buildAtlas();
+  const warm = Q.has('warm') ? +Q.get('warm') : 16;
+  for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
+  clipT0 = simT;
+  render();
+  if (Q.get('freeze') === '1') paused = true;
+  if (Q.get('debug') === '1') window.__swash = {
+    measure, jumpCauses, _cells: readCellTex, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
+    get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
+  };
+  requestAnimationFrame(loop);
+}
+start();
+</script>
+</body>
+</html>
