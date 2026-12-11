@@ -340,6 +340,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction 2026-12-11 (the director: "i want the beach to be at the bottome dge and the oean to come from the
     top"): sea from the top, beach along the bottom edge, shoreline height a slider. Brief and concept updated;
     sent to the builder mid-run (a layout change, the rest of the build stands).
+    Correction 2026-12-11 (the director: "also keep in ming multiple screens"): one beach across the desk (along
+    the lowest screen's bottom edge, sea above; the monitor above the laptop is all sea), a desk-layout choice in
+    the sketch. Brief Do 6 and the concept's "Screens and edges" updated; sent with the first correction.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).

@@ -105,7 +105,14 @@ Both can be turned off in Settings, like the Web's flies and jumper.
 
 ## Screens and edges
 
-- Each screen gets its own beach along its bottom edge and its own sea from the top. With one habitat across
+- **One beach across the whole desk** (the director, 2026-12-11: "also keep in ming multiple screens"), with "One
+  habitat across displays" on: the beach lies along the bottom edge of the lowest screen under each stretch of the
+  desk, and the sea fills everything above it. With a monitor above the laptop, the monitor is all sea (dim swell,
+  glow where stirred, the ray passing) and the waves roll on down into the laptop and break on its beach. Side by
+  side, one shoreline runs along both bottoms. A screen with another screen below it gets no beach.
+- Waves, glow and visitors cross the gap between touching screens as one world; crabs stay on the beach, crossing
+  only side by side.
+- With the setting off, each screen gets its own beach along its bottom edge and its own sea from the top. With one habitat across
   displays, crabs may run across a shared side edge into the next screen.
 - Crabs slip off side edges and come back; nothing appears from nowhere (new crabs come out of burrows or from the
   side).

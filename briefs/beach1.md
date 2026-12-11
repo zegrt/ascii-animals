@@ -38,8 +38,15 @@ Read first, in this order:
 5. **Gestures:** move = a glowing trail through water and wet sand, nothing on dry sand. Click = a scrap of seaweed
    lands: in water with a ring of glow (an expanding ring or a small cell-size ripple grid, your call by look), then the
    waves carry it in; on sand it stays. Hold still: nothing yet (it belongs to the crabs).
-6. **Themes:** Dark first and best. Light as the concept says (a beach by day in paper and ink). Calm as the app does.
-7. **Sliders** for what the director will want to judge by eye: glow brightness and reach, sparkle life, sheen life,
+6. **Several screens** (the director, 2026-12-11: "also keep in ming multiple screens"): a layout choice in the
+   panel that draws the desk scaled into the window, with the real gaps between screens: one screen; a 2560x1440
+   monitor directly above a 1512x982 laptop (the director's desk); two screens side by side with different bottom
+   edges. One beach across the desk: along the bottom edge of the lowest screen under each stretch, sea above it, so
+   waves from the monitor roll down into the laptop and break there; a screen with a screen below it gets no beach.
+   Waves and glow continue across touching edges as one world. Plus "one habitat across displays" off: each screen
+   its own beach and sea. Same grid in every screen (the widest screen's cell size, as the app does).
+7. **Themes:** Dark first and best. Light as the concept says (a beach by day in paper and ink). Calm as the app does.
+8. **Sliders** for what the director will want to judge by eye: glow brightness and reach, sparkle life, sheen life,
    wave size and period spread, set frequency, swell visibility. Keep the list short.
 
 ## Checks (by eye, in motion)
