@@ -263,6 +263,23 @@ void main() {
   o = vec4(curl, strain, conv, length(vel(p)) * wet);
 }`;
 
+// Once a frame: the bed. The fixed beach plus shallow runnels down the face (a couple of mm) that drift along the
+// shore and slowly change, so the edge of a sheet running up the sand runs ahead where the sand is lower and lags
+// where it is higher.
+const FS_BED = HEAD + `
+uniform sampler2D B0; uniform float uT, uRag;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 xy = (vec2(p) + 0.5) * DX;
+  float X = 6.2831853 * xy.x / DOMAIN_W, y = xy.y, t = uT;
+  float r = 0.5 * sin(23.0 * X + 1.6 * sin(4.0 * y + 0.4 * t) + 0.6 * t)
+          + 0.35 * sin(37.0 * X - 1.2 * sin(5.5 * y - 0.35 * t) - 0.45 * t + 1.7)
+          + 0.25 * sin(53.0 * X + 0.9 * sin(7.0 * y + 0.55 * t) + 0.8 * t + 4.1);
+  float face = smoothstep(${(Y_SHORE - 0.15).toFixed(3)}, ${(Y_SHORE + 0.15).toFixed(3)}, y);
+  o = vec4(texelFetch(B0, p, 0).r + uRag * face * r, 0.0, 0.0, 0.0);
+}`;
+
 // Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
 const FS_VC = HEAD + `
 uniform sampler2D C; uniform float uVC;
@@ -322,6 +339,8 @@ uniform float uDT, uT, uFrame;
 uniform vec4 uFinger; uniform vec2 uFingerV;
 uniform vec4 uK;                    // foam at the run-up's front, foam from breaking, glow gain, sparkle rate in water
 uniform vec2 uBrk;                  // the drop across a bore's face (m) where it starts and is fully breaking
+uniform vec2 uPace;                 // ?wave and ?drain: water coming in and going back moves this much slower
+uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
 out vec4 o;
@@ -378,20 +397,27 @@ void main() {
   // Foam: made by breaking, and piled up at the run-up's front where the water there is already churned; it frays.
   float churn = smoothstep(0.05, 1.2, foam);
   foam += uDT * wp * (uK.x * front * spd * (0.05 + 0.95 * churn) + uK.y * brk * spd * (0.15 + 1.6 * clump));
-  float life = mix(uK2.w, uK2.z, wp);
-  foam -= uDT * (foam / life + 0.1);
+  // Foam that reaches the top stays on the thin film and goes back down with the drain, thinning as it goes.
+  float film = wp * (1.0 - smoothstep(0.004, 0.012, h));
+  float life = mix(mix(uK2.w, uK2.z, wp), uFilm.x, film);
+  foam -= uDT * (foam / life + 0.1 * (1.0 - 0.5 * film));
   foam *= 1.0 - 0.3 * fw * min(1.0, length(uFingerV) / 0.15);      // the finger parts the foam
   // Glow: made where the water is stirred, gone about 0.35 s after it stops.
   // The front lights up as before where it is white water (even thin); an unbroken stretch arrives darker.
-  float lit = 0.1 + 0.9 * smoothstep(0.03, 0.35, foam);
-  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spd - 0.1) + 4.0 * frontWide * spd * lit);
+  // Unbroken water still glows dimly along its front as it moves over the sand (stirred plankton).
+  // The drain's speed is taken at the beach1c pace, so the slower draining film (water going back down the sand
+  // above the still water line) lights up about as much as it did then.
+  float faint = mix(0.1, 0.3, smoothstep(0.0, 0.01, bed(p)));   // on the sand, above the still water line
+  float lit = faint + (1.0 - faint) * smoothstep(0.03, 0.35, foam);
+  float spdN = v.y < 0.0 ? spd / mix(1.0, uPace.y, smoothstep(0.0, 0.012, bed(p))) : spd;
+  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spdN - 0.1) + 4.0 * frontWide * spd * lit);
   glow -= uDT * glow / 0.35;
   // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
   else {
     float area = DX * DX;
-    float rate = uK.w * wp * max(0.0, stir - 0.12) + uK2.x * wet * (1.0 - wp);
-    rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * wet * (1.0 - wp));   // in the sheet; fewer on wet sand
+    float rate = uK.w * wp * max(0.0, stir - 0.12) + uK2.x * min(wet, 1.0) * (1.0 - wp);
+    rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
       vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
       float fv = length(uFingerV), behind = fv > 0.05 ? smoothstep(0.0, 0.03, -dot(dd, uFingerV / fv)) : 0.0;
@@ -400,16 +426,18 @@ void main() {
     }
     if (hash(p, int(uFrame) * 3 + 1) < rate * area * uDT) spark = 1e-3;
   }
-  // Wet sand: wets at once, dries over minutes.
-  wet = wp > 0.0 ? wet + (1.0 - wet) * min(1.0, uDT / 0.15) * wp : wet;
-  wet -= uDT * wet / 120.0 * smoothstep(0.0, 0.01, bed(p));
+  // Wet sand: wets at once, dries over minutes. Above 1 is the sheen of sand the water has just left: up to 2 under
+  // water on the beach face, back down to 1 over a few seconds once it's gone.
+  float wetTop = 1.0 + smoothstep(0.0, 0.006, bed(p));   // the sheen is for the sand above the still water line
+  wet = wp > 0.0 ? wet + (wetTop - wet) * min(1.0, uDT / 0.15) * wp : wet;
+  wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / 120.0 * smoothstep(0.0, 0.01, bed(p)));
   if (p.y == 0) {                        // the inflow edge: the bore's broken face brings foam, only while it arrives
     float e = etaIn(xy.x, uT), rise = smoothstep(0.0, 0.006, e - etaIn(xy.x, uT - 0.05));
     vec2 q = vec2(xy.x, -uT * 1.1);
     foam = rise * smoothstep(0.03, 0.07, e) * (0.2 + 0.6 * vnoise(q / (DOMAIN_W / 12.0), 12));
     glow = rise * smoothstep(0.012, 0.045, e) * 0.3;
   }
-  o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 1.0));
+  o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 2.0));
 }`;
 
 // The cells: each cell samples the sim by coverage (exact box filter over the sim texels under it).
@@ -489,7 +517,11 @@ void main() {
   // Ground.
   vec3 DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.), FILM = rgb(5., 13., 18.), SHALLOW = rgb(3., 9., 13.), DEEP = rgb(1., 4., 8.);
   vec3 CYAN = rgb(110., 230., 255.), FOAM = rgb(72., 86., 96.), CARVE_LIT = rgb(14., 15., 19.), CARVE_DEEP = rgb(27., 29., 36.);
+  // The sheen: sand the water has just left stays a little lighter for a few seconds (wet above 1, from the sim).
+  float sheen = clamp(wet - 1.0, 0.0, 1.0) * (1.0 - water);
+  wet = min(wet, 1.0);
   vec3 ground = mix(DRY, WETC, wet);
+  ground = mix(ground, FILM, 0.7 * sheen);
   vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
   sea = mix(sea, FILM, film / max(water, 0.05));
   ground = mix(ground, sea, water);
@@ -502,7 +534,7 @@ void main() {
     col = mix(col, rgb(150., 142., 130.), 0.15 * (1.0 - wet) * (1.0 - water) * glyph(gi, local, cell));
   }
   // The water's light: glow makes it bright, foam alone stays dim.
-  float lum = 0.35 * foam + 1.3 * glow + 0.5 * ridge;
+  float lum = 0.35 * foam + 1.3 * glow + 0.5 * ridge + 0.2 * sheen;   // the sheen: the first step or two, no more
   float gshare = clamp((1.3 * glow + 0.5 * ridge) / max(lum, 1e-4), 0.0, 1.0);
   vec3 lit = mix(FOAM, CYAN, gshare);
   float tile = smoothstep(0.42, 0.7, lum);
@@ -625,7 +657,8 @@ const bedData = new Float32Array(NX * NY), stateData = new Float32Array(NX * NY 
     dyeData[o * 4 + 3] = b < 0 ? 1 : 0;
   }
 }
-const bedTex = tex(NX, NY, gl.R32F, gl.RED, gl.FLOAT, bedData);
+const bedTex = tex(NX, NY, gl.R32F, gl.RED, gl.FLOAT, bedData);   // the fixed beach; BED adds the drifting runnels
+const BED = target(NX, NY);
 let SA = target(NX, NY, stateData), SB = target(NX, NY, stateData);
 let DA = target(NX, NY, dyeData), DB = target(NX, NY, dyeData);
 const uvData = new Float32Array(NX * NY * 4);
@@ -636,7 +669,7 @@ const CELLS = target(COLS, ROWS, null, 2);
 let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = -1;
 
 const P = {
-  vel: compile(FS_VEL), h: compile(FS_H), curl: compile(FS_CURL), vc: compile(FS_VC),
+  bed: compile(FS_BED), vel: compile(FS_VEL), h: compile(FS_H), curl: compile(FS_CURL), vc: compile(FS_VC),
   uv: compile(FS_UV), dye1: compile(FS_DYE1), dye2: compile(FS_DYE2), cells: compile(FS_CELLS), ease: compile(FS_EASE), draw: compile(FS_DRAW),
 };
 const vao = gl.createVertexArray();
@@ -647,9 +680,12 @@ const K = {
   KLIN: 0.0004,        // a little laminar drag for the thinnest film (m/s)
   KINF: 0.0006,        // infiltration into the sand above the still water line (m/s, est.)
   backDrag: 2.0,       // the backwash's extra drag (1/s) per unit of wave/drain above 1
+  runnel: 0.0025,      // drifting runnels on the beach face (m, peak about 1.1 x this)
   VC: 7.0,             // vorticity confinement
   foamFront: 10, foamBreak: 18, brkLo: 0.02, brkHi: 0.04, glowGain: 2.0, sparkWater: 120,
   sparkWet: 3, sparkFinger: 1800, sparkWake: 6000, foamLifeWater: 3.0, foamLifeSand: 2.2,
+  foamLifeFilm: 5.0,   // foam on the thin film at the top of the run-up lasts through the drain
+  sheen: 4.0,          // seconds the sand the water just left stays lighter
   sparkE: 10,          // a flash is as bright as this many sim texels at full light
   easeUp: 0.04, easeDown: 0.1, easeWater: 0.05, easeSparkUp: 0.05, easeSparkDown: 0.06,   // cell light easing (s)
   capWater: 5, capSpark: 9,   // the fastest change per second of water cover and a flash
@@ -694,13 +730,13 @@ function fingerStep(t) {             // once a sim frame: velocity from the fram
   const target = t - finger.lastMove < 0.8 ? 1 : 0;   // a resting pointer is a finger lifted out of the water
   finger.strength += (target - finger.strength) * Math.min(1, DT_FRAME / (target ? 0.08 : 0.3));
 }
-// A scripted pointer for the clips (metres, seconds since the clip started): rest on wet sand, wander a little
-// between waves, then cross a running sheet and a draining one.
+// A scripted pointer for the clips (metres, seconds since the clip started): rest on the sand, cross the first sheet
+// as it runs up, then the drain going back, wander a little between waves, cross the third sheet as it arrives.
 const SCRIPT = Q.get('script') === '1';
 function scriptAt(t) {
   const keys = [                                       // t, x, y (world metres)
-    [0, 2.05, 2.25], [1.5, 2.05, 2.25], [3.2, 2.45, 2.15], [4.0, 2.6, 2.3], [5.5, 2.6, 2.3],
-    [6.0, 1.85, 1.95], [7.2, 3.1, 2.05], [7.8, 3.15, 2.05], [8.6, 2.2, 1.85], [10, 2.2, 1.85],
+    [0, 1.9, 2.4], [2.2, 1.9, 2.4], [3.0, 1.75, 1.8], [4.4, 3.2, 1.82], [5.6, 3.2, 1.98],
+    [7.2, 1.9, 2.0], [7.8, 1.9, 2.0], [8.6, 2.2, 1.85], [10, 2.2, 1.85],
     [13.0, 2.2, 1.85], [14.5, 2.9, 2.35], [16, 2.9, 2.35], [17.2, 1.8, 2.02], [17.8, 1.8, 2.02], [19.3, 3.2, 1.98],
     [20, 3.2, 1.98], [21, 2.6, 2.4], [22, 2.0, 2.3], [24.2, 2.0, 2.3], [25.4, 3.0, 1.92], [26.2, 2.3, 2.05], [31, 2.3, 2.05],
   ];
@@ -731,33 +767,35 @@ function stepFrame() {
   scheduleWaves(simT); packWaves();
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
+  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
   // Once a frame: curl, confinement.
-  run(P.curl, CURL, { S: SA.t, B: bedTex });
-  run(P.vc, VCT, { S: SA.t, B: bedTex, C: CURL.t }, u => gl.uniform1f(u.uVC, K.VC));
+  run(P.curl, CURL, { S: SA.t, B: BED.t });
+  run(P.vc, VCT, { S: SA.t, B: BED.t, C: CURL.t }, u => gl.uniform1f(u.uVC, K.VC));
   for (let k = 0; k < NSUB; k++) {
     const t = simT + k * DT;
-    run(P.vel, SB, { S: SA.t, B: bedTex, VC: VCT.t }, u => {
+    run(P.vel, SB, { S: SA.t, B: BED.t, VC: VCT.t }, u => {
       gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN * WAVE); gl.uniform1f(u.uG, G_EFF); gl.uniform2f(u.uBack, BACK_DRAG, K.backDrag * Math.max(0, WAVE / DRAIN - 1));
       gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
     });
-    run(P.h, SA, { S: SB.t, B: bedTex }, u => {
+    run(P.h, SA, { S: SB.t, B: BED.t }, u => {
       gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF * WAVE);
       gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB);
     });
   }
   simT += DT_FRAME; frameN++;
   // Dye.
-  run(P.curl, CURL, { S: SA.t, B: bedTex });
-  run(P.dye1, DT1, { S: SA.t, B: bedTex, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
-  run(P.dye2, DB, { S: SA.t, B: bedTex, D: DA.t, F: DT1.t, C: CURL.t }, u => {
+  run(P.curl, CURL, { S: SA.t, B: BED.t });
+  run(P.dye1, DT1, { S: SA.t, B: BED.t, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
+  run(P.dye2, DB, { S: SA.t, B: BED.t, D: DA.t, F: DT1.t, C: CURL.t }, u => {
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
     gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
+    gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
     gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
   });
   [DA, DB] = [DB, DA];
-  run(P.uv, UB, { S: SA.t, B: bedTex, U: UA.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); });
+  run(P.uv, UB, { S: SA.t, B: BED.t, U: UA.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); });
   [UA, UB] = [UB, UA];
 }
 
@@ -780,7 +818,7 @@ function layout() {
   canvas.style.left = (innerWidth - SCR.w * s) / 2 + 'px'; canvas.style.top = (innerHeight - SCR.h * s) / 2 + 'px';
 }
 function render() {
-  run(P.cells, CELLS, { S: SA.t, B: bedTex, D: DA.t, U: UA.t }, u => {
+  run(P.cells, CELLS, { S: SA.t, B: BED.t, D: DA.t, U: UA.t }, u => {
     gl.uniform1f(u.uT, simT);
     gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
     gl.uniform2f(u.uView, VIEW.x, VIEW.y); gl.uniform2f(u.uCell, CELL_W / PT_PER_M, CELL_H / PT_PER_M); gl.uniform1f(u.uSparkE, K.sparkE);
@@ -943,6 +981,7 @@ async function start() {
   layout();
   try { await Promise.race([document.fonts.load(`600 ${Math.round(CH0 * 0.74)}px "Geist Mono"`), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
   buildAtlas();
+  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, 0); gl.uniform1f(u.uRag, K.runnel); });
   const warm = Q.has('warm') ? +Q.get('warm') : 16;
   for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
   clipT0 = simT;
