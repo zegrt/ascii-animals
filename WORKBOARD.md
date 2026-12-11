@@ -369,6 +369,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (`briefs/beach1c.md`): building (the same builder, new run). Correction (the director: "buld from scratch with
     the fluid sim shit in already"): brief rewritten (a shallow-water sim with foam and glow as dye carried by the
     flow, GPU if possible, nothing reused from beach.html); the builder's run restarted on it.
+    Built: beach-sketch @ 865e3b0 (done with concerns): shallow water on WebGL2 (800 x 560, 8 substeps), foam and
+    glow as dye, the finger as an obstacle; 0 cell jumps at 60 and 30 fps (8.5 a second at 15); 2.3 to 5.5 ms a
+    frame at 2560x1440; while a sheet moves a quarter to a third of the cells change (camera 2). The builder could
+    not play the clips in real time. The manager's look (frames every 1.5 s): the water now behaves like water
+    (lobed fronts, drain fingers, lace); the moving front is a uniform band of tiles 4 to 6 rows deep; everything
+    is dim and sand and sea barely differ. Shown to the director (clips and live page).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
