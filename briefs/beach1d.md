@@ -27,9 +27,15 @@ The manager's diagnosis:
    and gaps elsewhere, and streaks trailing behind as it rushes in.
 3. **Variety in the band.** Foam density and texture vary across the front, so it reads as churning white water,
    not a strip of identical tiles.
-4. Everything else unchanged: the run-up, stop, drain and lace, the glow, the pointer, the smoothing (no cell jumps
+4. **A bit slower** (the director, mid-run: "also needs to be a bit slower the waves and water receeding
+   especially"): the waves coming in a bit slower, the receding water noticeably slower. "A bit" means small steps:
+   start at about 0.8 x the current speed for the incoming wave and about 0.6 x for the drain (it takes about 1.6 x
+   as long), by eye over realism. Do it in a way the sim still looks like water (a time scale on the water, a
+   gentler slope, more friction on the backwash: your call), and expose both as URL parameters (`?wave=0.8&drain=0.6`)
+   so the director can try other values without a rebuild.
+5. Everything else unchanged: the run-up, stop, drain and lace, the glow, the pointer, the smoothing (no cell jumps
    at 60 and 30 fps), the sand.
-5. A new clip at the 2 m camera, same scripted pointer, 25 to 30 s, 60 fps: `clips/swash-camera2-v2.mp4`. Keep the
+6. A new clip at the 2 m camera, same scripted pointer, 25 to 30 s, 60 fps: `clips/swash-camera2-v2.mp4`. Keep the
    old clip for comparison.
 
 ## Checks

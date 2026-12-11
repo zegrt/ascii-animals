@@ -379,6 +379,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     manager's fix (waves at an angle and in pieces, foam by how hard it breaks, variety in the band) and to the
     2 m camera.
   - beach1d, the incoming wave stops being a line (`briefs/beach1d.md`): building (the same builder, new run).
+    Added mid-run (the director: "also needs to be a bit slower the waves and water receeding especially"): Do 4,
+    about 0.8 x incoming and 0.6 x drain to start, both as URL parameters; sent to the builder.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
