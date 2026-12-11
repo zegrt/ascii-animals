@@ -38,9 +38,13 @@
    a sparkle (one dinoflagellate flash)  0.45 s (up in 0.15)    -                  -
    sim grid                              6.25 mm                 5.6 pt (finer      2.25 pt
                                                                  than a cell)
-   measured in this sim (x 2.5 m, seed 7): front 0.5 to 0.6 m/s at the shoreline (450 to 540 pt/s at camera 2),
-   run-up 0.83 m in about 2.3 s, drain 2 to 2.5 s as a 1 mm film at about 0.3 m/s. Slower than the sheet above;
-   see the report.
+   measured in this sim (x 2.5 m, seed 7, at ?wave=1&drain=1): front 0.5 to 0.6 m/s at the shoreline (450 to
+   540 pt/s at camera 2), run-up 0.83 m in about 2.3 s, drain 2 to 2.5 s as a 1 mm film at about 0.3 m/s. Slower
+   than the sheet above; see the beach1c report.
+   at the defaults (?wave=0.8&drain=0.6, the director's "a bit slower"), 12 run-ups at x 2, 2.5 and 3 m against the
+   same waves at wave=1 drain=1: the run-up moves at 0.79 x the speed and reaches 0.9 x as far, the drain moves at
+   0.58 x the speed and takes 1.56 x as long. See the beach1d report.
+   incoming waves: each skewed 5 to 15 degrees at the shoreline (either way), height varying along the crest.
    Sources and estimates: Tools/beach-sketch/reference.md, "Close up".
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -55,6 +59,14 @@ const NX = Math.round(DOMAIN_W / DX), NY = Math.round(DOMAIN_H / DX);
 const SLOPE = 0.08;                                   // beach face, tan β
 const Y_SHORE = 1.6;                                  // still water line, from the inflow edge
 const G = 9.81;
+// Pace (the director: "a bit slower the waves and water receeding especially"). ?wave scales the speed of the
+// incoming water, ?drain the speed of the water going back. The water stays water: gravity is scaled by wave², which
+// plays the same shapes slower (Froude similarity: speeds × wave, times ÷ wave), and the backwash gets extra bottom
+// friction: bottom friction × (wave/drain)² for the thin film, and a drag of K.backDrag × (wave/drain - 1) per second
+// for the thicker water, tuned by measuring the drain's time against wave=1 drain=1.
+const clampQ = (k, d) => { const v = parseFloat(Q.get(k)); return Number.isFinite(v) ? Math.min(1.5, Math.max(0.3, v)) : d; };
+const WAVE = clampQ('wave', 0.8), DRAIN = clampQ('drain', 0.6);
+const G_EFF = G * WAVE * WAVE, BACK_DRAG = (WAVE / DRAIN) ** 2;
 const NSUB = 8, DT_FRAME = 1 / 60, DT = DT_FRAME / NSUB;
 // Where each camera looks (top-left of the screen, in metres). Camera 5 sees the whole sim from the inflow edge;
 // camera 2 sees a 2 m crop around the swash zone. Same world, same waves; only the camera differs.
@@ -134,18 +146,26 @@ void main() { gl_Position = vec4(P[gl_VertexID], 0, 1); }`;
 
 // The incoming waves, the same function on the GPU and here.
 const WAVES_GLSL = `
-uniform vec4 uWA[4];   // t0 (s), height (m), decay (s), crest delay (s)
+uniform vec4 uWA[4];   // t0 (s), height (m), decay (s), skew (s: how much later one side arrives, signed)
 uniform vec4 uWB[4];   // phases of the alongshore envelope and crest, envelope depth
+const float PACE = ${(1 / WAVE).toFixed(4)};   // inflow timings stretch as the water slows
 float etaIn(float x, float t) {
-  float e = 0.0, X = 6.2831853 * x / DOMAIN_W;
+  float e = 0.0, X = 6.2831853 * x / DOMAIN_W, XC = 6.2831853 * (x - 0.5 * DOMAIN_W) / DOMAIN_W;
   for (int k = 0; k < 4; k++) {
     vec4 a = uWA[k], b = uWB[k];
     if (a.y <= 0.0) continue;
-    float tau = t - a.x - a.w * (0.5 + 0.5 * sin(X + b.z)) - 0.09 * sin(5.0 * X + 2.3 * b.z) - 0.07 * sin(11.0 * X + 1.7 * b.x) - 0.04 * sin(23.0 * X + 0.7 * b.y);
+    // At an angle: one side of the beach gets the wave before the other. The skew is a rounded triangle along the
+    // edge, straight across the middle 2.5 m (camera 2) and turning round out of view, plus a wobble.
+    float XS = XC + 0.2 * sin(b.x);
+    float delay = a.w * (sin(XS) - sin(3.0 * XS) / 9.0 + sin(5.0 * XS) / 25.0) + 0.09 * sin(5.0 * X + 2.3 * b.z) + 0.07 * sin(11.0 * X + 1.7 * b.x)
+                + 0.04 * sin(23.0 * X + 0.7 * b.y);
+    float tau = t - a.x - PACE * delay;
     if (tau <= 0.0) continue;
-    float env = 1.0 + b.w * sin(X + b.x) + 0.5 * b.w * sin(3.0 * X + b.y)
-              + 0.16 * sin(7.0 * X + 3.1 * b.x) + 0.12 * sin(13.0 * X + 2.2 * b.y) + 0.08 * sin(29.0 * X + 1.3 * b.z);
-    e += a.y * env * (1.0 - exp(-tau / 0.15)) * exp(-tau / a.z);
+    // In pieces: the height varies along the crest, so some stretches break and some come in low and unbroken.
+    float env = 1.0 + b.w * (sin(X + b.x) + 0.7 * sin(3.0 * X + b.y) + 0.6 * sin(5.0 * X + b.z))
+              + 0.2 * sin(7.0 * X + 3.1 * b.x) + 0.12 * sin(13.0 * X + 2.2 * b.y) + 0.08 * sin(29.0 * X + 1.3 * b.z);
+    env = max(env, 0.15);
+    e += a.y * env * (1.0 - exp(-tau / (0.15 * PACE))) * exp(-tau / a.z);
   }
   return e;
 }`;
@@ -154,7 +174,7 @@ float etaIn(float x, float t) {
 // bottom friction, vorticity confinement, the finger, the inflow edge (Flather: waves in, backwash out).
 const FS_VEL = HEAD + WAVES_GLSL + `
 uniform sampler2D VC;
-uniform float uDT, uT, uCF, uKLIN, uUMAX;
+uniform float uDT, uT, uCF, uKLIN, uUMAX, uG; uniform vec2 uBack;   // the backwash's extra friction: × bottom friction, + drag (1/s)
 uniform vec4 uFinger;      // grid x, grid y, radius (m), strength 0..1
 uniform vec2 uFingerV;     // m/s
 out vec4 o;
@@ -173,14 +193,15 @@ vec2 fingerPush(vec2 pos) {
   float ahead = 0.35 + 0.65 * max(0.0, dot(out_, dir));
   return w * (0.9 * sp * ahead * out_ + 0.15 * uFingerV);
 }
-float face(float vel, float h0, float h1, float b0, float b1, float vAcross, vec2 vcf, vec2 pos, float push) {
+float face(float vel, float h0, float h1, float b0, float b1, float vAcross, float vy, vec2 vcf, vec2 pos, float push) {
   bool d0 = h0 < EPS, d1 = h1 < EPS;
   if ((d0 && d1) || (d0 && b0 > h1 + b1) || (d1 && b1 > h0 + b0)) return 0.0;
-  vel -= uDT * G * ((h1 + b1) - (h0 + b0)) / DX;
+  vel -= uDT * uG * ((h1 + b1) - (h0 + b0)) / DX;
   float hf = 0.5 * (h0 + h1);
   vel += uDT * vcf.x * smoothstep(0.002, 0.01, hf);
   float sp = length(vec2(vel, vAcross));
-  vel /= 1.0 + uDT * (uCF * sp + uKLIN) / max(hf, 0.0015);
+  float onFace = vy < 0.0 ? smoothstep(-0.03, 0.0, max(b0, b1)) : 0.0;   // going back down the beach face
+  vel /= 1.0 + uDT * (uCF * mix(1.0, uBack.x, onFace) * sp + uKLIN) / max(hf, 0.0015) + uDT * uBack.y * onFace;
   vel = mix(vel, push, min(1.0, abs(push) * 4.0) * 0.25);
   return clamp(vel, -uUMAX, uUMAX);
 }
@@ -193,15 +214,15 @@ void main() {
   vec2 pu = vec2(p) + vec2(0.5, 0.0);
   float vf = 0.25 * (st(p + ivec2(0, -1)).b + s.b + st(p + ivec2(1, -1)).b + sR.b);
   float u = sampU(pu - uDT * vec2(s.g, vf) / DX);
-  u = face(u, s.r, sR.r, b, bR, vf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(1, 0)), 0).xy), pu, fingerPush(pu).x);
+  u = face(u, s.r, sR.r, b, bR, vf, vf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(1, 0)), 0).xy), pu, fingerPush(pu).x);
   // v on the lower face
   vec2 pv = vec2(p) + vec2(0.0, 0.5);
   float uf = 0.25 * (st(p + ivec2(-1, 0)).g + s.g + st(p + ivec2(-1, 1)).g + sD.g);
   float v = sampV(pv - uDT * vec2(uf, s.b) / DX);
-  v = face(v, s.r, sD.r, b, bD, uf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(0, 1)), 0).xy).yx, pv, fingerPush(pv).y);
+  v = face(v, s.r, sD.r, b, bD, uf, v, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(0, 1)), 0).xy).yx, pv, fingerPush(pv).y);
   if (p.y == 0) {                         // the inflow edge: waves in, whatever comes back goes out
     float d0 = max(-b, 0.02), x = (float(p.x) + 0.5) * DX;
-    v = sqrt(G / d0) * (2.0 * etaIn(x, uT) - (sD.r - d0));
+    v = sqrt(uG / d0) * (2.0 * etaIn(x, uT) - (sD.r - d0));
     u = 0.0;
   }
   if (p.y >= NY - 2) v = 0.0;
@@ -299,7 +320,8 @@ const FS_DYE2 = HEAD + WAVES_GLSL + `
 uniform sampler2D D, F, C;          // original dye, forward-advected dye, curl/strain
 uniform float uDT, uT, uFrame;
 uniform vec4 uFinger; uniform vec2 uFingerV;
-uniform vec4 uK;                    // foam from convergence, foam from speed, glow gain, sparkle rate in water
+uniform vec4 uK;                    // foam at the run-up's front, foam from breaking, glow gain, sparkle rate in water
+uniform vec2 uBrk;                  // the drop across a bore's face (m) where it starts and is fully breaking
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
 out vec4 o;
@@ -343,13 +365,26 @@ void main() {
   }
   front *= 1.0 - fw; frontWide *= 1.0 - fw;   // a finger parts the water; it doesn't make foam
   float stir = (1.0 - fw) * spd * (1.0 + 4.0 * front);
-  // Foam: piled up at the front, with holes; it frays (thin foam goes first).
-  foam += uDT * wp * (uK.x * front * spd + uK.y * conv);
+  // Breaking: how far the surface drops across the face of the bore, along the flow. A tall, steep stretch of the
+  // wave breaks hard and makes foam; a low stretch rolls in as dark water. The foam comes off it in clumps (a slow
+  // noise along the crest), so the white water is thick in places, thin or gone in others, and trails behind.
+  float brk = 0.0;
+  if (spd > 0.1 && h > 0.003) {
+    vec2 dir = v / max(length(v), 1e-4);
+    ivec2 pa = ivec2(floor(vec2(p) + 0.5 - 3.0 * dir)), pb = ivec2(floor(vec2(p) + 0.5 + 3.0 * dir));
+    brk = smoothstep(uBrk.x, uBrk.y, (st(pa).r + bed(pa)) - (st(pb).r + bed(pb)));
+  }
+  float clump = smoothstep(0.3, 0.8, vnoise(vec2(xy.x, 0.6 * xy.y + 0.25 * uT) / (DOMAIN_W / 32.0), 32));
+  // Foam: made by breaking, and piled up at the run-up's front where the water there is already churned; it frays.
+  float churn = smoothstep(0.05, 1.2, foam);
+  foam += uDT * wp * (uK.x * front * spd * (0.05 + 0.95 * churn) + uK.y * brk * spd * (0.15 + 1.6 * clump));
   float life = mix(uK2.w, uK2.z, wp);
   foam -= uDT * (foam / life + 0.1);
   foam *= 1.0 - 0.3 * fw * min(1.0, length(uFingerV) / 0.15);      // the finger parts the foam
   // Glow: made where the water is stirred, gone about 0.35 s after it stops.
-  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spd - 0.1) + 4.0 * frontWide * spd);
+  // The front lights up as before where it is white water (even thin); an unbroken stretch arrives darker.
+  float lit = 0.1 + 0.9 * smoothstep(0.03, 0.35, foam);
+  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spd - 0.1) + 4.0 * frontWide * spd * lit);
   glow -= uDT * glow / 0.35;
   // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
@@ -371,7 +406,7 @@ void main() {
   if (p.y == 0) {                        // the inflow edge: the bore's broken face brings foam, only while it arrives
     float e = etaIn(xy.x, uT), rise = smoothstep(0.0, 0.006, e - etaIn(xy.x, uT - 0.05));
     vec2 q = vec2(xy.x, -uT * 1.1);
-    foam = rise * smoothstep(0.012, 0.035, e) * (0.5 + 0.4 * vnoise(q / (DOMAIN_W / 12.0), 12));
+    foam = rise * smoothstep(0.03, 0.07, e) * (0.2 + 0.6 * vnoise(q / (DOMAIN_W / 12.0), 12));
     glow = rise * smoothstep(0.012, 0.045, e) * 0.3;
   }
   o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 1.0));
@@ -611,8 +646,9 @@ const K = {
   CF: 0.012,           // bottom friction factor (est.)
   KLIN: 0.0004,        // a little laminar drag for the thinnest film (m/s)
   KINF: 0.0006,        // infiltration into the sand above the still water line (m/s, est.)
+  backDrag: 2.0,       // the backwash's extra drag (1/s) per unit of wave/drain above 1
   VC: 7.0,             // vorticity confinement
-  foamFront: 10, foamConv: 0.0, glowGain: 2.0, sparkWater: 120,
+  foamFront: 10, foamBreak: 18, brkLo: 0.02, brkHi: 0.04, glowGain: 2.0, sparkWater: 120,
   sparkWet: 3, sparkFinger: 1800, sparkWake: 6000, foamLifeWater: 3.0, foamLifeSand: 2.2,
   sparkE: 10,          // a flash is as bright as this many sim texels at full light
   easeUp: 0.04, easeDown: 0.1, easeWater: 0.05, easeSparkUp: 0.05, easeSparkDown: 0.06,   // cell light easing (s)
@@ -624,11 +660,14 @@ const K = {
 // ─── Waves: a loop of single cycles, each different ────────────────────────────────────────────────────────────
 const waves = [];
 let nextWave = 1.5;
+// Each wave's angle: at the inflow edge one side of camera 2's view gets the wave 0.8 to 1.6 s before the other,
+// either way round; the shallows bend it round to 5 to 15 degrees by the shoreline (measured).
+const skewOf = r => (r < 0.5 ? -1 : 1) * (0.3 + 0.7 * Math.abs(r - 0.5));
 function scheduleWaves(t) {
   while (nextWave < t + 3) {
     waves.push({
-      t0: nextWave, A: between(0.03, 0.06), T: between(0.9, 1.9), D: between(0.0, 0.18),
-      p1: rand() * 6.283, p2: rand() * 6.283, p3: rand() * 6.283, env: between(0.1, 0.3),
+      t0: nextWave, A: between(0.03, 0.055), T: between(0.9, 1.9) / WAVE, D: skewOf(rand()),
+      p1: rand() * 6.283, p2: rand() * 6.283, p3: rand() * 6.283, env: between(0.28, 0.45),
     });
     nextWave += between(6.5, 9.5);
   }
@@ -698,11 +737,11 @@ function stepFrame() {
   for (let k = 0; k < NSUB; k++) {
     const t = simT + k * DT;
     run(P.vel, SB, { S: SA.t, B: bedTex, VC: VCT.t }, u => {
-      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN);
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN * WAVE); gl.uniform1f(u.uG, G_EFF); gl.uniform2f(u.uBack, BACK_DRAG, K.backDrag * Math.max(0, WAVE / DRAIN - 1));
       gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
     });
     run(P.h, SA, { S: SB.t, B: bedTex }, u => {
-      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF);
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF * WAVE);
       gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB);
     });
   }
@@ -712,7 +751,7 @@ function stepFrame() {
   run(P.dye1, DT1, { S: SA.t, B: bedTex, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
   run(P.dye2, DB, { S: SA.t, B: bedTex, D: DA.t, F: DT1.t, C: CURL.t }, u => {
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
-    gl.uniform4f(u.uK, K.foamFront, K.foamConv, K.glowGain, K.sparkWater);
+    gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
     gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
