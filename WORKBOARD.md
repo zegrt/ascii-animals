@@ -343,6 +343,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction 2026-12-11 (the director: "also keep in ming multiple screens"): one beach across the desk (along
     the lowest screen's bottom edge, sea above; the monitor above the laptop is all sea), a desk-layout choice in
     the sketch. Brief Do 6 and the concept's "Screens and edges" updated; sent with the first correction.
+    Built: beach-sketch @ d12db65 (done with concerns: 60 s live watch at laptop size, 35 s at 2560x1440, plus
+    logged 15 min of simulated waves; frame time 0.6 ms at 2560x1440). The manager's look (headless stills): glow
+    reads as a dotted line of light along each break; very dark between waves (builder's Noticed 3); on the
+    director's desk the monitor's overhangs past the laptop get beach wedges at its bottom corners (Noticed 1, looks
+    wrong; recommend the whole monitor be sea). No review: a sketch for the director's eye, no app code.
+    Next: the director plays with it.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
