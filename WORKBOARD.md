@@ -330,6 +330,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     a read-only Spaces probe and one live write in the film session come first), then build after s1. pending: automatic cleanup of macOS cache copies (the director approved; the double check recommends
     holding it: hidden Spaces' use can't be known; asked the director again).
   - Done: the director's one-time cache cleanup (409 copies, 8.6 GB, 2026-12-09).
+- New habitats (the director, 2026-12-11: "do it one at a time and think properly about the fundementals"; shortlist:
+  murmuration, tide pool, jellyfish, penguins, koi, coral reef, black beach). Fundamentals written:
+  `docs/plans/2026-12-11-habitat-fundamentals.md`. First, the black beach, in words:
+  `docs/plans/2026-12-11-black-beach.md`, waiting on the director. No sketch or build until go.
 - Also the stuck pause after unlock: read the 3.1.1 log at the next one.
 
 ## 3.1.1 (from the history file)
