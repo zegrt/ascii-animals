@@ -355,6 +355,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     field, C plus light falloff): building (the beach1 builder, new run, branch beach-sketch). Added before
     dispatch, the director: "it also felt stop motion and not smooth enough even at 60 fps" (cause to measure:
     cell-snapped crests and the 8 Hz re-roll; fix by coverage like the sharks' edges).
+    Built: beach-sketch @ 4fca19c (done with concerns). Stepping measured: stage 1 about 58 cell jumps a second
+    and 11 % flicker at any fps; A, B, C 0 jumps at 60 and 30 fps (up to 1.8 at 15), about 2.5 % flicker. Frame
+    time at 2560x1440: A 1.8 ms, B 3.4 ms (the flow; a GPU pass in the app), C under 1 ms. The manager's look at
+    the stills: foam now has mass and the hard tint steps are gone, but the wave still reads as a horizontal strip
+    two or three cells deep, the cusps barely show, and A, B and C look almost alike as stills (B differs in
+    motion). Shown to the director to judge in motion.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
