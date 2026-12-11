@@ -43,7 +43,7 @@ so it needs a look of its own.
    and out across cells by coverage (as the sharks' edges do) instead of jumping a row; sparkle may twinkle but must
    not make the whole wave flicker. Say what you measured before and after.
 5. Each study is also live in the sketch behind a switch (`?study=a|b|c`, and a chip in the panel), so the director
-   can watch the one he likes in motion. The old stage 1 look stays reachable as `?study=0`.
+   can watch the study of their choice in motion. The old stage 1 look stays reachable as `?study=0`.
 
 ## Checks
 - Look at each still yourself at full size and at a phone-ish small size, and in greyscale (`look.viewing-size`);
