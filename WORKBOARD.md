@@ -361,6 +361,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the stills: foam now has mass and the hard tint steps are gone, but the wave still reads as a horizontal strip
     two or three cells deep, the cusps barely show, and A, B and C look almost alike as stills (B differs in
     motion). Shown to the director to judge in motion.
+    The director: "still needs work take a step back and think and report to me first", then on the pointer:
+    "the cursor hover rn is atrocious". The manager's step back (the director: "ok"): no camera was chosen (waves at
+    a 30 m view, crabs at 2 m); the water drawn like a trace; the pointer drawn as a paintbrush; the whole place
+    before the core look. Decision: the close camera (about 2 m across a laptop), one small motion test first.
+  - beach1c, one motion test of a wave cycle at the 2 m and 5 m cameras, with the pointer, clips at full speed
+    (`briefs/beach1c.md`): building (the same builder, new run).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).

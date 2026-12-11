@@ -166,3 +166,14 @@ What changes in the concept: shorter sparkles, glow that lasts only while stirre
 by eye against the Wake colour), sets from irregular wave groups, crab dashes judged by eye (real speed would cross
 a laptop screen in about a second at our drawing scale). Suggestion, not in the concept yet: spent plankton, so a
 path you stir again and again glows less until it recovers.
+
+## The camera (decided 2026-12-11, the manager's step back, the director's "ok")
+
+Two rounds of the water failed because no camera was chosen: the waves were drawn as if the screen showed about
+30 m of beach and the crabs as if it showed about 2 m. The camera is now **close: about 2 m of beach across a
+laptop screen**, looking straight down from about standing height, with 5 m shown alongside in the first motion test.
+At that distance a wave arrives as a sheet of foam covering much of the screen, slides up, stops and drains back;
+lace holes are several cells across; the glow lives in the moving sheet. Every size and speed comes from real metres
+and seconds through one scale. The pointer is a finger through water: a small V wake and brief sparkles only where
+water is moving, a few sparkles on wet sand, nothing on dry sand; never drawn as a stroke. This replaces "The view"
+above where they differ (swell lines out at sea, run-ups in points, the far camera).
