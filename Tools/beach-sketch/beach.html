@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beach Sketch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Panel tokens (the Meadow sketch's panel). The beach itself is drawn on the canvas with the app's own colours. */
+:root {
+  --page: #f7f6f3;
+  --panel: rgba(250, 249, 246, 0.9);
+  --panel-edge: rgba(35, 35, 35, 0.12);
+  --fg: #232323;
+  --muted: #6c6f68;
+  --faint: #9a9d96;
+  --track: rgba(35, 35, 35, 0.16);
+  --fill: #2b7488;
+  --chip: rgba(35, 35, 35, 0.06);
+  --chip-on: rgba(43, 116, 136, 0.15);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #000;
+    --panel: rgba(10, 13, 15, 0.86);
+    --panel-edge: rgba(255, 255, 255, 0.09);
+    --fg: #e2e7e9;
+    --muted: #8c969a;
+    --faint: #5c666a;
+    --track: rgba(255, 255, 255, 0.14);
+    --fill: #6ed6ee;
+    --chip: rgba(255, 255, 255, 0.05);
+    --chip-on: rgba(110, 214, 238, 0.15);
+    --shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #000;
+  --panel: rgba(10, 13, 15, 0.86);
+  --panel-edge: rgba(255, 255, 255, 0.09);
+  --fg: #e2e7e9;
+  --muted: #8c969a;
+  --faint: #5c666a;
+  --track: rgba(255, 255, 255, 0.14);
+  --fill: #6ed6ee;
+  --chip: rgba(255, 255, 255, 0.05);
+  --chip-on: rgba(110, 214, 238, 0.15);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--page); overflow: hidden; }
+body { font-family: "Geist Mono", ui-monospace, Menlo, monospace; color: var(--fg); -webkit-font-smoothing: antialiased; }
+canvas#beach { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; cursor: crosshair; }
+
+#toggle {
+  position: fixed; top: 14px; right: 14px; z-index: 3;
+  font: 500 12px/1 "Geist Mono", monospace; letter-spacing: 0.02em;
+  color: var(--fg); background: var(--panel); border: 1px solid var(--panel-edge);
+  border-radius: 999px; padding: 9px 14px; cursor: pointer; box-shadow: var(--shadow);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+#toggle:hover { border-color: var(--faint); }
+#panel {
+  position: fixed; top: 56px; right: 14px; bottom: 14px; z-index: 2; width: 348px;
+  display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 14px;
+  box-shadow: var(--shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transition: opacity .18s ease, transform .18s ease;
+}
+#panel.hidden { opacity: 0; transform: translateX(12px); pointer-events: none; }
+#panel header { padding: 14px 16px 10px; border-bottom: 1px solid var(--panel-edge); }
+#panel h1 { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+#panel header p { margin: 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
+#controls { overflow-y: auto; padding: 4px 16px 8px; flex: 1; scrollbar-width: thin; }
+.group h2 { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin: 16px 0 8px; }
+.row { margin: 0 0 12px; }
+.row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.row label { font-size: 12px; font-weight: 500; flex: 1; }
+.rs { flex: none; width: 22px; height: 20px; padding: 0; font: 500 12px/1 "Geist Mono", ui-monospace, monospace; color: var(--muted); background: transparent; border: 1px solid var(--panel-edge); border-radius: 6px; cursor: pointer; align-self: center; }
+.rs:hover:not(:disabled) { color: var(--fg); border-color: var(--faint); }
+.rs:focus-visible { outline: 2px solid var(--fill); outline-offset: 1px; }
+.rs:disabled { opacity: 0.28; cursor: default; }
+.row output { font-size: 11px; color: var(--fill); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .hint { font-size: 10.5px; line-height: 1.4; color: var(--faint); margin-top: 3px; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 4px 0 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, var(--fill) var(--p, 50%), var(--track) var(--p, 50%)); }
+input[type=range]::-moz-range-track { height: 3px; border-radius: 3px; background: var(--track); }
+input[type=range]::-moz-range-progress { height: 3px; border-radius: 3px; background: var(--fill); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--fg); margin-top: -5px; border: 0; }
+input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--fg); border: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font: 500 11px/1 "Geist Mono", monospace; color: var(--muted); background: var(--chip); border: 1px solid transparent; border-radius: 999px; padding: 7px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { color: var(--fg); background: var(--chip-on); border-color: var(--panel-edge); }
+#panel footer { border-top: 1px solid var(--panel-edge); padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#panel footer button { font: 500 11px/1 "Geist Mono", monospace; color: var(--fg); background: var(--chip); border: 1px solid var(--panel-edge); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+#panel footer button:hover { border-color: var(--faint); }
+#panel footer button.primary { background: var(--chip-on); }
+#stats { flex-basis: 100%; font-size: 10px; color: var(--faint); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  #toggle { top: 10px; right: 10px; }
+  #panel { top: auto; left: 16px; right: 16px; bottom: 16px; width: auto; max-height: 62vh; }
+  #panel.hidden { transform: translateY(12px); }
+}
+</style>
+</head>
+<body>
+<canvas id="beach" aria-label="A black beach at night seen from above: waves roll down from the top and break into glowing light on the sand"></canvas>
+<button id="toggle" type="button" aria-expanded="true" aria-controls="panel">Hide tweaks</button>
+<aside id="panel" aria-label="Beach settings">
+  <header>
+    <h1>Black beach sketch · stage 1</h1>
+    <p>The shore, the waves and the glow. Move through the water or over the wet sand to stir the plankton; click to drop a scrap of seaweed. B brings a big set now, Space pauses, H hides this panel.</p>
+  </header>
+  <div id="controls"></div>
+  <footer>
+    <button type="button" id="copy" class="primary">Copy settings</button>
+    <button type="button" id="reset" title="Every value back to its default">Reset all</button>
+    <button type="button" id="bigset" title="A set of bigger waves starts rolling in now (B)">Big set now</button>
+    <button type="button" id="pause">Pause</button>
+    <span id="stats"></span>
+  </footer>
+</aside>
+<script>
+(() => {
+'use strict';
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Basics (as the Meadow sketch)
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const params = new URLSearchParams(location.search);
+let seed = params.has('seed') ? (+params.get('seed') | 0) : ((Math.random() * 1e6) | 0);
+function mulberry32(a) {
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Two streams from the one seed: the sea's own and the one your input draws on, so a click never shifts the waves.
+const simRnd = mulberry32(seed), uiRnd = mulberry32(seed ^ 0x5bd1e995);
+let rnd = simRnd;
+const ui = fn => function (...args) { const prev = rnd; rnd = uiRnd; try { return fn.apply(this, args); } finally { rnd = prev; } };
+const R = (a, b) => a + (b - a) * rnd();
+const RI = (a, b) => Math.floor(a + (b - a + 1) * rnd());
+function gauss() { const a = Math.max(rnd(), 1e-12), b = rnd(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(TAU * b); }
+/** A stable hash of three integers to [0, 1). */
+function hash3(x, y, z) {
+  let h = (Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(z | 0, 0x9e3779b1)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+/** Smooth value noise in [0, 1]. */
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  let xf = x - xi, yf = y - yi; xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf);
+  const a = hash3(xi, yi, s), b = hash3(xi + 1, yi, s), c = hash3(xi, yi + 1, s), d = hash3(xi + 1, yi + 1, s);
+  return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
+}
+const n1 = (t, s) => vnoise(t, 0.5, s) * 2 - 1;
+const F32 = n => new Float32Array(n);
+/** A column's x in the world, kept inside its screen (the last column of a screen can run past its edge). */
+const colX = (s, c) => Math.min(s.x + (c + 0.5) * cw, s.x + s.w - 0.5);
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Settings: what the director judges by eye. `def` is the default; the panel is built from this list.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const PERIOD = 9;   // the mean gap between waves, s
+const f2 = v => (+v).toFixed(2), x2 = v => (+v).toFixed(2) + ' ×', sec = v => (+v).toFixed(2).replace(/0$/, '') + ' s';
+const CONTROLS = [
+  { group: 'Glow', items: [
+    { k: 'glow', label: 'Glow brightness', min: 0, max: 2, step: 0.01, def: 1, fmt: x2,
+      hint: 'How bright the plankton light is wherever something stirs the water or the wet sand. 0: dark.' },
+    { k: 'reach', label: 'Glow reach', min: 0, max: 2, step: 0.01, def: 1, fmt: x2,
+      hint: 'How far the light spreads from what made it: the size of each touch, and how much it blurs as it fades.' },
+    { k: 'sparkLife', label: 'Sparkle life', min: 0.2, max: 3, step: 0.05, def: 1, fmt: sec,
+      hint: 'How long a stirred patch takes to go dark (to about 5 %). Each single sparkle in it flashes for about 0.12 s, as plankton do.' },
+    { k: 'sheenLife', label: 'Wet sheen life', min: 0.5, max: 12, step: 0.1, def: 4, fmt: sec,
+      hint: 'How long the faint sheen on the wet sand lasts after the water has left it.' },
+    { k: 'glowColour', type: 'choice', label: 'Glow colour', def: 'cyan',
+      options: [['cyan', 'Cyan'], ['accent', 'System accent'], ['plankton', 'Plankton blue']],
+      hint: 'The app\'s Wake colour setting: cyan (110, 230, 255) or the system accent. Plankton blue (about 474 nm, the fact check) is here only to judge against cyan.' },
+  ] },
+  { group: 'Waves', items: [
+    { k: 'waveSize', label: 'Wave size', min: 0.3, max: 2, step: 0.01, def: 1, fmt: x2,
+      hint: 'Every wave picks its own size; this scales them all: how far they run up, how far out they break, how bright the break is.' },
+    { k: 'spread', label: 'Period spread', min: 0, max: 1, step: 0.01, def: 0.5,
+      fmt: v => f2(v) + ' · mostly ' + Math.max(3, PERIOD * (1 - 0.6 * v)).toFixed(0) + '–' + (PERIOD * (1 + 0.6 * v)).toFixed(0) + ' s',
+      hint: 'How much the gap between waves varies around 9 s. 0 is a steady beat (the loop we avoid); about one in five waves is a small swell that only laps.' },
+    { k: 'setEvery', label: 'A big set about every', min: 0.5, max: 10, step: 0.5, def: 3, fmt: v => (+v) + ' min',
+      hint: 'A group of 3 to 5 bigger waves that runs further up the sand, at an irregular gap around this (±30 %). Big set now (or B) starts one rolling in from the top.' },
+    { k: 'swell', label: 'Swell visibility', min: 0, max: 2, step: 0.01, def: 1, fmt: x2,
+      hint: 'The dim swell lines drifting down toward the shore, and the crest of each wave before it breaks.' },
+  ] },
+  { group: 'Shore and screens', items: [
+    { k: 'beach', label: 'Beach height', min: 0.1, max: 0.6, step: 0.01, def: 0.33, fmt: v => Math.round(v * 100) + ' % of the bottom screen',
+      hint: 'How much of the lowest screen is sand, up to where the still water meets it. The shoreline wanders around this.' },
+    { k: 'layout', type: 'choice', label: 'Desk', def: 'one',
+      options: [['one', 'One screen'], ['desk', 'Monitor over laptop'], ['side', 'Side by side']],
+      hint: 'One screen fills the window. The others draw a desk scaled into the window: a 2560 × 1440 monitor directly above a 1800 × 1169 laptop, or a 1728 × 1117 laptop beside a 2560 × 1440 monitor with their bottom edges apart. The gaps are the bezels; the screens touch, as macOS arranges them.' },
+    { k: 'across', type: 'toggle', label: 'One habitat across displays', def: true,
+      hint: 'On: one beach along the bottom of the lowest screen under each stretch of the desk, sea above it; a screen with a screen below it is all sea, and waves and glow cross touching edges. Off: each screen its own sea and beach.' },
+  ] },
+  { group: 'View', items: [
+    { k: 'fps', type: 'choice', label: 'Frame rate', def: 30, options: [[60, '60 fps'], [30, '30 fps'], [15, '15 fps']],
+      hint: 'The simulation always steps at 60 Hz (at most 4 steps a frame), as the app does; this only changes how often it is drawn. The app draws at 30 live and 15 on battery.' },
+    { k: 'theme', type: 'choice', label: 'Theme', options: [['dark', 'Dark'], ['light', 'Light']], def: 'dark' },
+    { k: 'calm', type: 'toggle', label: 'Calm', def: false, hint: 'Dims everything to 62 %, as the app\'s Calm does.' },
+    { k: 'grid', type: 'toggle', label: 'Grid lines', def: true, hint: 'The faint cell grid the app draws.' },
+  ] },
+];
+const DEFAULTS = {};
+for (const g of CONTROLS) for (const c of g.items) DEFAULTS[c.k] = c.def;
+const STORE = 'beach-sketch-settings-v1';
+const CONTROL = {};
+for (const g of CONTROLS) for (const c of g.items) CONTROL[c.k] = c;
+const stepPlaces = c => { const t = String(c.step); return t.includes('.') ? t.length - t.indexOf('.') - 1 : 0; };
+function checkValue(k, v) {
+  const c = CONTROL[k];
+  if (!c) return undefined;
+  if (c.type === 'toggle') return typeof v === 'boolean' ? v : undefined;
+  if (c.type === 'choice') { const o = c.options.find(o => o[0] === v || String(o[0]) === String(v)); return o ? o[0] : undefined; }
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const n = c.min + Math.round((clamp(v, c.min, c.max) - c.min) / c.step) * c.step;
+  return +clamp(n, c.min, c.max).toFixed(stepPlaces(c));
+}
+function normalize(raw, base) {
+  const out = Object.assign({}, base || DEFAULTS);
+  if (raw && typeof raw === 'object') for (const k in DEFAULTS) if (k in raw) { const v = checkValue(k, raw[k]); if (v !== undefined) out[k] = v; }
+  return out;
+}
+function urlValue(k, v) {
+  const c = CONTROL[k];
+  if (!c) return undefined;
+  if (c.type === 'toggle') return v === '1' || v === 'true' ? true : v === '0' || v === 'false' ? false : undefined;
+  if (c.type === 'choice') return v;
+  return v.trim() === '' ? undefined : Number(v);
+}
+let set = normalize(null);
+try { set = normalize(JSON.parse(localStorage.getItem(STORE) || 'null')); } catch (e) { /* storage blocked: defaults */ }
+if (params.get('defaults') === '1') set = normalize(null);
+{ const u = {}; for (const [k, v] of params) if (k.startsWith('s.') && k.slice(2) in DEFAULTS) u[k.slice(2)] = urlValue(k.slice(2), v); set = normalize(u, set); }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(set)); } catch (e) { /* ignore */ } }
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Colours. Dark: black sand, near-black sea, the glow colour. Light: paper and ink, a beach by day (the Web's
+//  graphite on paper: the glow becomes ink marks, the sea an ink wash, foam and swash ink lines).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const PAPER = [247, 246, 243], INK = [35, 35, 35];
+const CYAN = [110, 230, 255], PLANKTON = [52, 158, 255];
+let LIGHT = false, GLOW = CYAN, P = null;
+const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** Web's `Palette.tone` on paper: a level runs from the ink to the paper, and the colour's hue tints it at half strength. */
+function toneP(c, lv, hs) {
+  const l = Math.max(1, lum(c[0], c[1], c[2])), h = hs === undefined ? 0.5 : hs, k = clamp(lv / 255, 0, 1);
+  return [0, 1, 2].map(j => clamp((INK[j] + (PAPER[j] - INK[j]) * k) * (1 + (c[j] / l - 1) * h), 0, PAPER[j]));
+}
+/** The system accent, as the app's Wake colour "accent" reads it; macOS blue when the browser can't say. */
+function systemAccent() {
+  try {
+    if (window.CSS && CSS.supports('color', 'AccentColor')) {
+      const el = document.createElement('i'); el.style.color = 'AccentColor'; document.body.appendChild(el);
+      const m = getComputedStyle(el).color.match(/\d+(\.\d+)?/g); el.remove();
+      if (m && m.length >= 3) return [+m[0], +m[1], +m[2]];
+    }
+  } catch (e) { /* fall through */ }
+  return [10, 132, 255];
+}
+function setTheme() {
+  LIGHT = set.theme === 'light';
+  document.documentElement.setAttribute('data-theme', LIGHT ? 'light' : 'dark');
+  GLOW = set.glowColour === 'accent' ? systemAccent() : set.glowColour === 'plankton' ? PLANKTON : CYAN;
+  P = LIGHT ? {
+    bg: PAPER, desk: [222, 220, 214], bezel: 'rgba(35,35,35,0.22)', label: 'rgba(35,35,35,0.5)', grid: 'rgba(35,35,35,0.08)',
+    grain: INK, grainA: 0.17, wet: [229, 229, 228], seaNear: [214, 219, 222], seaFar: [199, 206, 211], sheet: [222, 226, 228],
+    swell: INK, swellA: 0.5, front: INK, frontA: 0.55, glowInk: toneP(GLOW, 36), tile: GLOW, carveLit: INK, carveDeep: [22, 22, 22],
+    sheenTint: -0.05, weedLit: toneP([110, 112, 50], 190, 0.6), weedDeep: toneP([60, 66, 30], 120, 0.6), weedInk: [30, 32, 20], weedEdge: toneP([70, 76, 34], 70, 0.6),
+  } : {
+    bg: [0, 0, 0], desk: [12, 12, 13], bezel: 'rgba(255,255,255,0.13)', label: 'rgba(255,255,255,0.35)', grid: 'rgba(255,255,255,0.055)',
+    grain: [150, 142, 130], grainA: 0.2, wet: [2, 4, 6], seaNear: [3, 9, 13], seaFar: [1, 4, 8], sheet: [4, 11, 16],
+    swell: [100, 136, 152], swellA: 0.34, front: [72, 112, 130], frontA: 0.24, glowInk: GLOW, tile: GLOW, carveLit: [14, 15, 19], carveDeep: [27, 29, 36],
+    sheenTint: 0.05, weedLit: [104, 104, 46], weedDeep: [44, 50, 22], weedInk: [14, 15, 19], weedEdge: [104, 108, 58],
+  };
+  fullDirty = true; repaintAll = true;
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  The cell grid: each cell a block colour and a glyph, as the app draws (Geist Mono SemiBold)
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const GL = [' ', ':', ';', 't', '%', 'S', 'X', '8', '#', '@', '.', "'", ',', '`', 'o', '-', '*', '·', '¯', '_', '/', '\\', '|', '+', 'x', 'O', '°', 'v', '0'];
+const G = {}; GL.forEach((c, i) => { G[c] = i; });
+const SKIN = [G[':'], G[';'], G['t'], G['%'], G['S'], G['X'], G['8'], G['#'], G['@']];
+const GRAIN = [G['.'], G[','], G["'"], G['`'], G['.'], G[','], G['·']];
+/** Web's line glyph for a direction on screen and where in its cell the line runs (m: 0 top … 1 bottom). */
+function lineGlyph(dx, dy, m) {
+  let phi = Math.atan2(dy, dx);
+  if (phi > Math.PI / 2) phi -= Math.PI; else if (phi <= -Math.PI / 2) phi += Math.PI;
+  const a = Math.abs(phi);
+  if (a < 0.5) return m < 0.3 ? G['¯'] : m > 0.7 ? G['_'] : G['-'];
+  if (a > 1.12) return G['|'];
+  return phi > 0 ? G['\\'] : G['/'];
+}
+
+const canvas = document.getElementById('beach');
+const ctx = canvas.getContext('2d', { alpha: false });
+let WIN_W = 0, WIN_H = 0, DPR = 1, cw = 13, ch = 19, S = 1;
+let fullDirty = true, repaintAll = true;
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  The desk: screens in the macOS arrangement (pt, y down, touching edges), drawn scaled into the window with a
+//  bezel gap. Every screen uses the widest screen's cell (GridSpec.cell(forWidth:)). A world is what one sea and
+//  one beach span: the whole desk with "One habitat across displays" on, each screen alone with it off.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+let screens = [], worlds = [], layoutKey = '';
+function deskScreens() {
+  if (set.layout === 'desk') return [
+    { name: '2560 × 1440 monitor', x: 0, y: 0, w: 2560, h: 1440, gx: 0, gy: 0 },
+    { name: '1800 × 1169 laptop', x: 380, y: 1440, w: 1800, h: 1169, gx: 0, gy: 1 }];
+  if (set.layout === 'side') return [
+    { name: '1728 × 1117 laptop', x: 0, y: 180, w: 1728, h: 1117, gx: 0, gy: 0 },
+    { name: '2560 × 1440 monitor', x: 1728, y: 0, w: 2560, h: 1440, gx: 1, gy: 0 }];
+  return [{ name: 'this window', x: 0, y: 0, w: WIN_W, h: WIN_H, gx: 0, gy: 0 }];
+}
+
+/** Where each screen sits in the window: scale k (window px per pt) and offset. */
+function place() {
+  const one = set.layout === 'one';
+  const pad = one ? 0 : 30, gap = one ? 0 : 16;
+  const x0 = Math.min(...screens.map(s => s.x)), y0 = Math.min(...screens.map(s => s.y));
+  const x1 = Math.max(...screens.map(s => s.x + s.w)), y1 = Math.max(...screens.map(s => s.y + s.h));
+  const gxs = Math.max(...screens.map(s => s.gx)), gys = Math.max(...screens.map(s => s.gy));
+  const k = one ? 1 : Math.min((WIN_W - 2 * pad - gap * gxs) / (x1 - x0), (WIN_H - 2 * pad - gap * gys) / (y1 - y0));
+  const ox = one ? 0 : (WIN_W - (x1 - x0) * k - gap * gxs) / 2, oy = one ? 0 : (WIN_H - (y1 - y0) * k - gap * gys) / 2;
+  for (const s of screens) {
+    s.k = k; s.dx = ox + (s.x - x0) * k + s.gx * gap; s.dy = oy + (s.y - y0) * k + s.gy * gap;
+    s.K = k * DPR; s.ox = s.dx * DPR; s.oy = s.dy * DPR;
+    // device-pixel cell edges, the last ones held to the screen's edge
+    s.X = new Int32Array(s.cols + 1); s.Y = new Int32Array(s.rows + 1);
+    for (let c = 0; c <= s.cols; c++) s.X[c] = Math.round(s.ox + Math.min(c * cw, s.w) * s.K);
+    for (let r = 0; r <= s.rows; r++) s.Y[r] = Math.round(s.oy + Math.min(r * ch, s.h) * s.K);
+  }
+  fullDirty = true; repaintAll = true;
+}
+
+function makeScreen(d, id) {
+  const s = Object.assign({}, d, { id });
+  s.cols = Math.ceil(s.w / cw); s.rows = Math.ceil(s.h / ch); const N = s.N = s.cols * s.rows;
+  s.spark = F32(N); s.spark2 = F32(N); s.sheen = F32(N); s.wet = F32(N); s.sea = new Uint8Array(N);
+  s.grainG = new Uint8Array(N); s.grainA = F32(N);
+  s.sea0c = F32(s.cols); s.topC = F32(s.cols); s.rCap = F32(s.cols);
+  s.frontS = F32(s.cols); s.frontV = F32(s.cols); s.frontV0 = F32(s.cols); s.frontAx = F32(s.cols);
+  s.GR = F32(N); s.GG = F32(N); s.GB = F32(N); s.HB = new Uint8Array(N); s.KR = F32(N); s.KG = F32(N); s.KB = F32(N);
+  s.GI = new Uint8Array(N); s.IR = F32(N); s.IG = F32(N); s.IB = F32(N); s.IA = F32(N);
+  // what was drawn last frame, packed per cell (composite draws only the cells that changed)
+  s.pG = new Int32Array(N); s.pB = new Int32Array(N); s.pT = new Int32Array(N); s.pC = new Int32Array(N); s.chg = new Int32Array(N);
+  // The sand's grain: sparse, dim, fixed. Where no water reaches it, it is drawn once and never changes.
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
+    const i = r * s.cols + c, wx = s.x / cw + c, wy = s.y / ch + r;
+    const dens = 0.035 + 0.045 * vnoise(wx / 9, wy / 6, 41);
+    if (hash3(wx, wy, 43) < dens) { s.grainG[i] = GRAIN[Math.floor(hash3(wx, wy, 44) * GRAIN.length)]; s.grainA[i] = 0.45 + 0.55 * hash3(wx, wy, 45); }
+  }
+  return s;
+}
+
+/** The shore of one world: for each x, the lowest screen under it holds the beach (its bottom `beach` share is
+ *  sand), with sea everywhere above. Where the lowest screen changes, the higher shore bends toward the other over
+ *  a few hundred pt (clamped just past its own bottom edge), so a monitor's overhang beyond a laptop below curves
+ *  its beach off its bottom corner and the sea runs on down into the laptop. Plus a slow wander. */
+function makeWorld(ss, id) {
+  const wd = { id, screens: ss, waves: [], setQ: [], rings: [], nextWave: 0, nextRipple: 0, nextSet: 0, seed: (seed * 31 + id * 977) | 0 };
+  wd.x0 = Math.min(...ss.map(s => s.x)); wd.x1 = Math.max(...ss.map(s => s.x + s.w)); wd.w = wd.x1 - wd.x0; wd.xmid = (wd.x0 + wd.x1) / 2;
+  const STEP = 4, n = Math.ceil(wd.w / STEP) + 2;
+  const base = F32(n), bottom = F32(n), top = F32(n), lowId = new Int32Array(n);
+  for (let j = 0; j < n; j++) {
+    const x = Math.min(wd.x1 - 0.5, wd.x0 + j * STEP);
+    let lo = null, tp = Infinity;
+    for (const s of ss) if (x >= s.x && x < s.x + s.w) { if (!lo || s.y + s.h > lo.y + lo.h) lo = s; tp = Math.min(tp, s.y); }
+    if (!lo) { lowId[j] = -1; base[j] = NaN; continue; }
+    lowId[j] = lo.id; bottom[j] = lo.y + lo.h; top[j] = tp;
+    base[j] = lo.y + lo.h * (1 - set.beach);
+  }
+  const shore = Float32Array.from(base), BLEND = 320;
+  for (let j = 1; j < n; j++) {
+    if (lowId[j] === lowId[j - 1] || lowId[j] < 0 || lowId[j - 1] < 0) continue;
+    const a = base[j - 1], b = base[j];
+    // the higher shore (smaller y) bends toward the lower one, on its own side
+    const dir = a < b ? -1 : 1, from = a < b ? j - 1 : j, other = a < b ? b : a;
+    for (let k = 0; k * STEP < BLEND; k++) {
+      const q = from + dir * k; if (q < 0 || q >= n || lowId[q] !== lowId[from]) break;
+      const t = smooth(BLEND, 0, k * STEP);
+      shore[q] = Math.min(bottom[q] + 3 * ch, lerp(shore[q], other, t));
+    }
+  }
+  for (let j = 0; j < n; j++) {
+    if (lowId[j] < 0) continue;
+    const x = wd.x0 + j * STEP, h = bottom[j] - top[j];
+    const wander = (26 * n1(x / 760, wd.seed + 1) + 9 * n1(x / 190, wd.seed + 2)) * S;
+    shore[j] = Math.min(shore[j] + wander, bottom[j] + 3 * ch);
+    shore[j] = Math.max(shore[j], top[j] + Math.min(h * 0.2, 120));
+  }
+  wd.shoreA = shore; wd.bottomA = bottom; wd.topA = top; wd.STEP = STEP;
+  // (no blending across a change of lowest screen: the two sides are different screens' shores)
+  wd.sea0 = x => { const f = clamp((x - wd.x0) / STEP, 0, n - 1.001), j = f | 0, t = f - j; return lowId[j] !== lowId[j + 1] ? shore[j] : shore[j] * (1 - t) + shore[j + 1] * t; };
+  for (const s of ss) {
+    for (let c = 0; c < s.cols; c++) {
+      const x = colX(s, c), j = clamp(Math.floor((x - wd.x0) / STEP), 0, n - 1);
+      s.sea0c[c] = wd.sea0(x); s.topC[c] = top[j];
+      s.rCap[c] = Math.max(6 * S, 0.8 * (bottom[j] - s.sea0c[c]));
+      for (let r = 0; r < s.rows; r++) s.sea[r * s.cols + c] = s.y + (r + 0.5) * ch < s.sea0c[c] ? 1 : 0;
+    }
+  }
+  return wd;
+}
+
+function buildDesk() {
+  const shown = deskScreens();
+  const maxW = Math.max(...shown.map(s => s.w));
+  cw = Math.min(13, Math.max(8, Math.round(maxW / 124))); ch = Math.round(cw * 1.45); S = cw / 13;
+  screens = shown.map((d, i) => makeScreen(d, i));
+  worlds = set.across ? [makeWorld(screens, 0)] : screens.map((s, i) => makeWorld([s], i));
+  layoutKey = set.layout + '|' + set.across + '|' + (set.layout === 'one' ? WIN_W + 'x' + WIN_H : '');
+  weeds = []; ptrQ = [];
+  place();
+  warm();
+}
+
+function resize() {
+  WIN_W = Math.max(1, window.innerWidth); WIN_H = Math.max(1, window.innerHeight);
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(WIN_W * DPR); canvas.height = Math.round(WIN_H * DPR);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Waves. No fluid: each wave is a crest line across the world, with per-column numbers worked out when it is
+//  born at the top. Its distance D from the shore shrinks on one curve for every wave (deep water speed far out,
+//  slowing in the shallows, so waves never overtake), it steepens as it nears its break distance, breaks into
+//  glow, runs in as a bore, and from the shoreline on each column runs a ballistic swash: up the sand at v0,
+//  decelerating at g, a short stop, then back at a gentler g (the backwash is slower than the run-up).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const VD = 46, VS = 22, TS = 3;     // deep and shallow crest speed (pt/s at a 13 pt cell), and how fast it slows, s
+const RMAX = 150;                   // the furthest a swash can run, pt at a 13 pt cell (a big set's biggest)
+const shoalD = tau => S * (VD * tau - (VD - VS) * TS * (1 - Math.exp(-tau / TS)));
+const crestV = tau => S * (VD - (VD - VS) * Math.exp(-tau / TS));
+function tauFor(D) {
+  let t = D / (VD * S) + TS * 0.5;
+  for (let k = 0; k < 8; k++) { t -= (shoalD(t) - D) / crestV(t); if (t < 0) t = 0; }
+  return t;
+}
+let simT = 0;
+
+function waveArrays(n) { return { tA: F32(n), tB: F32(n), Db: F32(n), R: F32(n), tUp: F32(n), hold: F32(n), g: F32(n), gb: F32(n), v0: F32(n), ax: F32(n), env: F32(n) }; }
+
+/** A wave of the given boost (1: an ordinary one; above 1: one of a set). */
+function spawnWave(wd, boost) {
+  const big = boost > 1;
+  let A = big ? boost * R(0.88, 1.02) : rnd() < 0.2 ? R(0.16, 0.34) : 0.42 + 0.62 * Math.pow(rnd(), 1.3);
+  A *= set.waveSize;
+  const w = { kind: 'wave', A, big, seed: RI(1, 1e8), theta: R(-1, 1) * 0.045 * (rnd() < 0.25 ? 2 : 1),
+    xc: wd.x0 + R(-0.15, 1.15) * wd.w, hw: R(0.5, 1.4) * wd.w * (big ? 1.5 : 1), curv: R(8, 34) * S, sc: [], tEnd: 0 };
+  const sd = w.seed % 99991;
+  for (const s of wd.screens) {
+    const a = waveArrays(s.cols);
+    for (let c = 0; c < s.cols; c++) {
+      const x = colX(s, c);
+      const env = 0.4 + 0.6 * clamp(1 - ((x - w.xc) / w.hw) ** 2, 0, 1);
+      const ax = A * env * (0.72 + 0.56 * vnoise(x / (300 * S), 0.5, sd));
+      const off = w.theta * (x - wd.xmid) + w.curv * n1(x / (wd.w * 0.28 + 200), sd + 3);
+      const D0 = s.sea0c[c] - s.topC[c] + 70 * S + Math.abs(w.theta) * wd.w * 0.5 + w.curv + off;
+      const tA = simT + tauFor(D0);
+      let Rr = 50 * S * Math.pow(ax, 0.9) * (0.7 + 0.6 * vnoise(x / (120 * S), 1.5, sd + 2)) * (0.86 + 0.28 * vnoise(x / (30 * S), 2.5, sd + 4));
+      Rr = Math.max(2 * S, Math.min(Rr, s.rCap[c], RMAX * S));
+      const tUp = (1.2 + 0.75 * Math.min(ax, 2.2)) * (0.85 + 0.3 * vnoise(x / (80 * S), 3.5, sd + 5));
+      const hold = 0.12 + 0.45 * vnoise(x / (50 * S), 4.5, sd + 6);
+      const g = 2 * Rr / (tUp * tUp), gb = g * 0.5;
+      a.tA[c] = tA; a.ax[c] = ax; a.R[c] = Rr; a.tUp[c] = tUp; a.hold[c] = hold; a.g[c] = g; a.gb[c] = gb; a.v0[c] = g * tUp;
+      a.Db[c] = ax >= 0.36 ? (26 + 40 * Math.min(ax, 2.2)) * S : 0;
+      a.tB[c] = a.Db[c] ? tauFor(a.Db[c]) : 0;
+      w.tEnd = Math.max(w.tEnd, tA + tUp + hold + Math.sqrt(2 * Rr / gb));
+    }
+    w.sc[s.id] = a;
+  }
+  wd.waves.push(w);
+}
+
+/** A dim swell line: a stretch of crest that drifts down with the waves and fades out before the break zone. */
+function spawnRipple(wd) {
+  const w = { kind: 'ripple', seed: RI(1, 1e8), x0: wd.x0 + R(-0.25, 1) * wd.w, len: R(0.18, 0.6) * wd.w, theta: R(-1, 1) * 0.04,
+    curv: R(6, 24) * S, alpha: R(0.35, 1), born: simT, sc: [], tEnd: 0 };
+  const sd = w.seed % 99991;
+  for (const s of wd.screens) {
+    const a = { tA: F32(s.cols), env: F32(s.cols) };
+    for (let c = 0; c < s.cols; c++) {
+      const x = colX(s, c), u = x - w.x0;
+      a.env[c] = smooth(0, 0.2 * w.len, u) * smooth(0, 0.2 * w.len, w.len - u);
+      const off = w.theta * (x - wd.xmid) + w.curv * n1(x / 420, sd + 3);
+      const D0 = s.sea0c[c] - s.topC[c] + 40 * S + Math.abs(w.theta) * wd.w * 0.5 + w.curv + off;
+      a.tA[c] = simT + tauFor(D0);
+      if (a.env[c] > 0) w.tEnd = Math.max(w.tEnd, a.tA[c] - tauFor(40 * S));
+    }
+    w.sc[s.id] = a;
+  }
+  wd.waves.push(w);
+}
+
+function queueSet(wd) {
+  const n = RI(3, 5);
+  for (let k = 0; k < n; k++) wd.setQ.push(1.45 + 0.75 * Math.sin(Math.PI * (k + 0.5) / n) + R(-0.12, 0.12));
+}
+function schedule(wd) {
+  if (simT >= wd.nextSet) { if (wd.nextSet > 0) queueSet(wd); wd.nextSet = simT + set.setEvery * 60 * R(0.7, 1.3); }
+  if (simT >= wd.nextWave) {
+    let gap;
+    if (wd.setQ.length) { spawnWave(wd, wd.setQ.shift()); gap = PERIOD * R(1.05, 1.3); }
+    else { spawnWave(wd, 1); gap = PERIOD * clamp(1 + set.spread * 0.6 * gauss(), 0.33, 2.2); }
+    wd.nextWave = simT + gap;
+  }
+  if (simT >= wd.nextRipple) { spawnRipple(wd); wd.nextRipple = simT + R(1.6, 4) * 1600 / Math.max(900, wd.w); }
+}
+const bigSetNow = ui(() => { for (const wd of worlds) { wd.setQ = []; queueSet(wd); wd.nextWave = Math.min(wd.nextWave, simT + 0.3); wd.nextSet = simT + set.setEvery * 60 * R(0.7, 1.3); } });
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  The glow: a field over each screen's cells, like the Ocean's wake. Sources raise it (to at least their level),
+//  it blurs a little and decays every step. Sparkles fade over Sparkle life; the wet sheen, a second field, over
+//  Wet sheen life. Only water and wet sand hold it: dry sand never glows.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** Plankton patchiness: the water is not evenly full of light. A slow noise over the world that scales what waves
+ *  and scraps stir up (0.2 … 1.35), so a break lights up in patches and no two run-ups glow alike. */
+const patch = (x, y) => clamp(0.2 + 1.15 * vnoise(x / (170 * S) + simT * 0.012, y / (110 * S) - simT * 0.008, 515), 0.2, 1.35);
+const holds = (s, i) => s.sea[i] === 1 || s.wet[i] > 0.08;
+function dep(s, i, v) { if (v > s.spark[i] && holds(s, i)) s.spark[i] = v; }
+function depCR(s, c, r, v) { if (c >= 0 && c < s.cols && r >= 0 && r < s.rows) dep(s, r * s.cols + c, v); }
+/** A soft disc of glow at a world point, on every screen of the world it reaches. */
+function stamp(wd, x, y, rad, level) {
+  for (const s of wd.screens) {
+    const lx = x - s.x, ly = y - s.y, m = rad + cw;
+    if (lx < -m || ly < -m || lx > s.w + m || ly > s.h + m) continue;
+    const c0 = Math.max(0, Math.floor((lx - m) / cw)), c1 = Math.min(s.cols - 1, Math.floor((lx + m) / cw));
+    const r0 = Math.max(0, Math.floor((ly - m) / ch)), r1 = Math.min(s.rows - 1, Math.floor((ly + m) / ch));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const d = Math.hypot((c + 0.5) * cw - lx, (r + 0.5) * ch - ly);
+      if (d > rad + 0.5 * cw) continue;
+      dep(s, r * s.cols + c, level * (1 - d / (rad + cw)));
+    }
+  }
+}
+function decayGlow(s, dt, sparkToo) {
+  const kH = Math.exp(-dt * 3 / set.sheenLife), kW = Math.exp(-dt / 50);
+  const { sheen, wet } = s;
+  for (let i = 0; i < s.N; i++) { if (sheen[i]) { sheen[i] *= kH; if (sheen[i] < 0.004) sheen[i] = 0; } if (wet[i]) { wet[i] *= kW; if (wet[i] < 0.01) wet[i] = 0; } }
+  if (!sparkToo) return;
+  const kS = Math.exp(-dt * 3 / set.sparkLife), b = clamp(0.11 * set.reach, 0, 0.3);
+  const A = s.spark, B = s.spark2, cols = s.cols, rows = s.rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, e0 = A[i];
+    const l = c > 0 ? A[i - 1] : e0, rr = c < cols - 1 ? A[i + 1] : e0, t = r > 0 ? A[i - cols] : e0, bt = r < rows - 1 ? A[i + cols] : e0;
+    const sum = l + rr + t + bt;
+    if (e0 === 0 && sum === 0) { B[i] = 0; continue; }
+    let e = (e0 + (sum * 0.25 - e0) * b) * kS;
+    if (!holds(s, i)) e = 0;
+    B[i] = e < 0.003 ? 0 : e;
+  }
+  s.spark = B; s.spark2 = A;
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  One step (fixed 1/60 s)
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+let stepN = 0, WARM = false;
+function step(dt) {
+  simT += dt; stepN++;
+  for (const s of screens) decayGlow(s, dt, !WARM);
+  for (const wd of worlds) {
+    schedule(wd);
+    for (const s of wd.screens) { s.frontS.fill(0); s.frontV.fill(0); s.frontV0.fill(0); s.frontAx.fill(0); }
+    for (const w of wd.waves) if (w.kind === 'wave') waveStep(wd, w);
+    for (const s of wd.screens) swashStep(s, dt);
+    stepRings(wd, dt);
+    wd.waves = wd.waves.filter(w => simT < w.tEnd + 0.5);
+  }
+  stepWeeds(dt);
+  if (!WARM) pointerStep();
+}
+
+/** One wave, every column: the bore's glow while it runs in, then the swash (the highest one leads each column). */
+function waveStep(wd, w) {
+  const tick = Math.floor(simT * 10);
+  for (const s of wd.screens) {
+    const a = w.sc[s.id];
+    for (let c = 0; c < s.cols; c++) {
+      const tau = a.tA[c] - simT;
+      if (tau > 0) {
+        const Db = a.Db[c]; if (!Db || WARM) continue;
+        const D = shoalD(tau); if (D > Db) continue;
+        // Broken: a line of glow running in. Brightest the moment it breaks, a bore fading toward the shore.
+        const y = s.sea0c[c] - D - s.y, r = Math.floor(y / ch); if (r < -1 || r > s.rows) continue;
+        const ax = a.ax[c], frac = D / Db, since = a.tB[c] - tau;
+        let lvl = ax * (0.45 + 0.6 * frac);
+        if (since < 0.45) lvl = Math.max(lvl, (0.85 + 0.45 * Math.min(ax, 1.8)) * (1 - 0.35 * since / 0.45));
+        lvl *= 0.45 + 0.55 * patch(s.x + (c + 0.5) * cw, s.y + y);
+        const j = 0.7 + 0.3 * hash3(c + s.x, tick, w.seed), j2 = 0.6 + 0.4 * hash3(c + s.x, tick, w.seed + 1);
+        depCR(s, c, r, lvl * j); depCR(s, c, r - 1, lvl * 0.5 * j2);
+        continue;
+      }
+      const u = -tau, Rr = a.R[c], tUp = a.tUp[c];
+      let sw, vel;
+      if (u < tUp) { sw = a.v0[c] * u - 0.5 * a.g[c] * u * u; vel = a.v0[c] - a.g[c] * u; }
+      else if (u < tUp + a.hold[c]) { sw = Rr; vel = 0; }
+      else { const d = u - tUp - a.hold[c]; sw = Rr - 0.5 * a.gb[c] * d * d; vel = -a.gb[c] * d; }
+      if (sw <= 0 || sw <= s.frontS[c]) continue;
+      s.frontS[c] = sw; s.frontV[c] = vel; s.frontV0[c] = a.v0[c]; s.frontAx[c] = a.ax[c];
+    }
+  }
+}
+
+/** The thin sheet on the sand: wets it, leaves the sheen, sparkles at its leading edge, and on the way back drags
+ *  the glow with it toward the sea. */
+function swashStep(s, dt) {
+  const { frontS, frontV, frontV0, frontAx, cols, rows } = s;
+  const tick = Math.floor(simT * 10);
+  for (let c = 0; c < cols; c++) {
+    const sw = frontS[c]; if (sw <= 0) continue;
+    const y0 = s.sea0c[c] - s.y, yF = y0 + sw, vel = frontV[c], ax = frontAx[c];
+    const rA = Math.max(0, Math.floor(y0 / ch)), rB = Math.min(rows - 1, Math.floor(yF / ch));
+    if (rB < 0 || rA > rows - 1) continue;
+    const sheenL = 0.5 * Math.min(1, ax + 0.3);
+    for (let r = rA; r <= rB; r++) {
+      const i = r * cols + c; if (s.sea[i]) continue;
+      s.wet[i] = 1; if (s.sheen[i] < sheenL) s.sheen[i] = sheenL;
+      if (!WARM && vel > 0 && hash3(c + s.x, r, stepN) < 0.02) dep(s, i, 0.4 * patch(s.x + (c + 0.5) * cw, s.y + r * ch));
+    }
+    if (WARM) continue;
+    const j = (0.7 + 0.3 * hash3(c + s.x, tick, 77)) * patch(s.x + (c + 0.5) * cw, s.sea0c[c] + sw);
+    let lvl;
+    if (vel > 0) lvl = (0.3 + 0.7 * vel / Math.max(1e-3, frontV0[c])) * Math.min(1.25, 0.45 + 0.6 * ax);
+    else if (vel < 0) lvl = 0.24 * Math.min(1, ax + 0.3);
+    else lvl = 0.16;
+    if (rB >= 0 && rB < rows) { s.wet[rB * cols + c] = 1; dep(s, rB * cols + c, lvl * j); }
+    if (vel > 0 && rB - 1 >= rA) dep(s, (rB - 1) * cols + c, lvl * 0.4 * j);
+    if (vel < 0) {
+      // backwash: the glow under the sheet drifts back toward the sea (up the screen)
+      const f = Math.min(0.9, -vel * dt * 0.8 / ch), A = s.spark;
+      for (let r = Math.max(0, rA - 1); r < rB; r++) { const i = r * cols + c; A[i] = A[i] * (1 - f) + A[i + cols] * f; }
+    }
+  }
+}
+
+// A click in the water rings it: an expanding ring of glow (squashed by nothing: the cells are measured in pt).
+function stepRings(wd, dt) {
+  const DUR = 1.1;
+  for (const g of wd.rings) {
+    g.t += dt;
+    const k = g.t / DUR, rad = (0.6 + 6.5 * (1 - (1 - k) * (1 - k))) * cw * (0.6 + 0.4 * set.reach), lvl = 1.05 * (1 - k);
+    for (const s of wd.screens) {
+      const lx = g.x - s.x, ly = g.y - s.y, m = rad + cw;
+      if (lx < -m || ly < -m || lx > s.w + m || ly > s.h + m) continue;
+      const c0 = Math.max(0, Math.floor((lx - m) / cw)), c1 = Math.min(s.cols - 1, Math.floor((lx + m) / cw));
+      const r0 = Math.max(0, Math.floor((ly - m) / ch)), r1 = Math.min(s.rows - 1, Math.floor((ly + m) / ch));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const d = Math.abs(Math.hypot((c + 0.5) * cw - lx, (r + 0.5) * ch - ly) - rad);
+        if (d < 0.7 * cw) dep(s, r * s.cols + c, lvl * (1 - d / (0.8 * cw)));
+      }
+    }
+  }
+  wd.rings = wd.rings.filter(g => g.t < DUR);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Seaweed: a click drops a scrap. In the water it lands with a ring of glow and the waves carry it in (a bore
+//  takes it along, a swell only nudges it); on the sand the run-up carries it up and the backwash drags it back
+//  less, so it ends up stranded at the top of the swash. Where no water reaches it, it stays.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+let weeds = [];
+const WEED_MAX = 12;
+function screenAt(wd, x, y) { for (const s of wd.screens) if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) return s; return null; }
+function dropWeed(wd, x, y) {
+  const n = RI(4, 6), pts = [];
+  let a = R(-0.6, 0.6) + (rnd() < 0.5 ? 0 : Math.PI), px = 0, py = 0;
+  for (let k = 0; k < n; k++) { pts.push([px, py]); a += R(-0.7, 0.7); px += Math.cos(a) * cw; py += Math.sin(a) * ch * 0.8; }
+  const mx = px / 2, my = py / 2; for (const p of pts) { p[0] -= mx; p[1] -= my; }
+  weeds.push({ wd, x, y, pts, ang: 0, spin: R(-0.25, 0.25), born: simT, fade: 0, seed: RI(1, 1e6) });
+  const s = screenAt(wd, x, y);
+  if (s) {
+    const c = Math.floor((x - s.x) / cw), r = Math.floor((y - s.y) / ch), i = r * s.cols + c;
+    if (s.sea[i]) wd.rings.push({ x, y, t: 0 });
+    else if (s.wet[i] > 0.08) stamp(wd, x, y, 0.9 * cw, 0.5);
+  }
+  const live = weeds.filter(w => !w.fade);
+  if (live.length > WEED_MAX) live[0].fade = simT;
+}
+function stepWeeds(dt) {
+  for (const w of weeds) {
+    const wd = w.wd, s = screenAt(wd, w.x, w.y);
+    if (!s) { w.gone = true; continue; }
+    const c = clamp(Math.floor((w.x - s.x) / cw), 0, s.cols - 1), y0 = s.sea0c[c];
+    if (w.y < y0) {
+      let vy = 0.8 * S;
+      for (const wv of wd.waves) {
+        if (wv.kind !== 'wave') continue;
+        const a = wv.sc[s.id], tau = a.tA[c] - simT; if (tau <= 0) continue;
+        const D = shoalD(tau), yc = y0 - D;
+        if (Math.abs(yc - w.y) < ch * 0.9) vy += crestV(tau) * (a.Db[c] && D <= a.Db[c] ? 0.9 : 0.12);
+      }
+      w.y += vy * dt; w.x += n1(simT * 0.15, w.seed) * 3 * S * dt; w.ang += w.spin * dt * (0.3 + vy / (20 * S));
+      if (!WARM && vy > 6 * S) stamp(wd, w.x, w.y, 0.6 * cw, Math.min(0.6, vy / (60 * S)));
+    } else {
+      const sw = s.frontS[c], v = s.frontV[c], h = w.y - y0;
+      if (sw > h) {
+        if (v > 0) { w.y = Math.min(w.y + v * dt * 0.85, y0 + sw); w.ang += w.spin * dt * 0.6; }
+        else if (v < 0) w.y = Math.max(y0 - 2, w.y + v * dt * 0.3);
+      }
+    }
+  }
+  weeds = weeds.filter(w => !w.gone && !(w.fade && simT - w.fade > 1.5));
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Pointer: a moving pointer stirs the water and the wet sand (nothing on dry sand); a click drops seaweed.
+//  Holding still does nothing yet (it belongs to the crabs).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+let ptrQ = [];
+/** A window point to its world point: { wd, x, y } or null in a gap. */
+function toWorld(cx, cy) {
+  for (const s of screens) {
+    const lx = (cx - s.dx) / s.k, ly = (cy - s.dy) / s.k;
+    if (lx >= 0 && ly >= 0 && lx < s.w && ly < s.h) return { wd: worlds.find(wd => wd.screens.includes(s)), x: s.x + lx, y: s.y + ly };
+  }
+  return null;
+}
+function pointerStep() {
+  if (ptrQ.length < 2) return;
+  const rad = (0.5 + 0.55 * set.reach) * cw;
+  for (let k = 1; k < ptrQ.length; k++) {
+    const p0 = ptrQ[k - 1], p1 = ptrQ[k];
+    if (!p0.wd || !p1.wd || p0.wd !== p1.wd) continue;
+    const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y), speed = dist / Math.max(4, p1.t - p0.t) * 1000;
+    if (speed < 15 * S) continue;
+    const lvl = 0.3 + 0.9 * clamp((speed - 15 * S) / (800 * S), 0, 1), n = Math.max(1, Math.ceil(dist / (0.45 * cw)));
+    for (let j = 1; j <= n; j++) stamp(p1.wd, lerp(p0.x, p1.x, j / n), lerp(p0.y, p1.y, j / n), rad, lvl);
+  }
+  ptrQ = [ptrQ[ptrQ.length - 1]];
+}
+let paused = false, downAt = null;
+canvas.addEventListener('pointermove', e => {
+  if (paused) { ptrQ = []; return; }
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (evs.length ? evs : [e])) {
+    const p = toWorld(ev.clientX, ev.clientY);
+    ptrQ.push(p ? { wd: p.wd, x: p.x, y: p.y, t: ev.timeStamp } : { wd: null, t: ev.timeStamp });
+  }
+  if (ptrQ.length > 400) ptrQ.splice(0, ptrQ.length - 400);
+});
+canvas.addEventListener('pointerleave', () => { ptrQ = []; downAt = null; });
+canvas.addEventListener('pointerdown', e => { if (e.isPrimary && e.button === 0) downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', ui(e => {
+  if (!downAt || e.button !== 0) return;
+  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); downAt = null;
+  if (moved >= 6 || paused) return;
+  const p = toWorld(e.clientX, e.clientY); if (p) dropWeed(p.wd, p.x, p.y);
+}));
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Drawing
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const GLOW_BLOCK = 1.25;   // a cell this bright (× Glow brightness) becomes a lit block: the break's mosaic
+function putGlyph(s, i, gi, col, a) { s.GI[i] = gi; s.IR[i] = col[0]; s.IG[i] = col[1]; s.IB[i] = col[2]; s.IA[i] = a; }
+function putBlock(s, i, r, g, b) { s.HB[i] = 1; s.KR[i] = r; s.KG[i] = g; s.KB[i] = b; }
+
+/** A crest line across a screen: one line glyph per column, in its row, by where it runs in the cell. */
+const LY = new Float32Array(4096), LA = new Float32Array(4096);
+function drawLine(s, col, minA) {
+  for (let c = 0; c < s.cols; c++) {
+    const a = LA[c]; if (a < minA) continue;
+    const y = LY[c]; if (!(y >= 0 && y < s.rows * ch)) continue;
+    const r = Math.floor(y / ch), i = r * s.cols + c;
+    if (s.GI[i] && s.IA[i] >= a) continue;
+    const yl = c > 0 && LA[c - 1] >= minA ? LY[c - 1] : y, yr = c < s.cols - 1 && LA[c + 1] >= minA ? LY[c + 1] : y;
+    putGlyph(s, i, lineGlyph(2 * cw, yr - yl, y / ch - r), col, a);
+  }
+}
+
+function buildScreen(s, wd) {
+  const { cols, rows, GR, GG, GB, sea, wet, sheen, frontS } = s;
+  s.GI.fill(0); s.HB.fill(0);
+  const bg = P.bg, wt = P.wet, sn = P.seaNear, sf = P.seaFar, sh = P.sheet, gr = P.grain, gl = GLOW;
+  // 1. Ground: sea (deeper is darker), the sheet, wet sand, dry sand; the sheen tints the wet sand.
+  for (let r = 0; r < rows; r++) {
+    const yW = s.y + (r + 0.5) * ch;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c, y0 = s.sea0c[c];
+      let R0, G0, B0;
+      if (sea[i]) { const t = smooth(0, 600 * S, y0 - yW); R0 = lerp(sn[0], sf[0], t); G0 = lerp(sn[1], sf[1], t); B0 = lerp(sn[2], sf[2], t); }
+      else if (yW <= y0 + frontS[c]) {
+        const thin = clamp((yW - y0) / Math.max(1, frontS[c]), 0, 1) * 0.6;
+        R0 = lerp(sh[0], wt[0], thin); G0 = lerp(sh[1], wt[1], thin); B0 = lerp(sh[2], wt[2], thin);
+      } else {
+        const k = Math.min(1, wet[i] * 1.3); R0 = lerp(bg[0], wt[0], k); G0 = lerp(bg[1], wt[1], k); B0 = lerp(bg[2], wt[2], k);
+        if (s.grainG[i]) { const a = P.grainA * s.grainA[i] * (1 - 0.85 * wet[i]); if (a > 0.02) putGlyph(s, i, s.grainG[i], gr, a); }
+      }
+      const sv = sheen[i] * set.glow;
+      if (sv > 0.01) {
+        if (LIGHT) { const k = 1 + P.sheenTint * sv; R0 *= k; G0 *= k; B0 *= k; }
+        else { const k = P.sheenTint * sv; R0 += gl[0] * k; G0 += gl[1] * k; B0 += gl[2] * k; }
+      }
+      GR[i] = R0; GG[i] = G0; GB[i] = B0;
+    }
+  }
+  // 2. Swell lines and wave crests, then the bores (foam lines) and the swash's leading edge.
+  const swA = P.swellA * set.swell;
+  for (const w of wd.waves) {
+    const a = w.sc[s.id];
+    if (w.kind === 'ripple') {
+      if (swA <= 0) continue;
+      for (let c = 0; c < cols; c++) {
+        LA[c] = 0; const env = a.env[c]; if (!env) continue;
+        const tau = a.tA[c] - simT; if (tau <= 0) continue;
+        const D = shoalD(tau), x = s.x + (c + 0.5) * cw;
+        if (vnoise(x / (46 * S) + simT * 0.05, 0.5, w.seed % 9973) < 0.45) continue;
+        LY[c] = s.sea0c[c] - D - s.y;
+        LA[c] = swA * 0.42 * w.alpha * env * smooth(40 * S, 160 * S, D) * smooth(0, 4, simT - w.born);
+      }
+      drawLine(s, P.swell, 0.02);
+      continue;
+    }
+    for (let c = 0; c < cols; c++) {
+      LA[c] = 0;
+      const tau = a.tA[c] - simT; if (tau <= 0) continue;
+      const D = shoalD(tau), Db = a.Db[c], ax = a.ax[c], x = s.x + (c + 0.5) * cw;
+      LY[c] = s.sea0c[c] - D - s.y;
+      if (Db && D <= Db) { LA[c] = P.frontA * (0.45 + 0.55 * D / Db) * Math.min(1, ax); continue; }
+      const steep = Db ? smooth(Db + 240 * S, Db, D) : 0.5 * smooth(260 * S, 40 * S, D);
+      if (vnoise(x / (52 * S) + simT * 0.04, 0.5, w.seed % 9973) < 0.45 - 0.42 * steep) continue;
+      LA[c] = swA * (0.3 + 0.6 * steep) * Math.min(1, 0.35 + ax) * (Db ? 1 : smooth(0, 50 * S, D));
+    }
+    drawLine(s, P.swell, 0.02);
+  }
+  for (let c = 0; c < cols; c++) { const sw = frontS[c]; LA[c] = sw > 0.5 * S ? P.frontA * (0.5 + 0.5 * Math.min(1, s.frontAx[c])) : 0; LY[c] = s.sea0c[c] + sw - s.y; }
+  drawLine(s, P.front, 0.02);
+  // 3. The glow: light glyphs . · : * in the glow colour, denser and brighter with energy; the brightest a lit block.
+  const gk = set.glow, ink = P.glowInk, calmA = set.calm ? 0.35 : 1;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, e = s.spark[i] * gk, sv = sheen[i] * gk;
+    if (e < 0.05 && sv < 0.04) continue;
+    const key = ((c + s.x / cw) * 7919 + (r + s.y / ch) * 104729) | 0;
+    if (e >= GLOW_BLOCK) {
+      const t = clamp((e - GLOW_BLOCK) / 0.6, 0, 1);
+      if (LIGHT) { const tl = toneP(P.tile, 150 + 60 * t); putBlock(s, i, tl[0], tl[1], tl[2]); }
+      else { const k = 0.3 + 0.32 * t; putBlock(s, i, gl[0] * k, gl[1] * k, gl[2] * k); }
+      const idx = clamp(Math.floor((1 - t) * 8.99) + (hash3(key, Math.floor(simT * 2.4), 3) < 0.5 ? 0 : -1), 0, 8);
+      putGlyph(s, i, SKIN[idx], t > 0.55 ? P.carveLit : P.carveDeep, 1);
+      continue;
+    }
+    if (e >= 0.05) {
+      const tick = Math.floor(simT * 8 + (Math.abs(key) % 997) / 97);
+      const roll = hash3(key, tick, 9);
+      if (roll < Math.min(1, 0.3 + e * 1.2)) {
+        // brighter cells reach further up the ramp; within a cell each flash picks its own step
+        const q = e + 0.25 * (hash3(key, tick, 11) - 0.5);
+        const g = q < 0.18 ? G['.'] : q < 0.4 ? G['·'] : q < 0.75 ? G[':'] : G['*'];
+        putGlyph(s, i, g, ink, (LIGHT ? 0.5 : 0.42) + 0.58 * Math.min(1, e * 1.3));
+        continue;
+      }
+    }
+    if (sv >= 0.04 && !s.GI[i]) {
+      const tick = Math.floor(simT * 2.4 + (Math.abs(key) % 997) / 97);
+      if (hash3(key, tick, 5) < sv * 0.32 * calmA + 0.04 * sv) putGlyph(s, i, G['.'], ink, 0.1 + 0.35 * sv);
+    }
+  }
+  // 4. Seaweed.
+  for (const w of weeds) if (w.wd === wd) drawWeed(s, w);
+}
+
+function drawWeed(s, w) {
+  const n = w.pts.length, co = Math.cos(w.ang), si = Math.sin(w.ang);
+  const pop = smooth(0, 0.25, simT - w.born), fade = w.fade ? 1 - smooth(0, 1.5, simT - w.fade) : 1, k = pop * fade;
+  if (k <= 0.02) return;
+  for (let j = 0; j < n; j++) {
+    const [px, py] = w.pts[j];
+    const x = w.x + px * co - py * si - s.x, y = w.y + px * si + py * co - s.y;
+    if (x < 0 || y < 0 || x >= s.w || y >= s.h) continue;
+    const c = Math.floor(x / cw), r = Math.floor(y / ch), i = r * s.cols + c;
+    const under = s.sea[i] || y + s.y <= s.sea0c[c] + s.frontS[c] ? 0.72 : 1;
+    if (j === 0 || j === n - 1) { putGlyph(s, i, hash3(w.seed, j, 1) < 0.5 ? G[';'] : G[','], P.weedEdge, 0.85 * k * under); continue; }
+    const shade = clamp(0.45 + 0.4 * (1 - Math.abs(j - (n - 1) / 2) / ((n - 1) / 2)) + 0.15 * (hash3(w.seed, j, 2) - 0.5), 0, 1);
+    const lit = P.weedLit, dp = P.weedDeep, t = shade * under * k;
+    if (LIGHT) putBlock(s, i, lerp(PAPER[0], lerp(dp[0], lit[0], shade), k), lerp(PAPER[1], lerp(dp[1], lit[1], shade), k), lerp(PAPER[2], lerp(dp[2], lit[2], shade), k));
+    else putBlock(s, i, lerp(dp[0], lit[0], t) * k, lerp(dp[1], lit[1], t) * k, lerp(dp[2], lit[2], t) * k);
+    const g = [G['%'], G['S'], G[';'], G['%']][Math.floor(hash3(w.seed, j, 3) * 4)];
+    putGlyph(s, i, g, P.weedInk, k);
+  }
+}
+
+function drawDesk() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const d = P.desk;
+  ctx.fillStyle = 'rgb(' + d.join(',') + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (set.layout === 'one') return;
+  ctx.strokeStyle = P.bezel; ctx.lineWidth = Math.max(1, DPR);
+  ctx.fillStyle = P.label; ctx.font = '500 ' + Math.round(10 * DPR) + 'px "Geist Mono", monospace'; ctx.textBaseline = 'top';
+  for (const s of screens) {
+    const x = Math.round(s.ox), y = Math.round(s.oy), w = Math.round(s.w * s.K), h = Math.round(s.h * s.K), b = Math.round(4 * DPR);
+    ctx.strokeRect(x - b, y - b, w + 2 * b, h + 2 * b);
+    ctx.fillText(s.name + (worlds.length > 1 ? ' · its own beach' : ''), x, y + h + b + Math.round(3 * DPR));
+  }
+}
+
+/** Draw only what changed. Each cell's ground, block and glyph are packed and compared with what was drawn last
+ *  frame; a changed cell is repainted whole (ground, its top and left grid lines, block, glyph). Everything that
+ *  holds still (the dry sand's grain, the grid, the still sea) is drawn once and never again: the cost is the change
+ *  on screen, as in the app. `force` repaints every cell (a new layout, theme, Calm or grid). */
+function composite(s, force) {
+  const bright = set.calm ? 0.62 : 1, pr = LIGHT ? PAPER : [0, 0, 0];
+  const { N, cols, pG, pB, pT, pC, chg } = s;
+  let nch = 0;
+  for (let i = 0; i < N; i++) {
+    let r = s.GR[i], g = s.GG[i], b = s.GB[i];
+    if (bright !== 1) { r = pr[0] + (r - pr[0]) * bright; g = pr[1] + (g - pr[1]) * bright; b = pr[2] + (b - pr[2]) * bright; }
+    const G0 = (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
+    let B0 = -1;
+    if (s.HB[i]) {
+      let br = s.KR[i], bg = s.KG[i], bb = s.KB[i];
+      if (bright !== 1) { br = pr[0] + (br - pr[0]) * bright; bg = pr[1] + (bg - pr[1]) * bright; bb = pr[2] + (bb - pr[2]) * bright; }
+      B0 = (Math.round(br) << 16) | (Math.round(bg) << 8) | Math.round(bb);
+    }
+    let T0 = 0, C0 = 0;
+    const gi = s.GI[i];
+    if (gi && s.IA[i] > 0.02) {
+      let ir = s.IR[i], ig = s.IG[i], ib = s.IB[i];
+      if (bright !== 1) { ir = pr[0] + (ir - pr[0]) * bright; ig = pr[1] + (ig - pr[1]) * bright; ib = pr[2] + (ib - pr[2]) * bright; }
+      T0 = gi | (Math.round(Math.min(1, s.IA[i]) * 48) << 8);
+      C0 = (Math.round(ir) << 16) | (Math.round(ig) << 8) | Math.round(ib);
+    }
+    if (force || G0 !== pG[i] || B0 !== pB[i] || T0 !== pT[i] || C0 !== pC[i]) { pG[i] = G0; pB[i] = B0; pT[i] = T0; pC[i] = C0; chg[nch++] = i; }
+  }
+  s.changed = nch;
+  if (!nch) return;
+  const K = s.K, X = s.X, Y = s.Y, ins = Math.max(1, Math.round(K)), grid = set.grid ? P.grid : null;
+  const hex = v => 'rgb(' + (v >> 16 & 255) + ',' + (v >> 8 & 255) + ',' + (v & 255) + ')';
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.beginPath(); ctx.rect(X[0], Y[0], X[cols] - X[0], Y[s.rows] - Y[0]); ctx.clip();
+  for (let k = 0; k < nch; k++) {
+    const i = chg[k], r = (i / cols) | 0, c = i - r * cols;
+    const x0 = X[c], x1 = X[c + 1], y0 = Y[r], y1 = Y[r + 1];
+    ctx.fillStyle = hex(pG[i]); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (grid) { ctx.fillStyle = grid; ctx.fillRect(x0, y0, x1 - x0, 1); ctx.fillRect(x0, y0 + 1, 1, y1 - y0 - 1); }
+    // a block sits inset one point from its cell's top-left grid lines: the family's mosaic
+    if (pB[i] >= 0) { ctx.fillStyle = hex(pB[i]); ctx.fillRect(x0 + ins, y0 + ins, x1 - x0 - ins, y1 - y0 - ins); }
+  }
+  ctx.setTransform(K, 0, 0, K, s.ox, s.oy);
+  ctx.font = '600 ' + Math.round(ch * 0.74) + 'px "Geist Mono", ui-monospace, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let lastA = -1, last = -1;
+  for (let k = 0; k < nch; k++) {
+    const i = chg[k], t = pT[i]; if (!t) continue;
+    const r = (i / cols) | 0, c = i - r * cols, a = (t >> 8) / 48;
+    if (pC[i] !== last) { ctx.fillStyle = hex(pC[i]); last = pC[i]; }
+    if (a !== lastA) { ctx.globalAlpha = a; lastA = a; }
+    ctx.fillText(GL[t & 255], c * cw + cw / 2, r * ch + ch / 2 + 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function render() {
+  const force = fullDirty || repaintAll;
+  if (fullDirty) { drawDesk(); fullDirty = false; }
+  repaintAll = false;
+  for (const wd of worlds) for (const s of wd.screens) { buildScreen(s, wd); composite(s, force); }
+}
+
+/** Run the sea for a while before the first frame, so waves are already coming in and the wet band is there. The
+ *  glow only runs for the last few seconds (it would be gone by then anyway). */
+function warm() {
+  simT = 0; stepN = 0;
+  let far = 0;
+  for (const s of screens) for (let c = 0; c < s.cols; c++) far = Math.max(far, s.sea0c[c] - s.topC[c]);
+  const secs = clamp(+(params.get('warm') || 0) || (tauFor(far + 80 * S) + 22), 5, 600);
+  WARM = true;
+  for (let t = 0; t < secs - 6; t += 1 / 60) step(1 / 60);
+  WARM = false;
+  for (let t = 0; t < 6; t += 1 / 60) step(1 / 60);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  The panel (the Meadow sketch's, built from CONTROLS)
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const panel = document.getElementById('panel'), toggle = document.getElementById('toggle');
+const controlsEl = document.getElementById('controls');
+const refresh = {};
+function setPanel(open) {
+  panel.classList.toggle('hidden', !open);
+  toggle.textContent = open ? 'Hide tweaks' : 'Tweaks';
+  toggle.setAttribute('aria-expanded', String(open));
+}
+toggle.addEventListener('click', () => setPanel(panel.classList.contains('hidden')));
+
+const onChange = ui(function onChange(k) {
+  save();
+  if (k === 'theme' || k === 'glowColour') setTheme();
+  if (k === 'calm' || k === 'grid') repaintAll = true;
+  if (k === 'layout' || k === 'across' || k === 'beach') buildDesk();
+});
+function addReset(row, label, defText, isDef, reset) {
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'rs'; btn.textContent = '↺';
+  btn.title = 'Back to the default: ' + defText;
+  btn.setAttribute('aria-label', 'Reset ' + label + ' to its default, ' + defText);
+  btn.addEventListener('click', reset);
+  row.querySelector('.top').appendChild(btn);
+  return () => { btn.disabled = isDef(); };
+}
+function buildPanel() {
+  controlsEl.innerHTML = '';
+  for (const g of CONTROLS) {
+    const sec = document.createElement('section'); sec.className = 'group';
+    const h = document.createElement('h2'); h.textContent = g.group; sec.appendChild(h);
+    for (const c of g.items) {
+      const row = document.createElement('div'); row.className = 'row';
+      if (c.type === 'choice' || c.type === 'toggle') {
+        row.innerHTML = '<div class="top"><label>' + c.label + '</label></div>';
+        const chips = document.createElement('div'); chips.className = 'chips';
+        const opts = c.type === 'toggle' ? [[true, 'On'], [false, 'Off']] : c.options;
+        const ups = [];
+        const defText = opts.find(o => o[0] === c.def)[1].toLowerCase();
+        ups.push(addReset(row, c.label, defText, () => set[c.k] === c.def, () => { set[c.k] = c.def; ups.forEach(u => u()); onChange(c.k); }));
+        for (const [v, lab] of opts) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = lab;
+          const upd = () => b.classList.toggle('on', set[c.k] === v);
+          b.addEventListener('click', () => { if (set[c.k] === v) return; set[c.k] = v; ups.forEach(u => u()); onChange(c.k); });
+          ups.push(upd); chips.appendChild(b);
+        }
+        ups.forEach(u => u());
+        refresh[c.k] = () => ups.forEach(u => u());
+        row.appendChild(chips);
+        if (c.hint) { const hn = document.createElement('div'); hn.className = 'hint'; hn.textContent = c.hint; row.appendChild(hn); }
+      } else {
+        const id = 'in-' + c.k;
+        row.innerHTML = '<div class="top"><label for="' + id + '">' + c.label + '</label><output></output></div>' +
+          '<input type="range" id="' + id + '" min="' + c.min + '" max="' + c.max + '" step="' + c.step + '">' +
+          '<div class="hint">' + c.hint + '</div>';
+        const input = row.querySelector('input'), out = row.querySelector('output');
+        let rs = null;
+        const upd = () => {
+          input.value = set[c.k]; out.textContent = c.fmt(set[c.k]);
+          input.style.setProperty('--p', ((set[c.k] - c.min) / (c.max - c.min) * 100) + '%');
+          if (rs) rs();
+        };
+        rs = addReset(row, c.label, c.fmt(c.def), () => Math.abs(set[c.k] - c.def) < c.step / 2, () => { set[c.k] = c.def; upd(); onChange(c.k); });
+        // The beach height rebuilds the shore: only when the slider is let go.
+        input.addEventListener('input', () => { set[c.k] = +input.value; upd(); if (c.k !== 'beach') onChange(c.k); });
+        input.addEventListener('change', () => { if (c.k === 'beach') onChange(c.k); });
+        refresh[c.k] = upd; upd();
+      }
+      sec.appendChild(row);
+    }
+    controlsEl.appendChild(sec);
+  }
+}
+function refreshAll() { for (const k in refresh) refresh[k](); }
+
+document.getElementById('reset').addEventListener('click', ui(() => {
+  const was = set; set = normalize(null); save(); refreshAll(); setTheme();
+  if (was.layout !== set.layout || was.across !== set.across || was.beach !== set.beach) buildDesk();
+}));
+document.getElementById('bigset').addEventListener('click', bigSetNow);
+const pauseBtn = document.getElementById('pause');
+pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Play' : 'Pause'; ptrQ = []; });
+document.getElementById('copy').addEventListener('click', async () => {
+  const text = JSON.stringify({ sketch: 'beach s1', ...set }, null, 2);
+  const btn = document.getElementById('copy');
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove();
+  }
+  btn.textContent = ok ? 'Copied' : 'Copy failed';
+  setTimeout(() => { btn.textContent = 'Copy settings'; }, 1400);
+});
+window.addEventListener('keydown', e => {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, [contenteditable]')) return;
+  if (e.key === 'h' || e.key === 'H') setPanel(panel.classList.contains('hidden'));
+  if (e.key === 'b' || e.key === 'B') bigSetNow();
+  if (e.key === ' ') { e.preventDefault(); pauseBtn.click(); }
+});
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+//  Start: the app's clock. Fixed 1/60 s steps, at most 4 a frame; frames drawn at the chosen rate.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const statsEl = document.getElementById('stats');
+const H_STEP = 1 / 60;
+let lastFrame = 0, acc = 0, frames = 0, msSum = 0, msMax = 0, statT = 0;
+const perf = { ms: 0, max: 0, fps: 0 };
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (lastFrame && now - lastFrame < 1000 / set.fps - 3) return;
+  const real = lastFrame ? Math.min(0.25, (now - lastFrame) / 1000) : H_STEP;
+  lastFrame = now;
+  const t0 = performance.now();
+  if (!paused) {
+    acc += real; let n = 0;
+    while (acc >= H_STEP - 1e-6 && n < 4) { step(H_STEP); acc -= H_STEP; n++; }
+    if (n === 4 && acc > H_STEP) acc = H_STEP;
+  }
+  render();
+  const ms = performance.now() - t0;
+  msSum += ms; msMax = Math.max(msMax, ms); frames++;
+  if (now - statT > 1000) {
+    perf.ms = msSum / frames; perf.max = msMax; perf.fps = frames * 1000 / (now - statT || 1000);
+    const waves = worlds.reduce((n, wd) => n + wd.waves.filter(w => w.kind === 'wave').length, 0);
+    const setIn = Math.max(0, Math.min(...worlds.map(wd => wd.setQ.length ? 0 : wd.nextSet - simT)));
+    statsEl.textContent = perf.ms.toFixed(1) + ' ms a frame (max ' + msMax.toFixed(1) + ') · ' + perf.fps.toFixed(0) + ' fps · ' + waves + ' waves · ' +
+      (worlds.some(wd => wd.setQ.length) ? 'a set is coming in' : 'next set in about ' + Math.round(setIn / 60 * 2) / 2 + ' min');
+    frames = 0; msSum = 0; msMax = 0; statT = now;
+  }
+}
+
+function start() {
+  resize();
+  setTheme();
+  buildDesk();
+  buildPanel();
+  setPanel(params.has('panel') ? params.get('panel') !== '0' : window.innerWidth > 900);
+  if (params.get('debug') === '1') window.__beach = { step, render, bigSetNow, dropWeed: ui(dropWeed), onChange, perf, toWorld,
+    get set() { return set; }, get worlds() { return worlds; }, get screens() { return screens; }, get t() { return simT; }, get weeds() { return weeds; } };
+  requestAnimationFrame(loop);
+}
+window.addEventListener('resize', ui(() => {
+  resize();
+  const key = set.layout + '|' + set.across + '|' + (set.layout === 'one' ? WIN_W + 'x' + WIN_H : '');
+  if (key !== layoutKey) buildDesk(); else place();
+}));
+
+const fontReady = document.fonts && document.fonts.load ? document.fonts.load('600 14px "Geist Mono"') : Promise.resolve();
+Promise.race([fontReady, new Promise(r => setTimeout(r, 1500))]).then(start, start);
+})();
+</script>
+</body>
+</html>
