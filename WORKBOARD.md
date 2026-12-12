@@ -483,6 +483,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "yewah fix the stuff" (2026-12-12).
   - beach2e, four small fixes on the crab (`briefs/beach2e.md`): building (the same builder thread, fresh context).
     Burst leg streak, the front edge, dotted raised arms, the shell's dark back right. Clip v4.
+    Correction 2026-12-12 (the director: "also its fast motion in v3 was not readable like too fast"): the dash
+    slowed to about 0.5 to 0.7 m/s, stretched in time; brief updated and the run restarted on it.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
