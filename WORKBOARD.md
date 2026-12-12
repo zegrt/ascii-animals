@@ -539,6 +539,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     approved): no burrow; it digs itself into the sand to hide, eyes up, then heaves out; churned sand, dug pits and
     prints fade in about 30 s; disturbed sand drawn as churned glyphs, never black. Without a burrow the 30 cm dry band
     isn't needed, so the view can move back toward the sea.
+    The director: "take a step back", then "not smaller waves or steeper beahc just move the camera", "ok go"
+    (2026-12-13). Waves, bed and water stay as approved; the frame first, the crab redesigned for it after.
+  - beach2h, where the camera sits (`briefs/beach2h.md`): building (the same builder thread, fresh context). Three
+    framings with the still water line at 50, 55 and 60 % of the height: 30 s clips, wet share per row over 2 minutes,
+    Dock line, a true-size crab outline, a side-by-side sheet. No crab behaviour.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
