@@ -248,7 +248,9 @@ T.timing = async function (frames = 400, n = 1) {
   M.update = function (...a) { const t = performance.now(); mu.apply(M, a); out.mind.push(performance.now() - t + mt); mt = 0; };
   C.update = function (...a) { const t = performance.now(); cu.apply(C, a); out.body.push(performance.now() - t); };
   L.think = (t, dt) => { const a = performance.now(); th(t, dt); out.think.push(performance.now() - a); };
-  L.paint = C => { const a = performance.now(); pa(C); out.paint.push(performance.now() - a); };
+  // (Only the paints in its own frames: the paused page's loop still renders between them.)
+  let mine = false, full = 0, eyes = 0;
+  L.paint = C => { if (!mine) return pa(C); const c = L.counts, a = performance.now(); pa(C); out.paint.push(performance.now() - a); const d = L.counts; full += d.painted - c.painted; eyes += d.partial - c.partial; };
   let rb = 0; const wrapped = {};
   for (const k of ['getBufferSubData', 'fenceSync', 'getSyncParameter', 'deleteSync', 'readPixels', 'uniform2i']) {
     const f = gl[k]; wrapped[k] = f;
@@ -258,12 +260,12 @@ T.timing = async function (frames = 400, n = 1) {
   const px = new Uint8Array(4), frame = [];
   for (let f = 0; f < frames; f++) {
     await new Promise(r => requestAnimationFrame(r));
-    const a = performance.now(); for (let k = 0; k < n; k++) S.stepFrame(); S.render(); wrapped.readPixels.call(gl, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); frame.push(performance.now() - a);
+    mine = true; const a = performance.now(); for (let k = 0; k < n; k++) S.stepFrame(); S.render(); wrapped.readPixels.call(gl, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); frame.push(performance.now() - a); mine = false;
   }
   for (const k in wrapped) delete gl[k];
   q.wait = true; L.think = th; L.paint = pa; delete M.update; delete M.sense; delete C.update;
   const st = a => { const s = a.slice().sort((x, y) => x - y); return { mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(3), p50: +s[s.length >> 1].toFixed(3), p90: +s[Math.floor(0.9 * s.length)].toFixed(3), max: +s[s.length - 1].toFixed(3) }; };
-  return { state: L.mind.name, mind: st(out.mind), body: st(out.body), think: st(out.think), paint: st(out.paint), readBackPerSimFrame: +(rb / (frames * n)).toFixed(3), frame: st(frame) };
+  return { state: L.mind.name, mind: st(out.mind), body: st(out.body), think: st(out.think), paint: st(out.paint), readBackPerSimFrame: +(rb / (frames * n)).toFixed(3), frame: st(frame), fullPaints: full, eyesOnlyPaints: eyes };
 };
 // Frame time with the GPU work flushed (as the swash test's bench), n sim frames per drawn frame. Each frame waits
 // for the GPU, so the read-back is always done when it is taken: it pays its round trip every 4th sim frame, as live.

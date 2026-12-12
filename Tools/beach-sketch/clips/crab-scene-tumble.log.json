@@ -1,0 +1,56 @@
+{
+ "seed": 7,
+ "fps": 60,
+ "secs": 8,
+ "states": [
+  [
+   0.03,
+   "step back",
+   2.9,
+   1.85,
+   0.3
+  ],
+  [
+   0.03,
+   "startle",
+   2.9,
+   1.85,
+   0.36
+  ],
+  [
+   0.05,
+   "tumble",
+   2.9,
+   1.851,
+   0.76
+  ],
+  [
+   1.03,
+   "flee",
+   2.739,
+   2.289,
+   0.74
+  ],
+  [
+   2.5,
+   "watch",
+   2.464,
+   2.496,
+   0.72
+  ]
+ ],
+ "startles": 1,
+ "scares": 1,
+ "startlesPerMin": 7.5,
+ "scaresPerMin": 7.5,
+ "drawnSpeed": {
+  "p50": 0.001,
+  "p99": 0.65,
+  "max": 0.65
+ },
+ "drawnSpeedPerFrame": {
+  "p99": 0.65,
+  "max": 0.65
+ },
+ "cellsPerFrameMax": 0.75
+}

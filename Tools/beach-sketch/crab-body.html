@@ -390,7 +390,10 @@ function geoTop(C) {
   // Eyes: a dark bead on a pale stalk at each front corner when up; lying in its groove along the front edge when down.
   for (let si = 0; si < 2; si++) {
     const side = si ? 1 : -1, e = clamp(C.eyeUp[si], 0, 1), lk = C.look[si];
-    P(C.fore(lerp(0.335, 0.41, e) * W + lk * 0.3 * W), side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side));
+    // Sunk in the burrow, the stalks come up close together out of the hole, not where a whole crab's would be.
+    const inHole = smooth(0.9, 0.97, C.sink), k = 1 - 0.65 * inHole, toHole = 0.8 * inHole;   // (the shell shows below 0.97)
+    P(C.fore(lerp(0.335, 0.41, e) * W + lk * 0.3 * W) * k, side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side) * k);
+    PX += (BUR.x - C.x) * toHole; PY += (BUR.y - C.y) * toHole;
     const rr = 0.068 * W * smooth(0.15, 0.8, e);
     const st = PR[11 + si];
     st.k = 2; st.part = PART.stalk; st.cx = PX; st.cy = PY; st.ux = c; st.uy = s; st.ra = st.rb = rr * scale; st.tone = 0.86; st.acc = -1; st.p = 2;

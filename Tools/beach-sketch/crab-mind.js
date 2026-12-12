@@ -125,6 +125,9 @@ class CrabMind {
     const T = TABLE[this.state], nerv = late || this.rand() < 0.7 * smooth(0.5, 1, this.nerve);
     const st = REACT[e][nerv ? 1 : 0];
     if (st < 0 || TABLE[st][4] < T[4] || (st === this.state && st !== S.STEPBACK)) return false;
+    if ((e === E.NEAR || e === E.SCARE) && !this.hidden() && hyp(this.x - this.bx, this.y - this.my) < 0.1) {
+      this.refr[e] = this.t; this.scares++; this.nerve = Math.min(1, this.nerve + 0.35); this.set(S.HIDE); return true;   // at the mouth: straight in
+    }
     if (this.state === S.HIDE || this.state === S.PEEK) {     // in the burrow: a scare sends the eyes back down
       if (e === E.NEAR || e === E.SCARE || e === E.FLASH) {
         this.refr[e] = this.t;
@@ -184,7 +187,7 @@ class CrabMind {
     // the pointer and the water included).
     if (TABLE[this.state][3] & 16 || this.state === S.REST) {
       if (this.next() < dt * (5 + 5 * nerve) / 60 * R31 && this.t - this.refr[E.ALARM] > 3) this.event(E.ALARM, false);
-      else if (this.next() < dt * 0.6 / 60 * R31 && this.t - this.refr[E.SCARE] > 40 && this.t > 20) this.event(E.SCARE, true);
+      else if (this.next() < dt * 1.0 / 60 * R31 && this.t - this.refr[E.SCARE] > 40 && this.t > 20) this.event(E.SCARE, true);
     }
 
     // ── State timers and what comes next ──
