@@ -520,6 +520,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     edge, the resting crab is cut off, waves reach the mouth and it ducks in again and again: in seed A it is hidden
     or peeking 42 of 120 s (35 %), seed B 24 s. Clips are 72 to 91 MB, near GitHub's 100 MB limit. Shown to the
     director with a question on the dry band.
+    The director: "yes also the hole looks like a butt and seperately the crab doesnt just hang out". Page section
+    4b added (dry band, the burrow as a hole in sand, a busy crab).
+  - beach2g, a dry band, a real burrow, a busy crab (`briefs/beach2g.md`): building (the same builder thread, fresh
+    context). Shoreline up for about 30 cm of dry sand, the burrow redrawn, dig/wander/groom/feed trips, watch only
+    with a cause, clips under 50 MB.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
