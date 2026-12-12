@@ -474,6 +474,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     eased starts, stops and turns, a bending path; brief updated and the run restarted on it.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
     water" (2026-12-12): footprints and dug sand, the glow it stirs, dodging or being caught by a wave, wet sheen.
+    Also queued, the director: "also like peorper small critter behiaviors and life motion of a vrab" (2026-12-12):
+    quick darts and sudden stops, eye stalks flicking and swivelling, mouthparts and claws picking and wiping, legs
+    shifting weight at rest, sideways scuttles of a few steps, never the same twice.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
