@@ -480,6 +480,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (variation belongs to the life round), one trailing leg still streaks in the burst for a few frames, the front
     edge between eyes and claws is a loose band of `. ' , :`, the raised arms read dotted, the back-right of the shell
     runs dark (`S X`). Shown to the director.
+    The director: "yewah fix the stuff" (2026-12-12).
+  - beach2e, four small fixes on the crab (`briefs/beach2e.md`): building (the same builder thread, fresh context).
+    Burst leg streak, the front edge, dotted raised arms, the shell's dark back right. Clip v4.
+  - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
+    words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
     water" (2026-12-12): footprints and dug sand, the glow it stirs, dodging or being caught by a wave, wet sheen.
     Also queued, the director: "also like peorper small critter behiaviors and life motion of a vrab" (2026-12-12):
