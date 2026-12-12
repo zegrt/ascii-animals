@@ -68,9 +68,6 @@ const clampQ = (k, d) => { const v = parseFloat(Q.get(k)); return Number.isFinit
 const WAVE = clampQ('wave', 0.8), DRAIN = clampQ('drain', 0.6);
 const G_EFF = G * WAVE * WAVE, BACK_DRAG = (WAVE / DRAIN) ** 2;
 const NSUB = 8, DT_FRAME = 1 / 60, DT = DT_FRAME / NSUB;
-// Where each camera looks (top-left of the screen, in metres). Camera 5 sees the whole sim from the inflow edge;
-// camera 2 sees a 2 m crop around the swash zone. Same world, same waves; only the camera differs.
-const VIEW = CAMERA === 5 ? { x: 0, y: 0 } : { x: 1.5, y: 1.3 };
 
 // The screen: 1800 × 1169 pt unless ?screen=WxH or ?screen=window.
 const SCR = (() => {
@@ -79,6 +76,11 @@ const SCR = (() => {
   const m = (s || '').match(/^(\d+)x(\d+)$/);
   return m ? { w: +m[1], h: +m[2] } : { w: 1800, h: 1169 };
 })();
+// Where each camera looks (top-left of the screen, in metres). Camera 5 sees the whole sim from the inflow edge;
+// camera 2 sees a 2 m crop around the swash zone. Same world, same waves; only the camera differs. ?shore (camera 2)
+// frames it lower: how much beach the screen shows, in metres from its bottom edge up to the still water line (as the
+// beach sketch's own slider); the water is the same, only where it sits on the screen moves (crab-body.html, beach2g).
+const VIEW = CAMERA === 5 ? { x: 0, y: 0 } : { x: 1.5, y: Q.has('shore') ? Math.min(DOMAIN_H, Y_SHORE + +Q.get('shore')) - SCR.h / PT_PER_M : 1.3 };
 const DPR = Q.has('dpr') ? +Q.get('dpr') : (devicePixelRatio || 1);
 // The app's grid: cw = clamp(round(w/124), 8, 13), ch from cw, cells stretched to fill the screen exactly.
 const CW0 = Math.max(8, Math.min(13, Math.round(SCR.w / 124))), CH0 = Math.round(CW0 * 19 / 13);

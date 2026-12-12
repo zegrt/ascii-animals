@@ -5,7 +5,8 @@
    frames are piped into) and /save (a file).
 
      await crabTest.run({ secs: 120, enc: 'crab-life-seedA', log: 'crab-life-seedA', passes: crabTest.PASSES })
-     await crabTest.scene('late-wave')            (also tumble, cursor-rush, cursor-between, burrow-cycle)
+     await crabTest.scene('late-wave')            (also tumble, cursor-rush, cursor-between, burrow-cycle, dig)
+     await crabTest.burrowStills('burrow')         (the burrow at viewing size: empty, the crab peeking, mid-dig)
      crabTest.cellKinds(20), crabTest.legRuns(20), crabTest.measureCrab(60, 10), crabTest.clipMode()
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
@@ -63,11 +64,13 @@ T.run = async function ({ secs, enc, log, passes, every = 1, from = null }) {
   const states = [], speeds = [], drawnFps = [], t0 = S.clipT;
   let px = C.x + C.dx + C.lx, py = C.y + C.dy + C.ly;
   M.onState = (st, t) => states.push([+(S.clipT - t0).toFixed(2), M.name, +M.x.toFixed(3), +M.y.toFixed(3), +M.nerve.toFixed(2)]);
-  const s0 = M.startles, c0 = M.scares;
+  const s0 = M.startles, c0 = M.scares, d0 = M.ducks, time = {}, flings = [];
   if (enc) await fetch(`/enc?name=${enc}&fps=${60 / every}`, { method: 'POST' });
   for (let f = 0; f < F; f++) {
     cursorStep(S.clipT - t0, passes);
     S.stepFrame(); speeds.push(C.drawn);
+    const nm = M.name; time[nm] = (time[nm] || 0) + 1 / 60;
+    if (M.cmd.fling) flings.push(+(S.clipT - t0).toFixed(2));
     if ((f + 1) % n === 0) {
       const x = C.x + C.dx + C.lx, y = C.y + C.dy + C.ly; drawnFps.push(Math.hypot(x - px, y - py) * fps); px = x; py = y;
     }
@@ -78,7 +81,15 @@ T.run = async function ({ secs, enc, log, passes, every = 1, from = null }) {
   const out = { seed: L.SEED, fps, secs, states, startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },
-    cellsPerFrameMax: +(q(drawnFps, 1) / fps / (S.CELL_W / S.PT_PER_M)).toFixed(2) };
+    cellsPerFrameMax: +(q(drawnFps, 1) / fps / (S.CELL_W / S.PT_PER_M)).toFixed(2),
+    // Time per state (s), and the shares the brief asks for: hanging out in view (rest), busy (feeding, digging,
+    // hauling, wandering, grooming, going home, stepping back), hidden or peeking, the rest (startles, freezes, flight,
+    // watching after a scare, threat, tumble); and ducks from water at the mouth.
+    timeIn: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, +v.toFixed(1)])),
+    share: (() => { const g = (...k) => +(k.reduce((a, n) => a + (time[n] || 0), 0) / secs).toFixed(3);
+      return { hangOut: g('rest'), busy: g('forage', 'dig', 'haul', 'fling', 'wander', 'groom', 'home', 'step back'),
+        hiddenOrPeek: g('hide', 'peek'), reactions: g('startle', 'freeze', 'flee', 'watch', 'threat', 'tumble') }; })(),
+    waterDucks: M.ducks - d0, flings };
   if (log) await save(`clips/${log}.log.json`, JSON.stringify(out, null, 1));
   M.onState = null;
   return out;
@@ -116,6 +127,9 @@ T.SCENES = {
   // The full burrow cycle: something scares it while foraging: freeze, run home, watch from the mouth, go in,
   // the eyes come up, watch, come out.
   'burrow-cycle': { secs: 34, go() { stepTo(30); put(2.2, 2.22, -Math.PI / 2, 1, 0.3); L.mind.event(7, true); } },
+  // Digging (beach2g): resting at the mouth, it goes in to dig, comes out with a load under the body, flings it on
+  // the fan, and again, three loads.
+  'dig': { secs: 26, go() { stepTo(30); const B = L.BUR; put(B.x, B.my, -Math.PI / 2, 0, 0.1); L.mind.want[1] = 1; L.mind.last = 2; L.mind.more = 3; L.mind.dig(); } },
 };
 T.scene = async function (name, enc = 'crab-scene-' + name) {
   const sc = T.SCENES[name];
@@ -147,6 +161,25 @@ T.strip = async function (times, name, cols = 4, w = 470, h = 420) {
   return post(s, `dir=look&name=${name}.png`);
 };
 T.still = async name => { S.render(); return post(composite(), `dir=look&name=${name}.png`); };
+// The burrow at viewing size (a crop round it, as on screen): empty with the crab away, the crab peeking, mid-dig
+// (a load coming out, then the fling), each also in grey (made from these by the encoder's tools).
+T.burrowStills = async function (name = 'burrow', w = 520, h = 420) {
+  S.paused = true; const B = L.BUR, M = L.mind, k = S.canvas.width / S.SCR.w, cw = Math.round(w * k), chh = Math.round(h * k);
+  const crop = async (label) => {
+    S.render(); const cv = composite(), c = document.createElement('canvas'); c.width = cw; c.height = chh;
+    const x = Math.round((B.x - S.VIEW.x) * S.PT_PER_M * k - cw / 2), y = Math.round((B.y - 0.1 - S.VIEW.y) * S.PT_PER_M * k - chh / 2);
+    c.getContext('2d').drawImage(cv, x, y, cw, chh, 0, 0, cw, chh); return post(c, `dir=look&name=${name}-${label}.png`);
+  };
+  const go = (f) => { for (let i = 0; i < f; i++) S.stepFrame(); };
+  // Empty: the crab sent off along the band, well away.
+  put(B.x + 0.75, B.y - 0.05, -Math.PI / 2, 15, 0.1); M.goTo(B.x + 0.85, B.y - 0.05, 0.1, false); go(30); await crop('empty');
+  // Peeking: hidden a while, then the eyes up.
+  put(B.x, B.y, -Math.PI / 2, 8, 0.6); M.timer = 2; go(60 * 2.6); await crop('peek');
+  // Mid-dig: in the hole digging (sand flicked out), then out with the load, then the fling.
+  put(B.x, B.my, -Math.PI / 2, 0, 0.1); M.more = 2; M.dig(); go(60 * 1.6); await crop('dig-in');
+  let f = 0; while (M.state !== 13 && f++ < 600) go(1); go(50); await crop('dig-haul');
+  f = 0; while (M.state !== 14 && f++ < 600) go(1); go(6); await crop('dig-fling');
+};
 
 // ─── Measures ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Every crab cell of every frame is one of the sharp kinds (tile, bare glyph, leg, eye) or empty; the burrow's
