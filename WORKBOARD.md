@@ -402,6 +402,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     director.
     The director: "cool" (2026-12-11): the water is done. Next: stage 2, one ghost crab; the manager's plan in words
     to the director first.
+  - beach2, one ghost crab (`briefs/beach2.md`): building part A, stills (the same builder, new run). The director:
+    "ok" (2026-12-12) to the plan: true size at 2 m, drawn like the spiders, behaviour from the real water, all
+    three gestures; stills first and a stop, then behaviour and a clip.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
