@@ -423,6 +423,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     then "ok" to the plan. Part A3 (`briefs/beach2.md`): the outline first, three silhouettes at 15 cm (real,
     leg-led, claw-led) beside a spider's and a butterfly's, the same at 20 cm, then stop; light, a walk loop and
     behaviour after. Building (the same builder).
+    Part A3 built: beach-sketch @ 175f610 (`stills/crab-outlines.png`, `crab-outlines-scene.png`): three flat
+    outlines designed from the crab, beside the Web's spider and the Meadow's monarch. Builder and manager agree:
+    the claw-led one reads as a crab fastest; the real one reads as a wide bug, the leg-led one as near the spider.
+    Manager's look: the claw-led outline reads at both sizes; its shell is still a rectangle in the middle (the
+    narrowing shows only at the corners), for the light and structure step. Shown to the director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
