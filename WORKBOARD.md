@@ -485,6 +485,16 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Burst leg streak, the front edge, dotted raised arms, the shell's dark back right. Clip v4.
     Correction 2026-12-12 (the director: "also its fast motion in v3 was not readable like too fast"): the dash
     slowed to about 0.5 to 0.7 m/s, stretched in time; brief updated and the run restarted on it.
+    Built: beach-sketch @ 98f1bde (done, `reports/beach2e.md`, clip `clips/crab-body-v4.mp4`, `crab-v3-v4-compare.png`,
+    `crab-dash-v3-v4.png`): dash 0.62 m/s for 1.15 s, under a cell a frame (p90 0.81); raised arms joined 99.5 %
+    (was 11 %); loose front glyphs halved; shell's darkest end `%`. Manager's check: the dash is followable, the
+    raised claws read as solid limbs, the front is one edge, the shell paler. A flat middle leg still makes a 6 to 8
+    cell run of `-` at moments, walk and dash alike. Shown to the director.
+  - The step back (the director: "like take a step back", then "dsbl chek look from diff angles"): proposed a
+    fundamentals page for the crab's life and the water (design the minute, one world with the sim, a small mind in
+    the family's state pattern, one speed rule in cells per second, judged in a 2-minute unscripted run; calm
+    sidesteps for most waves, cursor only when near and fast; good still pose; build in two steps with a stop).
+    Pending: the director's go to write it.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
