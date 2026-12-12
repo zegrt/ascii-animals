@@ -27,12 +27,16 @@
    True size (900 pt per metre): a 5 cm shell is 45 pt, about 3.5 cells across and 2.4 rows; with the legs spread
    about 9 cells. Sources: Ocypode quadrata, shell about 5 cm, nearly square, eyes on long stalks, one claw bigger.
 
+   The director then chose a bigger crab at the same camera (part A2): about 10 cm, so about 7 cells by 4 rows,
+   17 to 19 cells with the legs out. W below is the shell's width in metres.
+
    To make the stills (served over http beside swash-test.html), in the console:
-     await crabStills.init(); crabStills.advance(12.6); crabStills.advance(13.7);
-     crabStills.sheet([{ name: 'dry sand', t: 12.6, c0: 110, r0: 46, burrow: true },
-                       { name: 'wet sand', t: 12.6, c0: 10, r0: 44 }, { name: 'thin film', t: 13.7, c0: 30, r0: 13 }],
-                      { sizes: { t: 12.6, c0: 40, r0: 44 } });
-   then save the canvas. Times are seconds after the swash test's warm-up, seed 7; windows are in cells.
+     await crabStills.init(); crabStills.advance(12.6); crabStills.advance(14.3);
+     crabStills.sheet([{ name: 'dry sand', t: 12.6, c0: 97, r0: 46, burrow: true },
+                       { name: 'wet sand', t: 12.6, c0: 7, r0: 38 }, { name: 'thin film', t: 14.3, c0: 74, r0: 7 }],
+                      { W: 0.1, cols: 30, rows: 13 });
+   then save the canvas. Times are seconds after the swash test's warm-up, seed 7; windows are in cells. (The 5 cm
+   sheet: frames at 12.6 and 13.7 s, windows 110/46, 10/44, 30/13, 20 x 9 cells, with sizes at 40/44.)
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 // The swash test's screen and grid (the same formulas).
@@ -59,26 +63,28 @@ function hash3(a, b, c) { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0
 // A pose sets the eyes, the claws, where each foot is planted and how low the body sits.
 function pose(name, W, big, seed = 1) {
   const a = 0.41 * W, b = 0.5 * W;
-  const P = { name, W, a, b, big, eyes: 'up', claws: [], legs: [], scrap: null, scale: 1 };
-  const hipU = [0.5, 0.17, -0.17, -0.5], ang = [64, 84, 101, 120], len = [0.95, 1.08, 1.08, 0.95];   // out to the sides, as a crab's are
-  let reach = [[0.82, 0.82, 0.82, 0.82], [0.82, 0.82, 0.82, 0.82]];   // [left, right] per leg
+  const P = { name, W, a, b, big, eyes: 'up', claws: [], legs: [], scrap: null, scale: 1, fold: 1 };
+  const hipU = [0.5, 0.17, -0.17, -0.5], ang = [64, 84, 101, 120], len = [0.78, 0.88, 0.88, 0.78];   // out to the sides, as a crab's are; about 2.4 shells across
+  let reach = [[0.92, 0.92, 0.92, 0.92], [0.92, 0.92, 0.92, 0.92]];   // [left, right] per leg, of its length: nearly straight
   let spread = [[0, 0, 0, 0], [0, 0, 0, 0]];                           // degrees added to each foot's angle
   const claw = (side, isBig, cu, cv, rot) => P.claws.push({ side, big: isBig, cu: cu * W, cv: cv * W, rot: rot * Math.PI / 180,
     la: (isBig ? 0.3 : 0.19) * W, wa: (isBig ? 0.17 : 0.1) * W });
   const s = big;                                                       // the big claw's side
   switch (name) {
-    case 'rest':      // crouched at the burrow mouth: legs drawn in, claws folded across the front, eyes down in their grooves
-      P.eyes = 'down'; P.scale = 0.97;
-      reach = [[0.6, 0.62, 0.62, 0.6], [0.6, 0.62, 0.62, 0.6]];
+    case 'rest':      // crouched at the burrow mouth: legs folded under, claws folded across the front, eyes down in their grooves
+      // Seen from above, a folded leg is its upper part going out to a raised knee; the lower part drops almost
+      // straight down to the sand, so it shows only a short way past the knee.
+      P.eyes = 'down'; P.scale = 0.97; P.fold = 0.35;
+      reach = [[0.64, 0.65, 0.65, 0.64], [0.64, 0.65, 0.65, 0.64]];
       claw(s, true, 0.5, 0.1 * s, -s * 95); claw(-s, false, 0.47, -0.22 * s, s * 100);
       break;
     case 'alert':     // up on its legs, eyes raised, claws held ready
       P.scale = 1.03;
-      reach = [[0.86, 0.86, 0.86, 0.84], [0.86, 0.86, 0.86, 0.84]];
+      reach = [[0.96, 0.96, 0.96, 0.95], [0.96, 0.96, 0.96, 0.95]];
       claw(s, true, 0.62, 0.2 * s, -s * 40); claw(-s, false, 0.6, -0.24 * s, s * 35);
       break;
     case 'dash': {    // running to its right: the leading legs reach, the trailing legs push, two on each side in the air
-      reach = [[0.98, 0.68, 0.98, 0.68], [0.66, 1.02, 0.66, 1.0]];
+      reach = [[0.99, 0.74, 0.99, 0.74], [0.74, 1.0, 0.74, 1.0]];
       spread = [[6, 0, 0, -6], [-4, 0, 0, 4]];
       P.scale = 1.04;
       claw(s, true, 0.5, 0.1 * s, -s * 95); claw(-s, false, 0.47, -0.22 * s, s * 100);
@@ -86,12 +92,12 @@ function pose(name, W, big, seed = 1) {
     }
     case 'pick':      // claws down to the sand in front, the small one picking
       P.scale = 0.99;
-      reach = [[0.8, 0.82, 0.84, 0.82], [0.8, 0.82, 0.84, 0.82]];
+      reach = [[0.88, 0.9, 0.92, 0.92], [0.88, 0.9, 0.92, 0.92]];
       spread = [[-6, -3, 0, 0], [-6, -3, 0, 0]];
       claw(s, true, 0.6, 0.3 * s, -s * 30); claw(-s, false, 0.86, -0.08 * s, s * 8);
       break;
     case 'carry':     // a scrap of seaweed held in the big claw, walking off
-      reach = [[0.84, 0.84, 0.84, 0.84], [0.84, 0.84, 0.84, 0.84]];
+      reach = [[0.93, 0.93, 0.93, 0.93], [0.93, 0.93, 0.93, 0.93]];
       claw(s, true, 0.62, 0.2 * s, -s * 60); claw(-s, false, 0.52, -0.24 * s, s * 70);
       P.scrap = { cu: 0.9 * W, cv: 0.5 * s * W, rot: s * 34 * Math.PI / 180, la: 0.5 * W, wa: 0.2 * W };
       break;
@@ -102,7 +108,7 @@ function pose(name, W, big, seed = 1) {
     const k = side < 0 ? 0 : 1, L = len[i] * W, th = (ang[i] + spread[k][i] + 9 * j1) * Math.PI / 180;
     reach[k][i] *= 1 + 0.1 * j2;
     const hu = hipU[i] * a, hv = side * b * 0.9;
-    P.legs.push({ side, i, L, femur: 0.48 * L, tibia: 0.58 * L, hu, hv,
+    P.legs.push({ side, i, L, femur: 0.5 * L, tibia: 0.55 * L * P.fold, hu, hv,
       fu: hu + Math.cos(th) * reach[k][i] * L, fv: hv + side * Math.sin(th) * reach[k][i] * L });
   }
   return P;
@@ -351,19 +357,20 @@ function label(ctx, text, x, y, size = 22, col = '#8a8a8a') { ctx.font = `${size
 const POSES = [['rest', 'resting at the burrow, eyes down'], ['alert', 'alert, eyes up'], ['dash', 'mid-dash, to its right'], ['pick', 'picking at the sand'], ['carry', 'carrying a scrap']];
 function use(t) { src = srcs[t.toFixed(2)]; return srcData(); }
 function sheet(sands, opt = {}) {
-  const cols = opt.cols || 20, rows = opt.rows || 9, gap = 24, left = 200, top = 70;
+  const cols = opt.cols || 20, rows = opt.rows || 9, gap = 24, left = 200, top = 70, W = opt.W || 0.05;
   const pw = cols * CELL_W * DPR, ph = rows * CELL_H * DPR;
   out.width = Math.round(left + POSES.length * (pw + gap)); out.height = Math.round(top + sands.length * (ph + gap) + (opt.sizes ? ph + gap + 60 : 0) + 10);
   const ctx = out.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height);
   POSES.forEach(([, t], i) => label(ctx, t, left + i * (pw + gap), 28));
+  label(ctx, `${+(W * 100).toFixed(1)} cm shell`, 16, 28);
   sands.forEach((s, j) => {
     label(ctx, s.name, 16, top + j * (ph + gap) + ph / 2 - 11);
     const D = use(s.t);
     POSES.forEach(([p], i) => {
       const win = { c0: s.c0, r0: s.r0, cols, rows }, m = mid(win);
       const big = i % 2 ? -1 : 1;
-      const C = crab(p, m.x, m.y + 0.5 * CELL_H / PT_PER_M - (p === 'rest' ? 0.012 : 0), -Math.PI / 2 + (p === 'dash' ? 0.14 : 0), 0.05, big, 11 + i);
-      const burrows = p === 'rest' && s.burrow ? [{ x: m.x, y: m.y + 0.045, W: 0.05, dir: Math.PI / 2, seed: 3 }] : [];
+      const C = crab(p, m.x, m.y + 0.5 * CELL_H / PT_PER_M - (p === 'rest' ? 0.24 * W : 0), -Math.PI / 2 + (p === 'dash' ? 0.14 : 0), W, big, 11 + i);
+      const burrows = p === 'rest' && s.burrow ? [{ x: m.x, y: m.y + 0.9 * W, W, dir: Math.PI / 2, seed: 3 }] : [];
       panel(ctx, D, win, [C], burrows, left + i * (pw + gap), top + j * (ph + gap));
     });
   });
