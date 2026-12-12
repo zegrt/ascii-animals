@@ -414,6 +414,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "too small"; then "1" to the manager's options (a bigger crab, about 10 cm, at the same 2 m
     camera; not a closer camera, not a crab drawn bigger than its body). Part A2 (`briefs/beach2.md`): a size still
     at 7.5 and 10 cm, the pose sheet at 10 cm with the resting crouch tidied; building (the same builder).
+    Part A2 built: beach-sketch @ 867fd30 (`stills/crab-sizes.png`, the 10 cm `crab-poses.png`): legs shorter and
+    straighter, the resting crouch tidied, poses read apart except alert and picking; the grid wobble a third of
+    the 5 cm one. Manager's look: 10 cm reads as an animal worth watching; the shell reads taller than wide (more
+    beetle than crab), the claws don't read as claws, accents look like stains on a body this size. Shown to the
+    director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
