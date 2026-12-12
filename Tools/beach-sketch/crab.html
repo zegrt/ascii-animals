@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ghost crab stills</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@600&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #000; }
+  canvas#out { display: block; width: 100%; height: auto; }
+  iframe { position: absolute; left: -20000px; top: 0; width: 1800px; height: 1169px; border: 0; }
+</style>
+</head>
+<body>
+<canvas id="out"></canvas>
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   One ghost crab, drawn the way the Web draws its spiders (Sources/OceanKit/Web/WebPainter.swift, drawSpider):
+   lit blocks inset 1 pt with dark glyphs carved into them, light from the top-left, soft edge glyphs where a cell is
+   only partly covered, and legs as stroke glyphs on dim blocks, each a two-bone limb from a hip to a planted foot.
+
+   Stills only (beach2 part A). The ground is not painted here: each still is a real frame of swash-test.html at the
+   2 m camera (loaded below), and the crab is drawn over its cells on the same grid.
+
+   True size (900 pt per metre): a 5 cm shell is 45 pt, about 3.5 cells across and 2.4 rows; with the legs spread
+   about 9 cells. Sources: Ocypode quadrata, shell about 5 cm, nearly square, eyes on long stalks, one claw bigger.
+
+   To make the stills (served over http beside swash-test.html), in the console:
+     await crabStills.init(); crabStills.advance(12.6); crabStills.advance(13.7);
+     crabStills.sheet([{ name: 'dry sand', t: 12.6, c0: 110, r0: 46, burrow: true },
+                       { name: 'wet sand', t: 12.6, c0: 10, r0: 44 }, { name: 'thin film', t: 13.7, c0: 30, r0: 13 }],
+                      { sizes: { t: 12.6, c0: 40, r0: 44 } });
+   then save the canvas. Times are seconds after the swash test's warm-up, seed 7; windows are in cells.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+// The swash test's screen and grid (the same formulas).
+const SCR = { w: 1800, h: 1169 }, DPR = 2, PT_PER_M = 900, VIEW = { x: 1.5, y: 1.3 };
+const CW0 = Math.max(8, Math.min(13, Math.round(SCR.w / 124))), CH0 = Math.round(CW0 * 19 / 13);
+const COLS = Math.round(SCR.w / CW0), ROWS = Math.round(SCR.h / CH0);
+const CELL_W = SCR.w / COLS, CELL_H = SCR.h / ROWS;
+const FONT = `600 ${Math.round(CH0 * 0.74) * DPR}px "Geist Mono", ui-monospace, monospace`;
+
+// The Web's glyphs and inks (dark theme).
+const SKIN_RAMP = [...':;t%SX8#@'], EDGE_HEAVY = [...':;'], EDGE_LIGHT = [...".',`"];
+const GLYPH_LIT = [14, 15, 19], GLYPH_SHADOW = [27, 29, 36], FLECK = [255, 255, 255];
+// The family's seven accents less the cyan, which on the beach is the plankton's light.
+const ACCENTS = [[224, 137, 44], [224, 58, 50], [180, 74, 224], [60, 181, 74], [49, 80, 232], [217, 193, 74]];
+const TINT = [1.08, 1.02, 0.9];              // pale warm grey
+const SCRAP_TINT = [0.8, 0.86, 0.46];        // seaweed
+const tone = (level, t = TINT) => [Math.min(255, Math.round(level * t[0])), Math.min(255, Math.round(level * t[1])), Math.min(255, Math.round(level * t[2] + 4))];
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+function hash3(a, b, c) { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 2147483647)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// ─── The crab ──────────────────────────────────────────────────────────────────────────────────────────────────
+// Body frame: u forward (where the eyes look), v to the crab's right; metres. W is the shell's width.
+// A pose sets the eyes, the claws, where each foot is planted and how low the body sits.
+function pose(name, W, big, seed = 1) {
+  const a = 0.41 * W, b = 0.5 * W;
+  const P = { name, W, a, b, big, eyes: 'up', claws: [], legs: [], scrap: null, scale: 1 };
+  const hipU = [0.5, 0.17, -0.17, -0.5], ang = [64, 84, 101, 120], len = [0.95, 1.08, 1.08, 0.95];   // out to the sides, as a crab's are
+  let reach = [[0.82, 0.82, 0.82, 0.82], [0.82, 0.82, 0.82, 0.82]];   // [left, right] per leg
+  let spread = [[0, 0, 0, 0], [0, 0, 0, 0]];                           // degrees added to each foot's angle
+  const claw = (side, isBig, cu, cv, rot) => P.claws.push({ side, big: isBig, cu: cu * W, cv: cv * W, rot: rot * Math.PI / 180,
+    la: (isBig ? 0.3 : 0.19) * W, wa: (isBig ? 0.17 : 0.1) * W });
+  const s = big;                                                       // the big claw's side
+  switch (name) {
+    case 'rest':      // crouched at the burrow mouth: legs drawn in, claws folded across the front, eyes down in their grooves
+      P.eyes = 'down'; P.scale = 0.97;
+      reach = [[0.6, 0.62, 0.62, 0.6], [0.6, 0.62, 0.62, 0.6]];
+      claw(s, true, 0.5, 0.1 * s, -s * 95); claw(-s, false, 0.47, -0.22 * s, s * 100);
+      break;
+    case 'alert':     // up on its legs, eyes raised, claws held ready
+      P.scale = 1.03;
+      reach = [[0.86, 0.86, 0.86, 0.84], [0.86, 0.86, 0.86, 0.84]];
+      claw(s, true, 0.62, 0.2 * s, -s * 40); claw(-s, false, 0.6, -0.24 * s, s * 35);
+      break;
+    case 'dash': {    // running to its right: the leading legs reach, the trailing legs push, two on each side in the air
+      reach = [[0.98, 0.68, 0.98, 0.68], [0.66, 1.02, 0.66, 1.0]];
+      spread = [[6, 0, 0, -6], [-4, 0, 0, 4]];
+      P.scale = 1.04;
+      claw(s, true, 0.5, 0.1 * s, -s * 95); claw(-s, false, 0.47, -0.22 * s, s * 100);
+      break;
+    }
+    case 'pick':      // claws down to the sand in front, the small one picking
+      P.scale = 0.99;
+      reach = [[0.8, 0.82, 0.84, 0.82], [0.8, 0.82, 0.84, 0.82]];
+      spread = [[-6, -3, 0, 0], [-6, -3, 0, 0]];
+      claw(s, true, 0.6, 0.3 * s, -s * 30); claw(-s, false, 0.86, -0.08 * s, s * 8);
+      break;
+    case 'carry':     // a scrap of seaweed held in the big claw, walking off
+      reach = [[0.84, 0.84, 0.84, 0.84], [0.84, 0.84, 0.84, 0.84]];
+      claw(s, true, 0.62, 0.2 * s, -s * 60); claw(-s, false, 0.52, -0.24 * s, s * 70);
+      P.scrap = { cu: 0.9 * W, cv: 0.5 * s * W, rot: s * 34 * Math.PI / 180, la: 0.5 * W, wa: 0.2 * W };
+      break;
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    // No two legs quite alike: a few degrees and a few percent of reach, fixed per crab.
+    const j1 = hash3(seed, i, side + 5) - 0.5, j2 = hash3(seed + 3, i, side + 9) - 0.5;
+    const k = side < 0 ? 0 : 1, L = len[i] * W, th = (ang[i] + spread[k][i] + 9 * j1) * Math.PI / 180;
+    reach[k][i] *= 1 + 0.1 * j2;
+    const hu = hipU[i] * a, hv = side * b * 0.9;
+    P.legs.push({ side, i, L, femur: 0.48 * L, tibia: 0.58 * L, hu, hv,
+      fu: hu + Math.cos(th) * reach[k][i] * L, fv: hv + side * Math.sin(th) * reach[k][i] * L });
+  }
+  return P;
+}
+
+// A crab placed in the world: position (m), heading (screen radians; -π/2 faces up the screen, toward the sea).
+function crab(name, x, y, h, W = 0.05, big = 1, id = 7) { return { P: pose(name, W, big, id), x, y, h, id }; }
+
+// Superellipse carapace, a little wider at the front, as Ocypode's is.
+function carapace(P, u, v) {
+  const bw = P.b * (0.93 + 0.07 * clamp(u / P.a, -1, 1));
+  const eu = u / P.a, ev = v / bw, p = 3.4;
+  return { e: Math.pow(Math.pow(Math.abs(eu), p) + Math.pow(Math.abs(ev), p), 2 / p), nu: eu, nv: ev };
+}
+
+// Rounded body lit from the top-left, as the sharks and spiders are (WebPainter.lit).
+function lit(nu, nv, across, c, sn) {
+  const hh = Math.hypot(nu, nv) || 1;
+  const nx = (nu * c - nv * sn) / hh, ny = (nu * sn + nv * c) / hh;
+  const facing = (nx * -0.6 + ny * -0.8) * across;
+  return clamp(0.58 - across * across * 0.42 + facing * 0.26, 0, 1);
+}
+
+// What a point hits: claw, carapace or scrap (in that order), with its shade.
+function sample(C, px, py) {
+  const P = C.P, c = Math.cos(C.h), sn = Math.sin(C.h);
+  const dx = (px - C.x) / P.scale, dy = (py - C.y) / P.scale;
+  const u = dx * c + dy * sn, v = -dx * sn + dy * c;
+  const cw = CELL_W / PT_PER_M;
+  const key = Math.floor(hash3(Math.round(u / (cw * 0.9)) + 99, Math.round(v / (cw * 0.9)) + 99, C.id) * 4294967295);
+  // Eyes: raised, two beads on their stalks standing just out past the front corners; lowered, they lie in
+  // grooves along the front edge.
+  // (Raised eyes are placed whole in crabCells, one glyph each, so they never break up across cells.)
+  for (const k of P.claws) {
+    const du = u - k.cu, dv = v - k.cv, cr = Math.cos(k.rot), sr = Math.sin(k.rot);
+    const lu = (du * cr + dv * sr) / k.la, lv = (-du * sr + dv * cr) / k.wa;
+    const e = lu * lu + lv * lv;
+    if (e < 1) return { flag: 'claw', shade: lit(lu * cr - lv * sr, lu * sr + lv * cr, Math.sqrt(e), c, sn), key };
+  }
+  const K = carapace(P, u, v);
+  if (K.e < 1) {
+    let flag = 'body';
+    if (P.eyes === 'down') {
+      const eu = (u - P.a * 0.78) / Math.max(0.07 * P.W, cw * 0.3);
+      for (const side of [-1, 1]) { const ev = (v - side * P.b * 0.62) / (0.2 * P.W); if (eu * eu + ev * ev < 1) flag = 'eyeDown'; }
+    }
+    return { flag, shade: lit(K.nu, K.nv, Math.sqrt(K.e), c, sn) * 0.94, key };
+  }
+  if (P.scrap) {
+    const k = P.scrap, du = u - k.cu, dv = v - k.cv, cr = Math.cos(k.rot), sr = Math.sin(k.rot);
+    const lu = (du * cr + dv * sr) / k.la, lv = (-du * sr + dv * cr) / (k.wa * (1 + 0.35 * Math.sin(lu * 5)));
+    const e = lu * lu + lv * lv;
+    if (e < 1) return { flag: 'scrap', shade: lit(lu, lv, Math.sqrt(e), c, sn), key };
+  }
+  return null;
+}
+
+// The glyph for a stroke's direction (as cos 2φ, sin 2φ) and where in the cell it runs (0 top, 1 bottom).
+function lineGlyph(nc, ns, m) {
+  const phi = 0.5 * Math.atan2(ns, nc), a = Math.abs(phi);
+  if (a < 0.5) return m < 0.3 ? '¯' : m > 0.7 ? '_' : '-';
+  if (a > 1.12) return '|';
+  return phi > 0 ? '\\' : '/';
+}
+
+// Hips, knees and feet in the world. Each knee bends forward on the front two legs and back on the hind two, so
+// the legs fan out like brackets.
+function solveLegs(C) {
+  const P = C.P, c = Math.cos(C.h), sn = Math.sin(C.h), S = P.scale;
+  const W = (u, v) => ({ x: C.x + (u * c - v * sn) * S, y: C.y + (u * sn + v * c) * S });
+  return P.legs.map(l => {
+    const hip = W(l.hu, l.hv), foot = W(l.fu, l.fv);
+    const A0 = l.femur * S, B0 = l.tibia * S;
+    const dx = foot.x - hip.x, dy = foot.y - hip.y, d = clamp(Math.hypot(dx, dy), Math.abs(A0 - B0) + 1e-5, A0 + B0 - 1e-5);
+    const base = Math.atan2(dy, dx), A = Math.acos(clamp((A0 * A0 + d * d - B0 * B0) / (2 * A0 * d), -1, 1));
+    const k1 = { x: hip.x + Math.cos(base + A) * A0, y: hip.y + Math.sin(base + A) * A0 };
+    const k2 = { x: hip.x + Math.cos(base - A) * A0, y: hip.y + Math.sin(base - A) * A0 };
+    const fwd = l.i < 2 ? 1 : -1, along = k => ((k.x - hip.x) * c + (k.y - hip.y) * sn) * fwd;
+    return { hip, knee: along(k1) >= along(k2) ? k1 : k2, foot, i: l.i };
+  });
+}
+
+// The crab's cells: index → { glyph, ink, block }. Legs first, then the body over them (later puts win).
+function crabCells(C, t = 0) {
+  const out = new Map();
+  const put = (c, r, glyph, ink, block = null) => { if (c >= 0 && r >= 0 && c < COLS && r < ROWS) out.set(r * COLS + c, { c, r, glyph, ink, block }); };
+  // Legs: strokes accumulated per cell (coverage, direction moments, where in the cell).
+  const acc = new Map();
+  const seg = (p, q, lv) => {
+    const x0 = (p.x - VIEW.x) * PT_PER_M, y0 = (p.y - VIEW.y) * PT_PER_M, x1 = (q.x - VIEW.x) * PT_PER_M, y1 = (q.y - VIEW.y) * PT_PER_M;
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / (CELL_W * 0.15))), phi = Math.atan2(y1 - y0, x1 - x0);
+    const step = len / n / CELL_W;
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, cc = Math.floor(x / CELL_W), rr = Math.floor(y / CELL_H);
+      const id = rr * COLS + cc; let s = acc.get(id);
+      if (!s) acc.set(id, s = { c: cc, r: rr, cov: 0, c2: 0, s2: 0, m: 0, a: 0 });
+      const w = (k === 0 || k === n) ? step / 2 : step;
+      s.cov += w; s.c2 += Math.cos(2 * phi) * w; s.s2 += Math.sin(2 * phi) * w; s.m += (y / CELL_H - rr) * w; s.a = Math.max(s.a, lv);
+    }
+  };
+  for (const L of solveLegs(C)) {
+    const lv = 140;                    // a step under the shell, so the body is the main read
+    seg(L.hip, L.knee, lv); seg(L.knee, L.foot, lv * 0.92);
+  }
+  // The arms to the claws.
+  {
+    const P = C.P, c = Math.cos(C.h), sn = Math.sin(C.h), S = P.scale;
+    const W = (u, v) => ({ x: C.x + (u * c - v * sn) * S, y: C.y + (u * sn + v * c) * S });
+    for (const k of P.claws) {
+      const base = W(k.cu - Math.cos(k.rot) * k.la * 0.8, k.cv - Math.sin(k.rot) * k.la * 0.8);
+      seg(W(P.a * 0.7, k.side * P.b * 0.55), base, 150);
+    }
+  }
+  for (const s of acc.values()) {
+    if (s.cov < 0.12) continue;
+    // Pale strokes with no block: a leg is a few mm thick, far finer than a cell, and the shell stays the read.
+    put(s.c, s.r, lineGlyph(s.c2 / s.cov, s.s2 / s.cov, s.m / s.cov), tone(s.a * 1.12));
+  }
+  // Body: the centre and four corner samples of each cell.
+  const P = C.P, reach = (P.a + P.W * 0.6) * P.scale;
+  const cx = (C.x - VIEW.x) * PT_PER_M, cy = (C.y - VIEW.y) * PT_PER_M, R = reach * PT_PER_M;
+  const c0 = Math.floor((cx - R) / CELL_W), c1 = Math.floor((cx + R) / CELL_W), r0 = Math.floor((cy - R) / CELL_H), r1 = Math.floor((cy + R) / CELL_H);
+  const tick = Math.floor(t * 2.4);
+  const wx = x => VIEW.x + x / PT_PER_M, wy = y => VIEW.y + y / PT_PER_M;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const x = c * CELL_W, y = r * CELL_H;
+    const hit = sample(C, wx(x + CELL_W / 2), wy(y + CELL_H / 2));
+    let hits = hit ? 1 : 0;
+    for (const [fx, fy] of [[0.25, 0.3], [0.75, 0.3], [0.25, 0.72], [0.75, 0.72]]) if (sample(C, wx(x + fx * CELL_W), wy(y + fy * CELL_H))) hits++;
+    if (!hits) continue;
+    const cover = hits / 5;
+    const key = hit ? hit.key : Math.floor(hash3(c, r, C.id) * 4294967295);
+    if (!hit || cover < 0.6) {
+      const set = cover >= 0.5 ? EDGE_HEAVY : EDGE_LIGHT;
+      put(c, r, set[(key >>> 8) % set.length], tone(70 + cover * 80));
+      continue;
+    }
+    const roll = hash3(key, tick + Math.floor((key % 97) / 41), 7);
+    const sh = hit.shade;
+    switch (hit.flag) {
+      case 'eyeDown': put(c, r, '-', tone(150), tone(40 + sh * 40)); break;
+      case 'scrap': put(c, r, '~%'[(key >>> 8) % 2], GLYPH_LIT, tone(70 + sh * 80, SCRAP_TINT)); break;
+      default: {
+        const level = (hit.flag === 'claw' ? 84 : 72) + sh * 170;
+        const jitter = ((key >>> 4) % 3) - 1;
+        const g = SKIN_RAMP[clamp(Math.floor((1 - sh) * 8.99) + jitter, 0, SKIN_RAMP.length - 1)];
+        const ink = roll < 0.06 ? ACCENTS[key % ACCENTS.length] : roll < 0.1 ? FLECK : sh > 0.55 ? GLYPH_LIT : GLYPH_SHADOW;
+        put(c, r, g, ink, tone(level));
+      }
+    }
+  }
+  // Raised eyes: one pale bead each, in the cell under the eye, standing just out past the front corners.
+  if (P.eyes === 'up') {
+    const c = Math.cos(C.h), sn = Math.sin(C.h), er = Math.max(0.12 * P.W, (CELL_W / PT_PER_M) * 0.4);
+    for (const side of [-1, 1]) {
+      const u = P.a + er * 0.7, v = side * (P.b - er * 0.3);
+      const x = (C.x + (u * c - v * sn) * P.scale - VIEW.x) * PT_PER_M, y = (C.y + (u * sn + v * c) * P.scale - VIEW.y) * PT_PER_M;
+      put(Math.floor(x / CELL_W), Math.floor(y / CELL_H), 'o', tone(215));
+    }
+  }
+  return out;
+}
+
+// A burrow mouth: a dark hole about the shell's width, with the sand it threw out in a fan in front of it.
+function burrowCells(x, y, W, dir, seed) {
+  const out = [], cx = (x - VIEW.x) * PT_PER_M, cy = (y - VIEW.y) * PT_PER_M, R = W * 0.5 * PT_PER_M;
+  for (let r = Math.floor((cy - 3 * R) / CELL_H); r <= Math.floor((cy + 3 * R) / CELL_H); r++)
+    for (let c = Math.floor((cx - 3 * R) / CELL_W); c <= Math.floor((cx + 3 * R) / CELL_W); c++) {
+      const px = (c + 0.5) * CELL_W - cx, py = (r + 0.5) * CELL_H - cy, d = Math.hypot(px, py) / R;
+      const fan = (px * Math.cos(dir) + py * Math.sin(dir)) / (Math.hypot(px, py) || 1);
+      if (d < 1) out.push({ c, r, hole: true });
+      else if (d < 2.8 && fan > -0.35 && hash3(c, r, seed) < 0.95 - 0.3 * (d - 1)) out.push({ c, r, hole: false, g: ".,:;'"[Math.floor(hash3(r, c, seed + 1) * 5)], a: 0.45 + 0.25 * hash3(c, seed, r) });
+    }
+  return out;
+}
+
+// ─── The sim, for the ground ───────────────────────────────────────────────────────────────────────────────────
+const frame = document.createElement('iframe');
+let S = null, src = null, clipT = 0;
+const srcs = {};                       // frames kept by clip time, so one sheet can use several moments
+async function init(seed = 7) {
+  frame.src = `swash-test.html?debug=1&camera=2&freeze=1&dpr=${DPR}&seed=${seed}`;
+  document.body.appendChild(frame);
+  await new Promise(r => { const k = () => frame.contentWindow && frame.contentWindow.__swash ? r() : setTimeout(k, 100); k(); });
+  S = frame.contentWindow.__swash; clipT = 0;
+  await document.fonts.load(FONT);
+  return { cols: COLS, rows: ROWS };
+}
+function advance(t) {                  // step the sim to clip time t (seconds after the warm-up), then draw it
+  while (clipT < t - 1e-6) { S.stepFrame(); clipT += 1 / 60; }
+  S.render();
+  const cv = frame.contentDocument.querySelector('canvas');
+  src = document.createElement('canvas'); src.width = cv.width; src.height = cv.height;
+  src.getContext('2d').drawImage(cv, 0, 0);
+  srcs[t.toFixed(2)] = src;
+  return { clipT, w: cv.width, h: cv.height };
+}
+const srcData = () => src.getContext('2d').getImageData(0, 0, src.width, src.height);
+
+// The ground under a cell: the darker part of its pixels (what is there without its glyph).
+function groundOf(D, c, r) {
+  const x0 = Math.ceil(c * CELL_W * DPR), x1 = Math.floor((c + 1) * CELL_W * DPR), y0 = Math.ceil(r * CELL_H * DPR), y1 = Math.floor((r + 1) * CELL_H * DPR);
+  const px = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * D.width + x) * 4; px.push([D.data[o], D.data[o + 1], D.data[o + 2]]); }
+  px.sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2]));
+  const n = Math.max(1, Math.floor(px.length * 0.5)), m = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) m[k] += px[i][k] / n;
+  return m.map(Math.round);
+}
+
+// Draw cells over a copy of the frame, on ctx, with the frame's (sx, sy) at (ox, oy).
+function drawCells(ctx, D, cells, sx, sy, ox, oy) {
+  ctx.save(); ctx.translate(ox - sx, oy - sy);
+  ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const k of cells) {
+    const x = k.c * CELL_W * DPR, y = k.r * CELL_H * DPR, w = CELL_W * DPR, h = CELL_H * DPR;
+    if (k.burrow) {
+      if (k.hole) { ctx.fillStyle = css(groundOf(D, k.c, k.r)); ctx.fillRect(x, y, w, h); continue; }   // no grain in the hole
+      else { ctx.fillStyle = `rgba(150,142,130,${k.a})`; ctx.fillText(k.g, x + w / 2, y + h / 2 + DPR); }
+      continue;
+    }
+    ctx.fillStyle = css(groundOf(D, k.c, k.r)); ctx.fillRect(x, y, w, h);
+    if (k.block) { ctx.fillStyle = css(k.block); ctx.fillRect(x + DPR, y + DPR, w - 2 * DPR, h - 2 * DPR); }
+    ctx.fillStyle = css(k.ink); ctx.fillText(k.glyph, x + w / 2, y + h / 2 + DPR);
+  }
+  ctx.restore();
+}
+
+// A panel: a window of the frame (cell c0, r0, size cols × rows) with crabs (and burrows) on it.
+function panel(ctx, D, win, crabs, burrows, ox, oy) {
+  const sx = win.c0 * CELL_W * DPR, sy = win.r0 * CELL_H * DPR, w = win.cols * CELL_W * DPR, h = win.rows * CELL_H * DPR;
+  ctx.drawImage(src, sx, sy, w, h, ox, oy, w, h);
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
+  for (const b of burrows || []) drawCells(ctx, D, burrowCells(b.x, b.y, b.W, b.dir, b.seed).map(k => ({ ...k, burrow: true })), sx, sy, ox, oy);
+  for (const C of crabs) drawCells(ctx, D, [...crabCells(C).values()], sx, sy, ox, oy);
+  ctx.restore();
+  return { w, h };
+}
+// The world point at the middle of a window.
+const mid = win => ({ x: VIEW.x + (win.c0 + win.cols / 2) * CELL_W / PT_PER_M, y: VIEW.y + (win.r0 + win.rows / 2) * CELL_H / PT_PER_M });
+
+const out = document.getElementById('out');
+function label(ctx, text, x, y, size = 22, col = '#8a8a8a') { ctx.font = `${size}px ui-monospace, monospace`; ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(text, x, y); }
+
+// The pose sheet: poses across, sands down, each panel a window of the frame at true size.
+const POSES = [['rest', 'resting at the burrow, eyes down'], ['alert', 'alert, eyes up'], ['dash', 'mid-dash, to its right'], ['pick', 'picking at the sand'], ['carry', 'carrying a scrap']];
+function use(t) { src = srcs[t.toFixed(2)]; return srcData(); }
+function sheet(sands, opt = {}) {
+  const cols = opt.cols || 20, rows = opt.rows || 9, gap = 24, left = 200, top = 70;
+  const pw = cols * CELL_W * DPR, ph = rows * CELL_H * DPR;
+  out.width = Math.round(left + POSES.length * (pw + gap)); out.height = Math.round(top + sands.length * (ph + gap) + (opt.sizes ? ph + gap + 60 : 0) + 10);
+  const ctx = out.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height);
+  POSES.forEach(([, t], i) => label(ctx, t, left + i * (pw + gap), 28));
+  sands.forEach((s, j) => {
+    label(ctx, s.name, 16, top + j * (ph + gap) + ph / 2 - 11);
+    const D = use(s.t);
+    POSES.forEach(([p], i) => {
+      const win = { c0: s.c0, r0: s.r0, cols, rows }, m = mid(win);
+      const big = i % 2 ? -1 : 1;
+      const C = crab(p, m.x, m.y + 0.5 * CELL_H / PT_PER_M - (p === 'rest' ? 0.012 : 0), -Math.PI / 2 + (p === 'dash' ? 0.14 : 0), 0.05, big, 11 + i);
+      const burrows = p === 'rest' && s.burrow ? [{ x: m.x, y: m.y + 0.045, W: 0.05, dir: Math.PI / 2, seed: 3 }] : [];
+      panel(ctx, D, win, [C], burrows, left + i * (pw + gap), top + j * (ph + gap));
+    });
+  });
+  if (opt.sizes) {
+    const y0 = top + sands.length * (ph + gap) + 50, s = opt.sizes, D = use(s.t);
+    label(ctx, 'size range, alert: 4, 5 and 6 cm shells', left, y0 - 36);
+    [0.04, 0.05, 0.06].forEach((W, i) => {
+      const win = { c0: s.c0, r0: s.r0, cols, rows }, m = mid(win);
+      panel(ctx, D, win, [crab('alert', m.x, m.y + 0.5 * CELL_H / PT_PER_M, -Math.PI / 2, W, i === 1 ? -1 : 1, 31 + i)], [], left + i * (pw + gap), y0);
+    });
+  }
+  return { w: out.width, h: out.height };
+}
+
+// A whole frame with crabs on it.
+function scene(t, crabs, burrows = []) {
+  const D = use(t); out.width = src.width; out.height = src.height;
+  const ctx = out.getContext('2d');
+  panel(ctx, D, { c0: 0, r0: 0, cols: COLS, rows: ROWS }, crabs.map(k => crab(...k)), burrows, 0, 0);
+  return { w: out.width, h: out.height };
+}
+
+// The frame as it is, scaled down, to choose windows from.
+function plain() { out.width = src.width; out.height = src.height; out.getContext('2d').drawImage(src, 0, 0); return { w: out.width }; }
+async function save(dir, i) {
+  const b = await new Promise(r => out.toBlob(r, 'image/png'));
+  await fetch(`/frame?dir=${dir}&i=${i}`, { method: 'POST', body: b });
+  return b.size;
+}
+// Which cells are dry sand, wet sand, a thin film or water (from the sim's cells), as rows of letters.
+function sandMap() {
+  const { a, b } = S._cells(), rows = [];
+  for (let r = 0; r < ROWS; r++) {
+    let s = '';
+    for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c, water = a[i * 4], foam = a[i * 4 + 1], wet = b[i * 4], depth = b[i * 4 + 1];
+      s += water > 0.5 ? (depth / Math.max(water, 0.05) < 0.004 ? (foam > 0.1 ? 'l' : 'f') : 'w') : wet > 0.5 ? (wet > 1.05 ? 's' : 'n') : '.';
+    }
+    rows.push(s);
+  }
+  return rows;
+}
+window.crabStills = { init, advance, sheet, scene, plain, save, sandMap, crabCells, crab, COLS, ROWS, CELL_W, CELL_H };
+</script>
+</body>
+</html>
