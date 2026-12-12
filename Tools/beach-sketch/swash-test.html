@@ -343,6 +343,8 @@ uniform vec2 uPace;                 // ?wave and ?drain: water coming in and goi
 uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
+uniform vec4 uStir[8];              // a hosted creature's feet: x, y (m), radius (m), strength 0..1 (all 0 unless hosted)
+uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
 out vec4 o;
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
 vec4 fwd(ivec2 p) { return texelFetch(F, W(p), 0); }
@@ -412,12 +414,22 @@ void main() {
   float spdN = v.y < 0.0 ? spd / mix(1.0, uPace.y, smoothstep(0.0, 0.012, bed(p))) : spd;
   glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spdN - 0.1) + 4.0 * frontWide * spd * lit);
   glow -= uDT * glow / 0.35;
+  float stirred = 0.0;                // feet on wet sand or in the water stir the glow where they land
+  for (int k = 0; k < 8; k++) {
+    vec4 q = uStir[k];
+    if (q.w <= 0.0) continue;
+    vec2 dd = xy - q.xy; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
+    stirred += q.w * (1.0 - smoothstep(0.5 * q.z, 1.6 * q.z, length(dd)));
+  }
+  float wetHere = max(min(wet, 1.0), wp);
+  if (stirred > 0.0) glow += uDT * uStirK.x * stirred * wetHere;   // (untouched when nothing stirs)
   // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
   else {
     float area = DX * DX;
     float rate = uK.w * wp * max(0.0, stir - 0.12) + uK2.x * min(wet, 1.0) * (1.0 - wp);
     rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
+    if (stirred > 0.0) rate += uStirK.y * stirred * wetHere;
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
       vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
       float fv = length(uFingerV), behind = fv > 0.05 ? smoothstep(0.0, 0.03, -dot(dd, uFingerV / fv)) : 0.0;
@@ -491,12 +503,16 @@ void main() {
 // The picture: tiles inset 1 pt with carved glyphs where the water glows as a body, light glyphs for lace and
 // sparkles, the ground by coverage (dry sand, wet sand, water).
 const RAMP = ':;t%SX8#@';
-const GLYPHS = ' ' + RAMP + '·*+.,\'`';
+const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=';   // the last nine are for a hosted creature (crab-body.html)
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D C0, C1, A;
 uniform vec2 uScr;            // screen, pt
 uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
+// A hosted creature (crab-body.html), per cell; off unless a host sets uOv. O0: block level, block alpha, shadow, ink
+// (see below); O1 and O2: a pale glyph and a dark carved glyph, each as two glyph indices, their crossfade and its alpha.
+uniform sampler2D O0, O1, O2;
+uniform float uOv; uniform vec3 uOvTint; uniform vec3 uOvAccent[4];
 out vec4 o;
 uint pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v.x ^ v.y ^ v.z; }
@@ -564,6 +580,26 @@ void main() {
     float r = hash(c, 5);
     float gi = r < 0.45 ? 1.0 + 9.0 + 1.0 : (r < 0.8 ? 1.0 + 9.0 + 2.0 : 1.0 + 9.0);   // * + ·
     col = mix(col, rgb(175., 245., 255.), sa * glyph(gi, local, cell));
+  }
+  if (uOv > 0.0) {
+    vec4 q0 = texelFetch(O0, c, 0), q1 = texelFetch(O1, c, 0), q2 = texelFetch(O2, c, 0);
+    col *= 1.0 - q0.z;                                   // its shadow on the ground
+    if (q0.y > 0.0) {                                    // a lit block, inset 1 pt
+      float inX = smoothstep(1.0 - 0.5 / uDpr, 1.0 + 0.5 / uDpr, local.x) * (1.0 - smoothstep(cell.x - 1.0 - 0.5 / uDpr, cell.x - 1.0 + 0.5 / uDpr, local.x));
+      float inY = smoothstep(1.0 - 0.5 / uDpr, 1.0 + 0.5 / uDpr, local.y) * (1.0 - smoothstep(cell.y - 1.0 - 0.5 / uDpr, cell.y - 1.0 + 0.5 / uDpr, local.y));
+      col = mix(col, uOvTint * q0.x, q0.y * inX * inY);
+    }
+    if (q1.w > 0.0) {                                    // a pale glyph on the ground (an edge, a thin limb)
+      float g = mix(glyph(q1.x, local, cell), glyph(q1.y, local, cell), q1.z);
+      col = mix(col, uOvTint * max(q0.x, 0.25), q1.w * g);
+    }
+    if (q2.w > 0.0) {                                    // a dark glyph carved into the block (or an eye, an accent)
+      float g = mix(glyph(q2.x, local, cell), glyph(q2.y, local, cell), q2.z);
+      // ink: whole part 0 (the carve, fading by the fraction to an eye's near black) or 2..5 (to that accent)
+      int k = int(floor(q0.w)); float kw = clamp(fract(q0.w) / 0.99, 0.0, 1.0);
+      vec3 ink = mix(rgb(27., 29., 36.), k < 2 ? rgb(6., 6., 8.) : uOvAccent[min(k - 2, 3)], kw);
+      col = mix(col, ink, q2.w * g);
+    }
   }
   o = vec4(col, 1.0);
 }`;
@@ -667,6 +703,20 @@ let UA = target(NX, NY, uvData), UB = target(NX, NY, uvData);
 const DT1 = target(NX, NY), CURL = target(NX, NY), VCT = target(NX, NY);
 const CELLS = target(COLS, ROWS, null, 2);
 let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = -1;
+// A host page (crab-body.html) may put a creature on the beach: it fills HOOK.ov (three COLS × ROWS × 4 arrays, the
+// O0..O2 layouts in FS_DRAW) and HOOK.stir, and gets called once a sim frame (step) and before each picture (draw).
+// With no host nothing here changes the picture.
+const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(32), stirK: [0, 0], tint: [1, 1, 1], accent: new Float32Array(12),
+  ov: [0, 1, 2].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, -1] };
+const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
+function uploadOverlay() {
+  const [r0, r1] = HOOK.dirty; if (r1 < r0) return;
+  for (let k = 0; k < 3; k++) {
+    gl.bindTexture(gl.TEXTURE_2D, OVT[k]);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, COLS, r1 - r0 + 1, gl.RGBA, gl.FLOAT, HOOK.ov[k].subarray(r0 * COLS * 4, (r1 + 1) * COLS * 4));
+  }
+  HOOK.dirty = [0, -1];
+}
 
 const P = {
   bed: compile(FS_BED), vel: compile(FS_VEL), h: compile(FS_H), curl: compile(FS_CURL), vc: compile(FS_VC),
@@ -764,6 +814,7 @@ function fingerUniforms(u) {
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
 }
 function stepFrame() {
+  if (HOOK.step) HOOK.step(simT - clipT0, DT_FRAME);
   scheduleWaves(simT); packWaves();
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
@@ -792,6 +843,7 @@ function stepFrame() {
     gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
+    gl.uniform4fv(u.uStir, HOOK.stir); gl.uniform2f(u.uStirK, HOOK.stirK[0], HOOK.stirK[1]);
     gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
   });
   [DA, DB] = [DB, DA];
@@ -833,7 +885,9 @@ function render() {
     gl.uniform2f(u.uCap, K.capWater * c, K.capSpark * c); gl.uniform1f(u.uCapD, K.capDrawn * c);
   });
   [EA, EB] = [EB, EA];
-  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex }, u => {
+  if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(); }
+  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2] }, u => {
+    gl.uniform1f(u.uOv, HOOK.on ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvAccent, HOOK.accent);
     gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
     gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);
     gl.uniform1f(u.uSlotW, slotW); gl.uniform1f(u.uSlotH, slotH); gl.uniform1f(u.uNG, GLYPHS.length);
@@ -989,6 +1043,7 @@ async function start() {
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
     measure, jumpCauses, _cells: readCellTex, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
+    hook: HOOK, GLYPHS, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
   };
   requestAnimationFrame(loop);

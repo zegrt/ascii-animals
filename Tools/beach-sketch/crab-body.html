@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crab body</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  #over { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #ui { position: absolute; left: 12px; bottom: 8px; font: 12px ui-monospace, monospace; color: #666; user-select: none; }
+  #ui input { vertical-align: middle; width: 140px; }
+</style>
+</head>
+<body>
+<iframe id="sw"></iframe>
+<canvas id="over"></canvas>
+<div id="ui"><label>crab brightness <input id="br" type="range" min="0.4" max="1.6" step="0.05"> <span id="brv"></span></label></div>
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   One ghost crab as one body, on the approved swash test (beach2b). Spec: docs/plans/2026-12-12-crab-fundamentals.md.
+
+   Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body object that the sim moves and the
+   painter reads every frame. Position, a sprung heading, body height (crouched to standing), a rise into the threat
+   stance, four legs a side (hip, knee, foot) with the feet planted in the world (a foot moves only when it steps),
+   two arms with claws (the big one on the crab's right), two eye stalks (up or down). The painter samples the body
+   at whatever angle it is, every frame: twelve points a cell with edges soft over one sample's spacing, more points
+   while it moves fast (motion blur, a shutter of three frames), so every cell's fill follows how much of the crab
+   covers it. Nothing is placed by hand or snapped to a row.
+
+   True size: a 15 cm shell at the 2 m camera (900 pt per metre): the shell about 10 cells by 5 rows, about 27 cells
+   across with the legs. Light from the top left. The ground is the swash test itself (loaded in the frame below,
+   driven through its HOOK), so the waves, the wet sand and the glow under the feet are the approved sim.
+
+   URL: ?crab=1 brightness (the shell's highlight is about 155 of 255 at 1); ?seed, ?screen, ?dpr, ?fps, ?freeze,
+   ?warm as the swash test; ?ui=0 hides the slider. The scripted clip loops (36 s).
+
+   For the clip and the stills (served over http beside swash-test.html, with a server that saves POST /frame):
+     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v1', 2160)
+     stills: crab-body.html?freeze=1&dpr=2&ui=0, then await crabClip.stills()
+   Checks, from a fresh load at ?freeze=1&dpr=1&ui=0, in parts so each call stays short:
+     crabClip.measureCrab(60, 6), then (60, 16), (60, 4), (60, 10): walk, turns, burst and freeze, threat and settle
+     (the crab's cells only: jumps as the swash test counts them, and blinks, a cell stepping and straight back);
+     the same at 30 fps; crabClip.measure(60, 6) for the whole screen; crabClip.bench(300) at ?screen=2560x1440&dpr=2.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+const Q = new URLSearchParams(location.search);
+const TAU = 2 * Math.PI, DEG = Math.PI / 180;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const angleDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+
+// ─── The body (metres; x along the shore, y down the screen; u forward, v to the crab's right) ────────────────────
+const W = 0.15;                                     // shell width, the decided 15 cm
+const SH = { a: 0.373 * W, bF: 0.5 * W, bB: 0.41 * W, p: 3.2 };   // half length; half widths at the front and back
+const LEG = {
+  hu: [0.22, 0.07, -0.08, -0.22], hv: [0.43, 0.46, 0.44, 0.36],   // hips, under the shell's edge (× W)
+  L: [0.8, 0.95, 0.92, 0.76],                                     // hip to tip (× W): about 27 cells across
+  rest: [50, 77, 104, 132],                                       // where each foot rests, degrees from forward
+  femur: 0.5, tibia: 0.6, bend: 0.45,                             // segments (× L); how much of the knee shows from above
+};
+// The claws (v, u in W from the shell's middle; dir in degrees from forward, toward the midline when negative).
+// Tucked is the real resting carry: folded across the front under the eyes, the big one over the small. Threat is
+// the director's A3 claw-led outline: held out wide of the eyes and forward, open, pincers turned inward.
+const CLAW = {
+  tuck: {
+    big: { shoulder: [0.32, 0.25], elbow: [0.44, 0.33], wrist: [0.42, 0.47], dir: -86, palmL: 0.34, palmW: 0.23, finL: 0.24, finR: 0.055, gap: 4 },
+    small: { shoulder: [0.32, 0.25], elbow: [0.41, 0.32], wrist: [0.37, 0.44], dir: -82, palmL: 0.21, palmW: 0.15, finL: 0.15, finR: 0.04, gap: 4 },
+  },
+  threat: {
+    big: { shoulder: [0.42, 0.24], elbow: [0.78, 0.48], wrist: [0.64, 0.64], dir: -38, palmL: 0.38, palmW: 0.31, finL: 0.34, finR: 0.075, gap: 44 },
+    small: { shoulder: [0.42, 0.24], elbow: [0.74, 0.46], wrist: [0.60, 0.60], dir: -32, palmL: 0.25, palmW: 0.2, finL: 0.24, finR: 0.052, gap: 34 },
+  },
+};
+const ARM_R = 0.05, BIG_SIDE = 1;
+
+class Crab {
+  constructor(x, y, h) {
+    Object.assign(this, { x, y, h, hv: 0, vx: 0, vy: 0, dx: 0, dy: 0, t: 0, still: 0,
+      stand: 0.45, rise: 0, riseV: 0, claw: 0, clawV: 0, pitch: 0, bob: 0, gait: 0, swing: 0, phase: 0.5,
+      frozen: false, skid: false, eyeUp: [1, 1], look: [0, 0] });
+    this.legs = [];
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      this.legs.push({ side, i, L: LEG.L[i] * W, group: (i + (side > 0 ? 1 : 0)) % 2,
+        fx: 0, fy: 0, sx: 0, sy: 0, tx: 0, ty: 0, planted: true, t: 1, dur: 0.2, lift: 0, stir: 0 });
+    }
+    this.place(x, y, h);
+  }
+  get fwd() { return [Math.cos(this.h), Math.sin(this.h)]; }
+  toWorld(u, v) { const c = Math.cos(this.h), s = Math.sin(this.h); return [this.x + u * c - v * s, this.y + u * s + v * c]; }
+  fore(u) { return -SH.a + (u + SH.a) * Math.cos(this.pitch); }      // rising on the back legs: shorter from above
+  hipLocal(n) { const l = this.legs[n]; return [this.fore(LEG.hu[l.i] * W), l.side * LEG.hv[l.i] * W]; }
+  restLocal(n) {
+    const l = this.legs[n], [hu, hv] = this.hipLocal(n);
+    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise);
+    // In the threat stance the back legs brace further back and the front ones splay forward.
+    const A = (LEG.rest[l.i] + this.rise * [-8, -4, 6, 12][l.i]) * DEG;
+    return [hu + Math.cos(A) * reach, hv + l.side * Math.sin(A) * reach];
+  }
+  restWorld(n) { const [u, v] = this.restLocal(n); return this.toWorld(u, v); }
+  place(x, y, h) {
+    Object.assign(this, { x, y, h, hv: 0, vx: 0, vy: 0 });
+    this.legs.forEach((l, n) => { const [fx, fy] = this.restWorld(n); Object.assign(l, { fx, fy, planted: true, t: 1, lift: 0 }); });
+  }
+  // Turn toward a heading on a spring: it swings into the turn and settles (the spiders' steer).
+  steer(target, dt, k) {
+    const c = 2 * Math.sqrt(k) * 0.92;
+    this.hv = clamp(this.hv + (k * angleDiff(this.h, target) - c * this.hv) * dt, -6, 6);
+    this.h = ((this.h + this.hv * dt) % TAU + TAU) % TAU;
+  }
+  update(dt, cmd) {
+    this.t += dt;
+    const wasFrozen = this.frozen;
+    this.frozen = !!cmd.freeze; this.skid = !!cmd.skid;
+    // Heading and speed. Speed comes in body terms (sideways, forward) and eases toward the command at the
+    // command's acceleration: a walk eases in over about a third of a second, a burst over a few frames.
+    if (!this.frozen) {
+      this.steer(cmd.heading, dt, cmd.turnK || 55);
+      const [fx, fy] = this.fwd, rx = -fy, ry = fx;
+      const tvx = fx * (cmd.fwd || 0) + rx * (cmd.side || 0), tvy = fy * (cmd.fwd || 0) + ry * (cmd.side || 0);
+      let ex = tvx - this.vx, ey = tvy - this.vy; const e = Math.hypot(ex, ey), m = (cmd.acc || 1.2) * dt;
+      if (e > m) { ex *= m / e; ey *= m / e; }
+      this.vx += ex; this.vy += ey;
+    } else { this.vx = this.vy = 0; this.hv = 0; }
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    const speed = Math.hypot(this.vx, this.vy);
+    // Height, rise and claws on springs (critically damped; the claws a little quicker than the body).
+    const spring = (key, vkey, target, w) => { const a = w * w * (target - this[key]) - 2 * w * this[vkey]; this[vkey] += a * dt; this[key] += this[vkey] * dt; };
+    if (!this.frozen) {
+      spring('rise', 'riseV', cmd.threat ? 1 : 0, 7);
+      spring('claw', 'clawV', cmd.threat ? 1 : (cmd.carry ?? 0.06), 9);
+      this.stand += ((cmd.stand ?? (speed > 0.6 ? 0.62 : 0.45)) - this.stand) * (1 - Math.exp(-dt / 0.25));
+    }
+    this.pitch = clamp(this.rise, 0, 1.1) * 30 * DEG;
+    // Eyes: up or down per side, and a small swivel (in W). They move even when the rest is frozen.
+    const ups = cmd.eyes || [1, 1], looks = cmd.look || [0, 0];
+    for (let s = 0; s < 2; s++) {
+      this.eyeUp[s] += (ups[s] - this.eyeUp[s]) * (1 - Math.exp(-dt / 0.09));
+      this.look[s] += (looks[s] - this.look[s]) * (1 - Math.exp(-dt / 0.07));
+    }
+    this.stepLegs(dt, speed, wasFrozen);
+    // The gait's bob: a small rise and fall with each pair of steps.
+    if (!this.frozen) this.gait += speed * dt / 0.09;
+    this.bob = this.frozen ? this.bob : 0.5 - 0.5 * Math.cos(TAU * this.gait) * smooth(0.02, 0.15, speed);
+    // Weight shift toward the feet on the ground: the body sways in time with the gait (the spiders' lean).
+    if (!this.frozen) {
+      let px = 0, py = 0, n = 0;
+      this.legs.forEach((l, k) => { if (!l.planted) return; const [wx, wy] = this.restWorld(k); px += l.fx - wx; py += l.fy - wy; n++; });
+      let tx = n ? px / n * 0.18 : 0, ty = n ? py / n * 0.18 : 0; const m = Math.hypot(tx, ty), cap = 0.05 * W;
+      if (m > cap) { tx *= cap / m; ty *= cap / m; }
+      const k = 1 - Math.exp(-dt * 9); this.dx += (tx - this.dx) * k; this.dy += (ty - this.dy) * k;
+    }
+  }
+  // Feet: planted in the world, a foot moves only when it steps. Two alternating groups (L1 R2 L3 R4, R1 L2 R3 L4):
+  // a foot of the swinging group steps when it has fallen far enough behind its rest spot, and lands ahead of it by
+  // what the body will cover meanwhile, so the leading legs reach out and pull and the trailing legs fold and push.
+  stepLegs(dt, speed, wasFrozen) {
+    const turning = Math.abs(this.hv);
+    const inAir = g => this.legs.some(l => !l.planted && (g === undefined || l.group === g));
+    // On the move the two groups step in lock step, one swinging while the other stands: walking, turning (clocked
+    // by how fast the outer feet sweep round) and running alike, each stride about half a leg. A foot lands ahead
+    // of its rest spot by what the body covers meanwhile, so the leading legs reach out and pull and the trailing
+    // legs fold and push.
+    const sweep = speed + turning * 0.18;
+    const gaitOn = sweep > 0.03 && !this.frozen && !this.skid;
+    if (gaitOn) {
+      const T = clamp(0.9 * 0.13 / sweep, 0.07, 0.42), before = this.phase;
+      this.phase = before + dt / T;
+      // Feet in the air keep up with the clock (it quickens as the crab speeds up) and keep aiming at where they'll land.
+      const aim = (l, n, lead) => {
+        const [rx, ry] = this.restWorld(n), ang = this.hv * lead, c = Math.cos(ang), s = Math.sin(ang), ox = rx - this.x, oy = ry - this.y;
+        return [this.x + this.vx * lead + ox * c - oy * s, this.y + this.vy * lead + ox * s + oy * c];
+      };
+      this.legs.forEach((l, n) => {
+        if (l.planted || l.tidy) return;
+        l.dur = Math.min(l.dur, T / 2);
+        [l.tx, l.ty] = aim(l, n, (1 - l.t) * l.dur + T / 4);
+      });
+      if (Math.floor(this.phase * 2) !== Math.floor(before * 2)) {
+        const g = Math.floor(this.phase * 2) % 2;
+        this.swing = g;
+        this.legs.forEach((l, n) => {
+          if (l.group !== g || !l.planted) return;
+          const [tx, ty] = aim(l, n, 0.75 * T);
+          if (Math.hypot(tx - l.fx, ty - l.fy) < 0.04 * l.L) return;   // already there
+          Object.assign(l, { sx: l.fx, sy: l.fy, tx, ty, t: 0, planted: false, dur: T / 2, tidy: false });
+        });
+      }
+    } else {
+      this.phase = this.swing * 0.5 + 0.5 - 1e-6;          // the next gait starts with the other group's step, at once
+      // At rest: tidy a foot that is out of place, one group at a time.
+      if (!this.frozen && !this.skid && !inAir()) {
+        let any = false;
+        this.legs.forEach((l, n) => {
+          if (l.group !== this.swing) return;
+          const [rx, ry] = this.restWorld(n);
+          if (Math.hypot(l.fx - rx, l.fy - ry) < 0.1 * l.L) return;
+          Object.assign(l, { sx: l.fx, sy: l.fy, tx: rx, ty: ry, t: 0, planted: false, dur: 0.16, tidy: true }); any = true;
+        });
+        if (!any) this.swing = 1 - this.swing;
+      }
+    }
+    // A skid: the feet slide with the body, digging in.
+    if (this.skid) this.legs.forEach(l => { if (l.planted) { l.fx += this.vx * dt * 0.85; l.fy += this.vy * dt * 0.85; l.stir = Math.max(l.stir, 0.7); } });
+    for (const l of this.legs) {
+      if (!l.planted) {
+        const d = this.frozen ? Math.min(l.dur, 0.05) : l.dur;          // frozen mid-step: the foot goes straight down
+        l.t = Math.min(1, l.t + dt / d);
+        const e = 0.5 - 0.5 * Math.cos(Math.PI * l.t);
+        l.fx = lerp(l.sx, l.tx, e); l.fy = lerp(l.sy, l.ty, e); l.lift = Math.sin(Math.PI * l.t);
+        if (l.t >= 1) { l.planted = true; l.lift = 0; l.stir = 1; }
+      }
+      l.stir *= Math.exp(-dt / 0.12);
+    }
+  }
+}
+
+// ─── What the painter reads: the body as shapes in the world, this frame ─────────────────────────────────────────
+// Every shape has the same fields from frame to frame, so two frames can be blended (motion blur).
+const LIGHT = [-0.6, -0.8];                         // towards the light: top left
+function geometry(C) {
+  const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx, by = C.y + C.dy;
+  const scale = 1 + 0.012 * C.bob + 0.04 * C.rise;  // nearer the camera when it rises
+  const P = (u, v) => [bx + (u * c - v * s) * scale, by + (u * s + v * c) * scale];
+  const prims = [];                                 // bottom to top
+  const rod = (part, a, b, ra, rb, j1, j2, tone = 1) => prims.push({ k: 1, part, ax: a[0], ay: a[1], bx: b[0], by: b[1], ra, rb, jx: j1[0], jy: j1[1], kx: j2[0], ky: j2[1], tone });
+  // Legs: hip under the shell's edge, knee, foot. The knee bends mostly upward (from above the leg looks nearly
+  // straight, a gentle arc), so only part of the bend shows in plane, away from the body.
+  C.legs.forEach((l, n) => {
+    const [hu, hv] = C.hipLocal(n), hip = P(hu, hv);
+    let fx = l.fx, fy = l.fy;
+    if (l.lift > 0) { fx += (hip[0] - fx) * 0.2 * l.lift; fy += (hip[1] - fy) * 0.2 * l.lift; }   // a raised foot: shorter from above
+    const a = LEG.femur * l.L * scale, b = LEG.tibia * l.L * scale, dx = fx - hip[0], dy = fy - hip[1];
+    const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 1e-5, a + b - 1e-5), base = Math.atan2(dy, dx);
+    const A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)) * LEG.bend;
+    const k1 = [hip[0] + Math.cos(base + A) * a, hip[1] + Math.sin(base + A) * a], k2 = [hip[0] + Math.cos(base - A) * a, hip[1] + Math.sin(base - A) * a];
+    // Each knee bows to its own side, always the same one: the front pairs forward, the back pairs back (the two
+    // bundles of arcs). Never "whichever is further out", which flips a leg to its mirror bend from one frame to the next.
+    const want = l.i < 2 ? 1 : -1, fwdOf = k => ((k[0] - (hip[0] + fx) / 2) * c + (k[1] - (hip[1] + fy) / 2) * s) * want;
+    const knee = fwdOf(k1) >= fwdOf(k2) ? k1 : k2;
+    rod('leg', hip, knee, 0.056 * W, 0.046 * W, hip, knee);
+    rod('leg', knee, [fx, fy], 0.048 * W, 0.007 * W, knee, knee);
+  });
+  // Arms, from under the shell's front.
+  const claws = [];
+  for (const side of [-1, 1]) {
+    const isBig = side === BIG_SIDE, T = isBig ? CLAW.tuck.big : CLAW.tuck.small, R = isBig ? CLAW.threat.big : CLAW.threat.small;
+    const t = smooth(0, 1, C.claw), mix = (p, q) => p.map((x, i) => lerp(x, q[i], t)), M = k => lerp(T[k], R[k], t);
+    const sh = mix(T.shoulder, R.shoulder), el = mix(T.elbow, R.elbow), wr = mix(T.wrist, R.wrist);
+    const S = (vu, fore) => P(fore ? C.fore(vu[1] * W) : vu[1] * W, side * vu[0] * W);
+    const pS = S(sh, true), pE = S(el, false), pW = S(wr, false);
+    rod('arm', pS, pE, ARM_R * W, ARM_R * W * 0.95, pE, pE, 0.92);
+    rod('arm', pE, pW, ARM_R * W * 0.95, ARM_R * W * 0.85, pE, pE, 0.92);
+    const ad = M('dir') * DEG, au = Math.cos(ad), av = side * Math.sin(ad), pu = -Math.sin(ad), pv = side * Math.cos(ad);
+    const palmL = M('palmL') * W, palmW = M('palmW') * W, finL = M('finL') * W, finR = M('finR') * W, gap = M('gap') * DEG;
+    const wu = wr[1] * W, wv = side * wr[0] * W;
+    const pc = P(wu + au * palmL / 2, wv + av * palmL / 2), ax = (au * c - av * s), ay = (au * s + av * c);
+    const parts = [{ k: 2, part: 'palm', cx: pc[0], cy: pc[1], ux: ax, uy: ay, ra: palmL / 2 * scale, rb: palmW / 2 * scale, tone: isBig ? 1 : 0.96, acc: isBig ? 1 : -1 }];
+    for (const f of [-1, 1]) {
+      const bb = ad + f * gap / 2, bu = Math.cos(bb), bv = side * Math.sin(bb);
+      const u0 = wu + au * palmL * 0.8 + f * pu * palmW * 0.26, v0 = wv + av * palmL * 0.8 + f * pv * palmW * 0.26;
+      const p0 = P(u0, v0), p1 = P(u0 + bu * finL, v0 + bv * finL);
+      parts.push({ k: 1, part: 'finger', ax: p0[0], ay: p0[1], bx: p1[0], by: p1[1], ra: finR, rb: finR * 0.3, jx: p0[0], jy: p0[1], kx: p0[0], ky: p0[1], tone: 0.98 });
+    }
+    claws.push({ isBig, parts });
+  }
+  // The shell, over the legs' and arms' roots.
+  const sc = P(0, 0);
+  prims.push({ k: 0, part: 'shell', cx: sc[0], cy: sc[1], fx: c, fy: s, a: SH.a * Math.cos(C.pitch) * scale, ac: -SH.a * (1 - Math.cos(C.pitch)) * scale,
+    bF: SH.bF * scale, bB: SH.bB * scale, rise: C.rise });
+  // Eyes: a dark bead on a pale stalk at each front corner when up; lying in its groove along the front edge when down.
+  const eyes = [];
+  for (const [si, side] of [[0, -1], [1, 1]]) {
+    const e = clamp(C.eyeUp[si], 0, 1), lk = C.look[si];
+    const u = lerp(0.335, 0.41, e) * W + lk * 0.3 * W, v = side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side);
+    const p = P(C.fore(u), v), rr = 0.068 * W * smooth(0.15, 0.8, e);
+    eyes.push({ k: 2, part: 'stalk', cx: p[0], cy: p[1], ux: c, uy: s, ra: rr * scale, rb: rr * scale, tone: 0.86 });
+    eyes.push({ k: 3, part: 'eye', cx: p[0], cy: p[1], ux: -s, uy: c, ra: lerp(0.075, 0.05, e) * W * scale, rb: lerp(0.028, 0.05, e) * W * scale });
+  }
+  // Order: with the claws tucked the raised eyes stand above them; held up in the threat stance the claws are above.
+  const small = claws.find(k => !k.isBig).parts, big = claws.find(k => k.isBig).parts;
+  if (C.claw > 0.5) prims.push(...eyes, ...small, ...big); else prims.push(...small, ...big, ...eyes);
+  // The shadow, cast down and right from the light; longer as the body stands higher.
+  const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
+  return { prims, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale },
+    keys: [sc, ...C.legs.map(l => [l.fx, l.fy])] };
+}
+// Blend two frames' shapes (same structure) for motion blur.
+function blendGeom(G0, G1, t) {
+  if (t >= 1) return G1;
+  const prims = G1.prims.map((q, i) => {
+    const p = G0.prims[i], o = { ...q };
+    for (const key in q) if (typeof q[key] === 'number' && key !== 'k' && key !== 'acc') o[key] = lerp(p[key], q[key], t);
+    if (q.k === 0) { const m = Math.hypot(o.fx, o.fy) || 1; o.fx /= m; o.fy /= m; }
+    return o;
+  });
+  const s = {}; for (const key in G1.shadow) s[key] = lerp(G0.shadow[key], G1.shadow[key], t);
+  return { prims, shadow: s, keys: G1.keys };
+}
+
+// ─── The look of one point of one shape ──────────────────────────────────────────────────────────────────────────
+// Rounded parts lit from the top left as the family's are (WebPainter.lit): across is 0 on the ridge, 1 at the edge.
+function lit(nx, ny, across) { return clamp(0.58 - across * across * 0.42 + (nx * LIGHT[0] + ny * LIGHT[1]) * across * 0.26, 0, 1); }
+const TONE = { shell: 0.61, leg: 0.55, arm: 0.53, palm: 0.59, finger: 0.57, stalk: 0.53 };   // × 255 at ?crab=1: the shell's highlight the brightest
+// Returns how a sample point looks, or null: [level 0..1, kind 0 area / 1 line / 2 eye, carve 0..1, cos 2φ, sin 2φ, accent]
+const HIT = new Float64Array(8);
+// Edges are soft over about one sample's spacing (HIT[6], 0..1), so a thin leg tip pivoting through a cell fades in
+// and out instead of popping between samples. HIT[7]: the shape hit, so the caller can look under a soft edge.
+let EDGE = 0.005;                                    // metres, set at start from the sample spacing
+const soft = dist => clamp(dist / EDGE + 0.5, 0, 1);  // dist: how far inside the edge
+// list: the shapes that may reach this cell (indices, bottom to top), n of them; from: where to start, going down.
+function hitAt(G, x, y, list, from) {
+  const P = G.prims;
+  for (let k = from; k >= 0; k--) {
+    HIT[7] = k;
+    const q = P[list[k]];
+    if (q.k === 1) {                                     // a tapered rod
+      const vx = q.bx - q.ax, vy = q.by - q.ay, L2 = vx * vx + vy * vy || 1e-12;
+      const t = clamp(((x - q.ax) * vx + (y - q.ay) * vy) / L2, 0, 1), r = q.ra + (q.rb - q.ra) * t;
+      const ox = x - q.ax - vx * t, oy = y - q.ay - vy * t, d = Math.hypot(ox, oy);
+      const w = soft(r - d); if (w <= 0) continue;
+      HIT[6] = w;
+      const across = Math.min(1, d / r), sh = lit(ox / (d || 1), oy / (d || 1), across);
+      const joint = 1 - smooth(0.025 * W, 0.045 * W, Math.min(Math.hypot(x - q.jx, y - q.jy), Math.hypot(x - q.kx, y - q.ky)));
+      const tone = TONE[q.part] * q.tone * (0.62 + 0.38 * sh / 0.58) * (1 - 0.2 * joint);
+      const L = Math.sqrt(L2), cx = vx / L, cy = vy / L;
+      if (q.part === 'finger') { HIT[0] = tone; HIT[1] = 0; HIT[2] = clamp((0.6 - sh) / 0.45, 0, 1) * 0.8; HIT[5] = -1; return HIT; }
+      HIT[0] = tone; HIT[1] = 1; HIT[2] = joint; HIT[3] = cx * cx - cy * cy; HIT[4] = 2 * cx * cy; HIT[5] = -1;
+      return HIT;
+    }
+    if (q.k === 2 || q.k === 3) {                        // an ellipse: palm, stalk, eye
+      if (q.ra <= 1e-6) continue;
+      const dx = x - q.cx, dy = y - q.cy, eu = (dx * q.ux + dy * q.uy) / q.ra, ev = (-dx * q.uy + dy * q.ux) / q.rb, e = eu * eu + ev * ev;
+      const w = soft((1 - Math.sqrt(e)) * Math.min(q.ra, q.rb)); if (w <= 0) continue;
+      HIT[6] = w;
+      if (q.k === 3) { HIT[0] = 0; HIT[1] = 2; HIT[2] = 0; HIT[5] = -1; return HIT; }
+      const across = Math.min(1, Math.sqrt(e)), nx = eu * q.ux - ev * q.uy, ny = eu * q.uy + ev * q.ux, nl = Math.hypot(nx, ny) || 1;
+      const sh = lit(nx / nl, ny / nl, across);
+      HIT[0] = TONE[q.part] * q.tone * (0.5 + 0.5 * sh / 0.6); HIT[1] = 0; HIT[2] = clamp((0.6 - sh) / 0.45, 0, 1) * 0.8;
+      HIT[5] = q.acc >= 0 && e < 0.07 ? q.acc : -1;       // the big claw's accent, a spot in the middle of the palm
+      return HIT;
+    }
+    if (q.k === 0) {                                     // the shell: a rounded square, wider at the front, lit as a dome
+      const dx = x - q.cx, dy = y - q.cy, du = dx * q.fx + dy * q.fy - q.ac, dv = -dx * q.fy + dy * q.fx;
+      const nu0 = du / q.a, pad = 1 + EDGE / q.a; if (nu0 <= -pad || nu0 >= pad) continue;
+      const nu = clamp(nu0, -1, 1), bw = lerp(q.bB, q.bF, 0.5 + 0.5 * nu), nv0 = dv / bw;
+      const rho0 = Math.pow(Math.pow(Math.abs(nu0), SH.p) + Math.pow(Math.abs(nv0), SH.p), 1 / SH.p);
+      const w = soft((1 - rho0) * Math.min(q.a, bw)); if (w <= 0) continue;
+      HIT[6] = w;
+      const nv = rho0 > 1 ? nv0 / rho0 : nv0, rho = Math.min(rho0, 1);
+      const nx = nu * q.fx - nv * q.fy, ny = nu * q.fy + nv * q.fx, nl = Math.hypot(nx, ny) || 1;
+      let sh = lit(nx / nl, ny / nl, rho) * (nu < -0.55 ? 0.9 : 1) + 0.05 * q.rise;
+      // A faint groove bowing across the back; the rim a touch lighter.
+      const groove = 1 - smooth(0.05, 0.12, Math.abs(nu - (-0.3 + 0.22 * nv * nv)));
+      const rim = smooth(0.84, 0.95, rho);
+      let tone = TONE.shell * (0.46 + 0.54 * clamp((sh - 0.14) / 0.48, 0, 1));
+      tone *= (1 - 0.16 * groove) * (1 + 0.1 * rim);
+      HIT[0] = tone; HIT[1] = 0; HIT[2] = clamp((0.58 - sh) / 0.4, 0, 1) * 0.7 + 0.45 * groove;
+      HIT[5] = Math.hypot(nu + 0.42, nv + 0.48) < 0.1 ? 0 : -1;   // an orange spot on the back left of the shell
+      return HIT;
+    }
+  }
+  return null;
+}
+
+// ─── The painter: every cell the crab may touch, sampled (12 points a cell, more while it moves fast) ───────────
+let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, PT = 900, GI = {};
+const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
+const ACC = new Float32Array(64 * 64 * 14), BB = new Float64Array(256 * 4), ROWL = new Int32Array(256), CELL = new Int32Array(256);
+let prevBox = null;
+const glyphPair = (a, b, f) => [GI[a], GI[b], f];
+// The line glyph for a direction (cos 2φ, sin 2φ, screen axes, y down) and where the line runs in the cell (0 top):
+// crossfaded between the two nearest of - \ | / near their midpoints, and - drawn as ¯ - _ by where it runs.
+const DIAG = Math.atan2(19, 13) / DEG;               // a cell's diagonal: the slope \ and / are drawn at
+function lineGlyphs(c2, s2, m) {
+  let phi = 0.5 * Math.atan2(s2, c2) / DEG; if (phi < 0) phi += 180;
+  const flat = m < 0.36 ? '¯' : m > 0.64 ? '_' : '-';
+  const A = [[0, flat], [DIAG, '\\'], [90, '|'], [180 - DIAG, '/'], [180, flat]];
+  let i = 0; while (i < 3 && phi > A[i + 1][0]) i++;
+  const f = smooth(0.35, 0.65, (phi - A[i][0]) / (A[i + 1][0] - A[i][0]));
+  if (A[i][1] === flat && A[i + 1][1] === flat) return glyphPair(flat, flat, 0);
+  return glyphPair(A[i][1], A[i + 1][1], f);
+}
+// A soft edge of a rounded part: ' high in the cell, : in the middle, . low; crossfaded by where the edge sits.
+function edgeGlyphs(m) {
+  if (m < 0.5) return glyphPair("'", ':', smooth(0.25, 0.5, m));
+  return glyphPair(':', '.', smooth(0.5, 0.75, m));
+}
+const RAMP4 = [':', ';', 't', '%'];
+let EYE_AREA = 0.58;                                 // a raised bead's area in cells (set at start)
+function accumulate(o, h, w, fy) {
+  ACC[o] += w;                                       // hits
+  if (h[1] === 2) { ACC[o + 1] += w; ACC[o + 9] += w; ACC[o + 2] += TONE.stalk * 0.9 * w; ACC[o + 6] += fy * w; return; }   // an eye: on its pale stalk
+  ACC[o + 2] += h[0] * w;                            // level
+  if (h[1] === 1) { ACC[o + 3] += w; ACC[o + 4] += h[3] * w; ACC[o + 5] += h[4] * w; ACC[o + 7] += fy * w; ACC[o + 8] += h[2] * w; }
+  else { ACC[o + 1] += w; ACC[o + 6] += fy * w; ACC[o + 10] += h[2] * w; }
+  if (h[5] >= 0) { ACC[o + 11] += w; ACC[o + 12] = h[5]; }
+}
+function paint(Gs) {
+  const ov = S.hook.ov, N = COLS * ROWS;
+  // The box of cells to sample: every shape and the shadow, over all blur samples.
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const G of Gs) {
+    for (const q of G.prims) {
+      const r = q.k === 1 ? Math.max(q.ra, q.rb) : q.k === 0 ? Math.max(q.a + Math.abs(q.ac), q.bF) * 1.5 : Math.max(q.ra, q.rb);
+      const xs = q.k === 1 ? [q.ax, q.bx] : [q.cx], ys = q.k === 1 ? [q.ay, q.by] : [q.cy];
+      for (const x of xs) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); }
+      for (const y of ys) { y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); }
+    }
+    const sd = G.shadow, r = Math.max(sd.a, sd.b) * 1.6;
+    x0 = Math.min(x0, sd.cx - r); x1 = Math.max(x1, sd.cx + r); y0 = Math.min(y0, sd.cy - r); y1 = Math.max(y1, sd.cy + r);
+  }
+  x0 -= EDGE; y0 -= EDGE; x1 += EDGE; y1 += EDGE;    // the soft edges
+  const cw = CW / PT, ch = CHh / PT;
+  const c0 = clamp(Math.floor((x0 - VIEW.x) / cw), 0, COLS - 1), c1 = clamp(Math.floor((x1 - VIEW.x) / cw), 0, COLS - 1);
+  const r0 = clamp(Math.floor((y0 - VIEW.y) / ch), 0, ROWS - 1), r1 = clamp(Math.floor((y1 - VIEW.y) / ch), 0, ROWS - 1);
+  // Clear last frame's box.
+  if (prevBox) for (let r = prevBox[2]; r <= prevBox[3]; r++) for (let k = 0; k < 3; k++) ov[k].fill(0, (r * COLS + prevBox[0]) * 4, (r * COLS + prevBox[1] + 1) * 4);
+  const bw = c1 - c0 + 1, bh = r1 - r0 + 1, NF = 14;
+  if (bw * bh > 64 * 64) return;
+  ACC.fill(0, 0, bw * bh * NF);
+  const nb = Gs.length, SX = 3, SY = 4;
+  for (let b = 0; b < nb; b++) {
+    const G = Gs[b], jx = nb > 1 ? (((0.5 + b * 0.7549) % 1) - 0.5) / SX : 0, jy = nb > 1 ? (((0.5 + b * 0.5698) % 1) - 0.5) / SY : 0;   // the same offsets whatever nb is
+    // Each shape's box, so a cell tests only the shapes that can reach it.
+    const P = G.prims, np = P.length;
+    for (let k = 0; k < np; k++) {
+      const q = P[k], e = EDGE;
+      if (q.k === 1) { const r = Math.max(q.ra, q.rb) + e; BB[k * 4] = Math.min(q.ax, q.bx) - r; BB[k * 4 + 1] = Math.max(q.ax, q.bx) + r; BB[k * 4 + 2] = Math.min(q.ay, q.by) - r; BB[k * 4 + 3] = Math.max(q.ay, q.by) + r; }
+      else { const r = (q.k === 0 ? Math.hypot(q.a + Math.abs(q.ac), Math.max(q.bF, q.bB)) : Math.max(q.ra, q.rb)) + e; BB[k * 4] = q.cx - r; BB[k * 4 + 1] = q.cx + r; BB[k * 4 + 2] = q.cy - r; BB[k * 4 + 3] = q.cy + r; }
+    }
+    for (let r = r0; r <= r1; r++) {
+      const ya = VIEW.y + r * ch, yb = ya + ch;
+      let nr = 0; for (let k = 0; k < np; k++) if (BB[k * 4 + 2] < yb && BB[k * 4 + 3] > ya) ROWL[nr++] = k;
+      if (!nr) continue;
+      for (let c = c0; c <= c1; c++) {
+        const xa = VIEW.x + c * cw, xb = xa + cw;
+        let n = 0; for (let m = 0; m < nr; m++) { const k = ROWL[m]; if (BB[k * 4] < xb && BB[k * 4 + 1] > xa) CELL[n++] = k; }
+        if (!n) continue;
+        const o = ((r - r0) * bw + (c - c0)) * NF;
+        for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) {
+          const fx = (i + 0.5) / SX + jx, fy = (j + 0.5) / SY + jy;
+          const x = VIEW.x + (c + fx) * cw, y = VIEW.y + (r + fy) * ch;
+          let h = hitAt(G, x, y, CELL, n - 1);
+          if (!h) continue;
+          const w = h[6], rest = 1 - w;
+          accumulate(o, h, w, fy);
+          // Under a soft edge, the shape below shows through (a leg under the shell's rim): no dark seam.
+          if (rest > 0.01 && h[7] > 0 && (h = hitAt(G, x, y, CELL, h[7] - 1))) accumulate(o, h, rest * h[6], fy);
+        }
+      }
+    }
+  }
+  const NS = SX * SY * nb, sd = Gs[nb - 1].shadow, B = BR.v;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const o = ((r - r0) * bw + (c - c0)) * NF, i4 = (r * COLS + c) * 4;
+    // The shadow: a soft patch the shape of the shell, cast down and right.
+    const wx = VIEW.x + (c + 0.5) * cw, wy = VIEW.y + (r + 0.5) * ch, sx = wx - sd.cx, sy = wy - sd.cy;
+    const su = (sx * sd.fx + sy * sd.fy) / sd.a, sv = (-sx * sd.fy + sy * sd.fx) / sd.b;
+    const shadow = 0.6 * (1 - smooth(0.7, 1.35, Math.pow(Math.pow(Math.abs(su), 3) + Math.pow(Math.abs(sv), 3), 1 / 3)));
+    ov[0][i4 + 2] = shadow;
+    const hits = ACC[o]; if (!hits) continue;
+    const area = ACC[o + 1], line = ACC[o + 3], cov = hits / NS, level = ACC[o + 2] / hits * B;
+    // The light follows coverage nearly in proportion, so an edge sliding through a cell never changes it by more than
+    // about a third in a frame (the swash test's smoothness measure): a pale glyph first, the block coming up under it.
+    const blockA = clamp((cov - 0.12) / 0.76, 0, 1);
+    const paleA = clamp(cov / 0.6, 0, 1) * (1 - blockA);
+    const carveA = clamp((cov - 0.45) / 0.45, 0, 1);
+    const isLine = line > area;
+    let pale, dark, darkA;
+    if (isLine) {
+      const m = ACC[o + 7] / line;
+      pale = dark = lineGlyphs(ACC[o + 4], ACC[o + 5], m);
+      darkA = carveA * 0.7 * clamp(ACC[o + 8] / line * 2, 0, 1);   // carved only at the joints: no rows of dashes
+    } else {
+      pale = edgeGlyphs(ACC[o + 6] / area);
+      const k = clamp(ACC[o + 10] / area * 3.99, 0, 3.99), k0 = Math.floor(k);
+      dark = glyphPair(RAMP4[k0], RAMP4[Math.min(3, k0 + 1)], k - k0);
+      darkA = carveA * 0.85;
+    }
+    // An eye: its dark bead carved into the pale stalk, by how much of the cell it covers.
+    // (by its share of the bead, so an eye between two cells is one bead crossing over, not two)
+    const eyeA = smooth(0.18, 0.78, ACC[o + 9] / NS / EYE_AREA);
+    let ink = 0;
+    if (eyeA > 0) { dark = [GI['●'], dark[0], 1 - eyeA]; darkA = Math.max(darkA, eyeA); ink = 0.99 * eyeA; }
+    const accA = clamp(ACC[o + 11] / NS / 0.3, 0, 1);
+    if (accA > 0 && eyeA === 0) { ink = 2 + ACC[o + 12] + 0.99 * accA * 0.999; darkA = Math.max(darkA, accA * carveA); }
+    ov[0][i4] = level; ov[0][i4 + 1] = blockA; ov[0][i4 + 3] = ink;
+    ov[1][i4] = pale[0]; ov[1][i4 + 1] = pale[1]; ov[1][i4 + 2] = pale[2]; ov[1][i4 + 3] = paleA;
+    ov[2][i4] = dark[0]; ov[2][i4 + 1] = dark[1]; ov[2][i4 + 2] = dark[2]; ov[2][i4 + 3] = darkA;
+  }
+  const lo = Math.min(r0, prevBox ? prevBox[2] : r0), hi = Math.max(r1, prevBox ? prevBox[3] : r1);
+  const d = S.hook.dirty; S.hook.dirty = d[1] < d[0] ? [lo, hi] : [Math.min(d[0], lo), Math.max(d[1], hi)];
+  prevBox = [c0, c1, r0, r1];
+}
+
+// ─── The script (clip seconds): walk sideways, every heading, a burst and a freeze, the threat stance, settle ────
+const UP = -Math.PI / 2;                            // facing the water (up the screen)
+const START = [2.1, 2.3], CLIP_LEN = 36;
+// The pointer the crab squares up to (world metres), shown as an arrow in the clip.
+const PKEYS = [[26.0, 2.5, 1.78], [27.0, 2.1, 1.98], [28.2, 2.12, 1.98], [29.6, 1.9, 2.0], [30.6, 1.92, 2.0], [31.4, 2.35, 1.66]];
+function pointerAt(t) {
+  if (t < PKEYS[0][0] || t > PKEYS[PKEYS.length - 1][0] + 0.1) return null;
+  let k = 0; while (k < PKEYS.length - 2 && PKEYS[k + 1][0] <= t) k++;
+  const [t0, x0, y0] = PKEYS[k], [t1, x1, y1] = PKEYS[k + 1], u = smooth(0, 1, (t - t0) / (t1 - t0));
+  return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u];
+}
+const TURN_T0 = 6.0, TURN_STEP = 2.0;               // eight 45° turns: 0.6 s turning, 0.8 s held still, 0.6 s a sideways shuffle
+const BURST_T0 = 23.0;
+function scriptAt(t, C) {
+  const cmd = { heading: UP, side: 0, fwd: 0, acc: 1.2, eyes: [1, 1], look: [0, 0] };
+  const env = (a, b, x, r = 0.35) => smooth(a, a + r, x) * (1 - smooth(b - r, b, x));
+  if (t < TURN_T0) {                                 // still, then a walk to its right, then still
+    cmd.side = 0.2 * env(1.2, 5.4, t, 0.5); cmd.acc = 0.9;
+    if (t > 0.5 && t < 0.8) cmd.look = [0.6, 0.6];
+  } else if (t < TURN_T0 + 8 * TURN_STEP) {         // turning through every heading, clockwise
+    const k = Math.floor((t - TURN_T0) / TURN_STEP), u = t - TURN_T0 - k * TURN_STEP;
+    cmd.heading = UP + (k + 1) * 45 * DEG;
+    cmd.side = (k % 2 ? -1 : 1) * 0.18 * env(1.4, 2.0, u, 0.15); cmd.acc = 1.6;
+  } else if (t < BURST_T0) {
+    cmd.heading = UP;
+    if (t > 22.4 && t < 22.7) cmd.look = [-0.6, -0.6];
+  } else if (t < BURST_T0 + 0.45) {                 // a burst to its left: in over a few frames
+    cmd.side = -1.6; cmd.acc = 16; cmd.stand = 0.62;
+  } else if (t < 26.0) {
+    if (!C.stopped && Math.hypot(C.vx, C.vy) < 0.02) C.stopped = true;
+    if (!C.stopped) { cmd.side = 0; cmd.acc = 14; cmd.skid = true; cmd.stand = 0.4; }   // the skid: stopping hard, feet sliding
+    else {                                           // frozen: only the eyes move
+      cmd.freeze = true;
+      if (t > 24.2 && t < 24.9) cmd.look = [0.8, 0.8];
+      if (t > 25.0 && t < 25.35) cmd.eyes = [0.2, 1];
+    }
+  } else return threatScript(t, C, cmd);
+  return cmd;
+}
+function threatScript(t, C, cmd) {
+  const p = pointerAt(t);
+  if (t < 31.2) {
+    if (p && t > 26.25) cmd.heading = Math.atan2(p[1] - C.y, p[0] - C.x);
+    else cmd.heading = C.h;
+    cmd.turnK = 80; cmd.threat = t > 26.55;
+  } else if (t < 32.4) { cmd.heading = C.h; cmd.carry = 0.06; }
+  else if (t < 34.2) { cmd.heading = UP; }
+  else { cmd.heading = UP; cmd.side = -0.12 * smooth(34.6, 34.9, t) * (1 - smooth(35.3, 35.6, t)); }
+  return cmd;
+}
+
+// ─── Running it on the swash test ────────────────────────────────────────────────────────────────────────────────
+let crab = null, loop0 = 0, geoms = [], sinceDraw = 0, clipT = 0, ptr = null;
+function reset(t) { crab = new Crab(START[0], START[1], UP); loop0 = t; geoms = []; sinceDraw = 0; }
+function onStep(t, dt) {
+  if (!crab) reset(t);
+  let ct = t - loop0;
+  if (ct >= CLIP_LEN) { reset(t); ct = 0; }
+  clipT = ct;
+  crab.update(dt, scriptAt(ct, crab));
+  ptr = pointerAt(ct);
+  if (ptr) S.fingerFeed(ptr[0], ptr[1]);
+  const st = S.hook.stir;
+  crab.legs.forEach((l, k) => { st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = l.stir; });
+  geoms.push(geometry(crab)); if (geoms.length > 7) geoms.shift(); sinceDraw++;
+}
+function onDraw() {
+  if (!crab || !geoms.length) return;
+  // Motion blur with a shutter of three frames (the last three sim steps at 60 fps, 50 ms; six at 30 fps, 100 ms): a
+  // leg sweeping through a cell comes up and goes over several frames instead of one or two, at either frame rate.
+  // Enough samples that nothing moves more than a third of a cell between them.
+  const span = Math.min(geoms.length - 1, 3 * clamp(sinceDraw, 1, 2)), base = geoms.length - 1 - span, now = geoms[geoms.length - 1], from = geoms[base];
+  let move = 0;
+  for (let j = base; j < geoms.length - 1; j++) geoms[j + 1].keys.forEach((k, i) => { move = Math.max(move, Math.hypot(k[0] - geoms[j].keys[i][0], k[1] - geoms[j].keys[i][1]) * span); });
+  const nb = span === 0 ? 1 : clamp(Math.ceil(move * PT / (CW * 0.33)), span, 12), Gs = [];
+  for (let b = 1; b <= nb; b++) {
+    // Samples at the middles of nb equal slices of the shutter: the same centre whatever nb is (a centre that moved
+    // with nb made a fast leg blink for one frame whenever the sample count changed).
+    const u = span * (b - 0.5) / nb, i = Math.min(span - 1, Math.floor(u)), f = u - i;
+    Gs.push(span === 0 ? now : blendGeom(geoms[base + i], geoms[base + i + 1], f));
+  }
+  paint(Gs);
+  sinceDraw = 0;
+  drawPointer();
+}
+
+// ─── The pointer arrow (the system's cursor in the app; drawn here so the clip shows what the crab faces) ────────
+const over = document.getElementById('over'), octx = over.getContext('2d');
+function arrow(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 17); ctx.lineTo(4.2, 13.2); ctx.lineTo(7, 19.5); ctx.lineTo(9.6, 18.4); ctx.lineTo(6.9, 12.3); ctx.lineTo(12.2, 12.2); ctx.closePath();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawPointer() {
+  const cv = S.canvas, r = cv.getBoundingClientRect();
+  if (over.width !== Math.round(r.width * devicePixelRatio)) { over.width = Math.round(r.width * devicePixelRatio); over.height = Math.round(r.height * devicePixelRatio); }
+  over.style.left = r.left + 'px'; over.style.top = r.top + 'px'; over.style.width = r.width + 'px'; over.style.height = r.height + 'px';
+  octx.clearRect(0, 0, over.width, over.height);
+  if (ptr) { const k = over.width / S.SCR.w; arrow(octx, (ptr[0] - VIEW.x) * PT * k, (ptr[1] - VIEW.y) * PT * k, k); }
+}
+
+// ─── Clip, stills and checks ─────────────────────────────────────────────────────────────────────────────────────
+const comp = document.createElement('canvas');
+function composite() {
+  const cv = S.canvas; comp.width = cv.width; comp.height = cv.height;
+  const ctx = comp.getContext('2d'); ctx.drawImage(cv, 0, 0);
+  if (ptr) { const k = cv.width / S.SCR.w; arrow(ctx, (ptr[0] - VIEW.x) * PT * k, (ptr[1] - VIEW.y) * PT * k, k); }
+  return comp;
+}
+const post = async (cv, q) => { const b = await new Promise(r => cv.toBlob(r, 'image/png')); await fetch('/frame?' + q, { method: 'POST', body: b }); return b.size; };
+async function capture(dir, frames, start = 0) {
+  S.paused = true;
+  for (let f = 0; f < frames; f++) { S.stepFrame(); S.render(); await post(composite(), `dir=${dir}&i=${start + f}`); }
+  return { done: frames, clipT };
+}
+// Step to a clip time and render (from a fresh, frozen load).
+// Drawn as the clip draws that frame (one step since the last draw), so a still is the clip's frame.
+function advance(t) { S.paused = true; while (clipT < t - 1e-6 || !crab) { S.stepFrame(); } sinceDraw = 1; S.render(); return { clipT, h: crab.h, x: crab.x, y: crab.y }; }
+// The crab's box on screen, in device pixels, centred on its shell.
+function crabCrop(w, h) {
+  const k = S.canvas.width / S.SCR.w, cx = (crab.x - VIEW.x) * PT * k, cy = (crab.y - VIEW.y) * PT * k;
+  return [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h];
+}
+// The stills: eight headings, and the poses (threat, freeze), cropped from the clip's frames at viewing size, and grey.
+const STILL_HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315].map(d => ({ d, t: d === 0 ? 0.8 : TURN_T0 + (d / 45 - 1) * TURN_STEP + 1.2 }));
+const STILL_POSES = [['walking sideways, to its right', 3.3], ['burst', 23.32], ['freeze (only the eyes move)', 24.6], ['rising', 26.95], ['threat stance, facing the pointer', 28.8], ['settled', 33.9]];
+async function stills() {
+  const k = S.canvas.width / S.SCR.w, cw = Math.round(470 * k), chh = Math.round(420 * k), pad = Math.round(14 * k), lab = Math.round(26 * k);
+  const shots = async list => { const out = []; for (const [name, t] of list) { advance(t); const cv = composite(), [x, y, w, h] = crabCrop(cw, chh); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); out.push([name, c]); } return out; };
+  const sheet = (items, cols, grey) => {
+    const s = document.createElement('canvas'), rows = Math.ceil(items.length / cols);
+    s.width = cols * (cw + pad) + pad; s.height = rows * (chh + lab + pad) + pad;
+    const g = s.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, s.width, s.height);
+    items.forEach(([name, c], i) => {
+      const x = pad + (i % cols) * (cw + pad), y = pad + Math.floor(i / cols) * (chh + lab + pad);
+      g.fillStyle = '#8a8a8a'; g.font = `${Math.round(13 * k)}px ui-monospace, monospace`; g.textBaseline = 'top'; g.fillText(name, x, y);
+      g.drawImage(c, x, y + lab);
+    });
+    if (grey) { const d = g.getImageData(0, 0, s.width, s.height); for (let i = 0; i < d.data.length; i += 4) { const L = 0.2126 * d.data[i] + 0.7152 * d.data[i + 1] + 0.0722 * d.data[i + 2]; d.data[i] = d.data[i + 1] = d.data[i + 2] = L; } g.putImageData(d, 0, 0); }
+    return s;
+  };
+  // One pass through the clip in time order (the sim only goes forward), then sorted back into the two sheets.
+  const want = [...STILL_HEADINGS.map(({ d, t }) => ['h', `heading ${d}° (clip ${t.toFixed(1)} s)`, t]), ...STILL_POSES.map(([n, t]) => ['p', `${n} (${t.toFixed(1)} s)`, t])];
+  const order = want.slice().sort((a, b) => a[2] - b[2]), got = await shots(order.map(w => [w[1], w[2]]));
+  const pick = tag => want.filter(w => w[0] === tag).map(w => got[order.indexOf(w)]);
+  const heads = pick('h'), poses = pick('p');
+  const out = [];
+  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-headings.png'));
+  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-headings-grey.png'));
+  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-poses.png'));
+  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-poses-grey.png'));
+  return out;
+}
+// A sheet of crops around the crab at clip times (any order), for looking: crabClip.strip([1, 2.5], 'name').
+async function strip(times, name, cols = 4, w = 470, h = 420) {
+  const k = S.canvas.width / S.SCR.w, cw = Math.round(w * k), chh = Math.round(h * k), lab = Math.round(18 * k);
+  const order = times.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]), crops = [];
+  for (const [t, i] of order) { advance(t); const cv = composite(), [x, y] = crabCrop(cw, chh); const c = document.createElement('canvas'); c.width = cw; c.height = chh; c.getContext('2d').drawImage(cv, x, y, cw, chh, 0, 0, cw, chh); crops[i] = [t, c]; }
+  const s = document.createElement('canvas'), rows = Math.ceil(times.length / cols); s.width = cols * cw; s.height = rows * (chh + lab);
+  const g = s.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, s.width, s.height);
+  crops.forEach(([t, c], i) => { const x = (i % cols) * cw, y = Math.floor(i / cols) * (chh + lab); g.fillStyle = '#888'; g.font = `${Math.round(12 * k)}px ui-monospace, monospace`; g.textBaseline = 'top'; g.fillText(t.toFixed(2) + ' s', x + 4, y + 2); g.drawImage(c, x, y + lab); });
+  return post(s, `dir=look&name=${name}.png`);
+}
+// A held pose without stepping (for looking at shapes): crabClip.poses([{ claw: 1, rise: 1, h: UP }], 'name').
+async function poses(list, name, cols = 2, w = 470, h = 420) {
+  const k = S.canvas.width / S.SCR.w, cw = Math.round(w * k), chh = Math.round(h * k);
+  const s = document.createElement('canvas'), rows = Math.ceil(list.length / cols); s.width = cols * cw; s.height = rows * chh;
+  const g = s.getContext('2d');
+  for (let i = 0; i < list.length; i++) {
+    const o = { x: crab.x, y: crab.y, h: UP, claw: 0.06, rise: 0, stand: 0.45, eyeUp: [1, 1], look: [0, 0], dx: 0, dy: 0, ...list[i] };
+    Object.assign(crab, o); crab.pitch = crab.rise * 30 * DEG; crab.place(crab.x, crab.y, crab.h);
+    geoms = [geometry(crab)]; sinceDraw = 0; S.render();
+    const [x, y] = crabCrop(cw, chh); g.drawImage(S.canvas, x, y, cw, chh, (i % cols) * cw, Math.floor(i / cols) * chh, cw, chh);
+  }
+  return post(s, `dir=look&name=${name}.png`);
+}
+// Smoothness of the crab alone: per-cell light in the crab's neighbourhood, jumps and flicker as the swash test
+// measures them, by part of the script.
+function measure(fps, secs) { return S.measure(fps, secs); }
+// The same measure (a jump: a cell's light changing by more than half its whole swing in one frame), on the crab's
+// cells only (any cell its box touched), with the layer that moved most at each jump: block, pale glyph, carve, eye.
+function measureCrab(fps, secs) {
+  S.paused = true;
+  const gl = S.canvas.getContext('webgl2'), w = S.canvas.width, h = S.canvas.height, px = new Uint8Array(w * h * 4), sx = w / S.SCR.w;
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), L = new Map(), lay = new Map(), times = [];
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) S.stepFrame();
+    S.render(); times.push(clipT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const [c0, c1, r0, r1] = prevBox;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const id = r * COLS + c;
+      if (!L.has(id)) { L.set(id, new Float32Array(F).fill(NaN)); lay.set(id, new Float32Array(F * 4)); }
+      const x0 = Math.ceil(c * CW * sx) + 1, x1 = Math.floor((c + 1) * CW * sx) - 1, y0 = Math.ceil(r * CHh * sx) + 1, y1 = Math.floor((r + 1) * CHh * sx) - 1;
+      let s = 0, m = 0;
+      for (let y = y0; y < y1; y++) { const row = (h - 1 - y) * w; for (let x = x0; x < x1; x++) { const o = (row + x) * 4; s += 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2]; m++; } }
+      L.get(id)[f] = s / m;
+      const ov = S.hook.ov, i4 = id * 4, q = lay.get(id);
+      q[f * 4] = ov[0][i4 + 1]; q[f * 4 + 1] = ov[1][i4 + 3]; q[f * 4 + 2] = ov[2][i4 + 3]; q[f * 4 + 3] = ov[0][i4 + 3] % 1;
+    }
+  }
+  const names = ['block', 'pale', 'carve', 'eye'], by = { block: 0, pale: 0, carve: 0, eye: 0 }, at = {}, ex = [];
+  let jumps = 0, blinks = 0; const bx = [];
+  for (const [id, v] of L) {
+    let lo = 1e9, hi = -1e9; for (const x of v) if (!isNaN(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    if (hi - lo < 12) continue;
+    const q = lay.get(id);
+    // A blink: a cell that steps one way and straight back the next frame (each step over a quarter of its swing).
+    for (let f = 1; f < F - 1; f++) {
+      const a = v[f] - v[f - 1], b = v[f + 1] - v[f], m = Math.max(6, 0.25 * (hi - lo));
+      if (!isNaN(a) && !isNaN(b) && a * b < 0 && Math.abs(a) > m && Math.abs(b) > m) {
+        blinks++;
+        if (bx.length < 16) bx.push({ t: +times[f].toFixed(3), c: id % COLS, r: Math.floor(id / COLS), L: [v[f - 1], v[f], v[f + 1]].map(x => +x.toFixed(0)), swing: +(hi - lo).toFixed(0),
+          lay: [f - 1, f, f + 1].map(g => Array.from(q.slice(g * 4, g * 4 + 4)).map(x => +x.toFixed(2))) });
+      }
+    }
+    for (let f = 1; f < F; f++) {
+      if (isNaN(v[f]) || isNaN(v[f - 1]) || Math.abs(v[f] - v[f - 1]) <= 0.5 * (hi - lo)) continue;
+      jumps++;
+      let best = 0, bd = -1; for (let k = 0; k < 4; k++) { const d = Math.abs(q[f * 4 + k] - q[(f - 1) * 4 + k]); if (d > bd) { bd = d; best = k; } }
+      by[names[best]]++;
+      if (ex.length < 24) ex.push({ t: +times[f].toFixed(3), c: id % COLS, r: Math.floor(id / COLS), L: [+v[f - 2]?.toFixed(0), +v[f - 1].toFixed(0), +v[f].toFixed(0), +v[f + 1]?.toFixed(0)], swing: +(hi - lo).toFixed(0),
+        before: Array.from(q.slice((f - 1) * 4, f * 4)).map(x => +x.toFixed(2)), after: Array.from(q.slice(f * 4, f * 4 + 4)).map(x => +x.toFixed(2)) });
+      const sec = Math.floor(times[f]); at[sec] = (at[sec] || 0) + 1;
+    }
+  }
+  return { fps, secs, from: +(times[0] - 1 / fps).toFixed(2), jumpsPerSec: +(jumps / secs).toFixed(2), blinksPerSec: +(blinks / secs).toFixed(2), cells: L.size, by, bySecond: at, ex, bx };
+}
+function bench(frames) { return S.bench(frames); }
+// One heading or moment, to look at: crabClip.advance(t).
+
+// ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
+const frame = document.getElementById('sw');
+const pass = new URLSearchParams({ debug: '1', camera: '2', seed: Q.get('seed') || '7' });
+for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.set(k, Q.get(k));
+frame.src = 'swash-test.html?' + pass;
+if (Q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+const br = document.getElementById('br'), brv = document.getElementById('brv');
+br.value = BR.v; brv.textContent = BR.v.toFixed(2);
+br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.toFixed(2); });
+(function wait() {
+  const w = frame.contentWindow;
+  if (!w || !w.__swash) return setTimeout(wait, 100);
+  S = w.__swash; COLS = S.COLS; ROWS = S.ROWS; CW = S.CELL_W; CHh = S.CELL_H; VIEW = S.VIEW; PT = S.PT_PER_M;
+  [...S.GLYPHS].forEach((g, i) => { GI[g] = i; });
+  S.hook.tint = [1.08, 1.02, 0.9];
+  EYE_AREA = Math.PI * (0.05 * W) ** 2 / (CW / PT * CHh / PT);
+  EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
+  S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75]);
+  S.hook.stirK = [2.2, 150];
+  S.hook.step = onStep; S.hook.draw = onDraw; S.hook.on = true;
+  reset(S.clipT);
+  window.crabClip = { capture, stills, strip, poses, advance, measure, measureCrab, bench, get crab() { return crab; }, get clipT() { return clipT; }, S, BR, scriptAt, geometry, paint };
+})();
+</script>
+</body>
+</html>
