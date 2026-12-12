@@ -510,6 +510,16 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Then "nopt fixing briokens hit after everything is done" and "doesnt mean we compromise on visuals and fidelity and
     life": lean never costs what you see; a budget that can only be met by a visible cut is reported missed, not met
     by cutting. Page section 8 updated; sent as a steer.
+    Built: beach-sketch @ e012e86 (done with concerns, `reports/beach2f.md`): `crab-mind.js` (377 lines, 12 states,
+    the REACT table, nerves, habituation), burrow and cycle, async 32 x 32 read-back, push, tumble, wet sheen, live
+    cursor, settle(); two 2-minute runs, five scenes, logs. Startles 4.5 to 6 a minute, scares 0.5 to 1.5; drawn
+    peak 0.65 m/s at 60 and 30, 0.35 at 15 fps. Budgets met: +0.1 to 0.3 ms median, mind and read-back 0.12 to
+    0.17 ms CPU, cheaper at rest, read-back 32 x 32; allocation near zero (about 100 B a frame, not zero). Manager's
+    check: the beats read as intent (hungry and wary, fright, caution); the burrow cycle and peeking eyes read. The
+    big problem is framing: at this camera the run-up reaches the screen's bottom edge, so the burrow sits on the
+    edge, the resting crab is cut off, waves reach the mouth and it ducks in again and again: in seed A it is hidden
+    or peeking 42 of 120 s (35 %), seed B 24 s. Clips are 72 to 91 MB, near GitHub's 100 MB limit. Shown to the
+    director with a question on the dry band.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
