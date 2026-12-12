@@ -1,19 +1,79 @@
-# Report beach2 (part A: stills, and A2: bigger)
+# Report beach2 (part A: stills, A2: bigger, A3: outlines)
 
-Status: part A2 ready, with concerns; part B not started (waits for go)
-Board commit: 6bc7397 (part A2); abcfb54 (part A)
-Work commit: the commit that updates this report on `beach-sketch` (parent d226dc5); part A was d226dc5
-Observed before editing: the brief at abcfb54; the concept (`docs/plans/2026-12-11-black-beach.md`, "Ghost crabs",
-  "The camera", "Fact check") and `2026-12-11-habitat-fundamentals.md` on main; the Web's spider body and painter
-  (`Sources/OceanKit/Web/Spider.swift`, `WebPainter.swift`, `drawSpider`); beach-sketch at 812b684, the approved
-  water.
-Checks run: the pose sheet at viewing size (DPR 2, saved at 144 dpi so it opens at point size) and in greyscale on
-  each sand; one full frame of the swash test with the crab in it; the same crab at quarter-cell steps.
+Status: part A3 ready, with concerns; part B not started (waits for go)
+Board commit: 97a5fb9 (part A3); 6bc7397 (part A2); abcfb54 (part A)
+Work commit: the commit that updates this report on `beach-sketch` (parent 867fd30); A2 was 867fd30, A was d226dc5
+Observed before editing: the brief at 97a5fb9 ("Part A3"); the Web's spider (`Spider.swift`, species `araneus`, and
+  `WebPainter.swift`: legs are filled cells along their line); the Meadow's butterfly (`ButterflyPainter`, the
+  monarch's wing outlines and its 22-cell span); beach-sketch at 867fd30.
+Checks run: the outline sheet and the scene still at viewing size (DPR 2, saved at 144 dpi so they open at point
+  size); each outline's size in cells measured from what it draws. The sheet is one flat tone, so it is its own
+  greyscale check.
 Target check: Chromium (the preview browser) at the director's laptop size, 1800 x 1169 pt, DPR 2; the app was not
   launched (sketch only).
-Files changed: `Tools/beach-sketch/crab.html` (new in A, the size and legs in A2), `Tools/beach-sketch/stills/`
-  (A: `crab-water.png`, `crab-offsets.png`, the 5 cm sheet now `crab-poses-5cm.png` and `-grey`; A2:
-  `crab-sizes.png`, the 10 cm `crab-poses.png` and `-grey`), this report. `swash-test.html` is unchanged.
+Files changed: `Tools/beach-sketch/crab.html` (A3: a flat outline section at the end; the older painter is kept),
+  `Tools/beach-sketch/stills/crab-outlines.png` and `crab-outlines-scene.png` (new), this report. `swash-test.html`
+  is unchanged.
+
+## Part A3: outlines first
+
+The director on the 10 cm sheet: "looks like a box", and "also even biger crab". The crab had been the spider painter
+scaled up. This time each crab is designed from what a crab reads by from above, drawn as a flat silhouette: one
+pale tone, cells fully on (a block inset 1 pt) or a soft edge glyph where a cell is only partly covered, no shading,
+carving or accents.
+
+- **`stills/crab-outlines.png`**: top row, at a 15 cm shell, the real, leg-led and claw-led crabs, then the Web's
+  garden spider and the Meadow's monarch at their own sizes in the same tone. Bottom row: the three crabs at 20 cm.
+- **`stills/crab-outlines-scene.png`**: the three 15 cm crabs on the swash frame at true size (12.6 s, wave 2
+  draining), real on the left, leg-led in the middle, claw-led on the right.
+
+How each crab is built (all in shell widths, so the three differ only in their numbers):
+
+- **Shell:** a rounded trapezoid: a broad straight front, the sides bulging a little, the back about 40 % of the
+  front's width. At 15 cm it is 11 cells by 5 rows; at 20 cm 15 by 7.
+- **Legs:** four a side from the shell's edge, fanned: the front pairs angle forward and bend further forward at
+  the knee, the back pairs back. Each tapers to a point. A leg is never thinner than one cell along its line (as the
+  Web's legs are filled cells), so it reads as a limb, not a dotted line.
+- **Claws:** a palm and two fingers with a gap, on an arm; the big one on the crab's right.
+- **Eyes:** a knob on a short stalk at each front corner, standing just out past the front edge.
+
+The three:
+
+| | legs | claws | across with legs, 15 cm / 20 cm |
+|---|---|---|---|
+| real (ghost crab) | about 1 cm thick, span about 2.6 shells | folded in front, big about half the shell, barely open | 25 / 33 cells |
+| leg-led | thick and long, span about 3 shells | as the real one's | 29 / 39 cells |
+| claw-led | as the real one's, a little thicker | held out wide of the eyes and forward, open, pincers turned inward; the big one about as long as the shell is deep | 25 / 33 cells |
+
+Same scale: the spider is 23 cells across and 17 rows long (its front legs reach far forward), the butterfly 21 by
+10. So a 15 cm crab is already a little wider than either; at 20 cm it is about a quarter of the screen's width.
+
+**Which reads as a crab fastest:** the claw-led one. The open, raised claws are the one shape no other animal in the
+family has. The fanned legs make it "crab or spider"; the claws settle it. The leg-led one is the closest to the
+spider: at a glance it is a body with many legs, and only the wide shell says crab. The real one's claws are one or
+two cells in front of the shell, so it reads as a wide bug until you look for the claws. At 20 cm the claw-led
+crab's big claw shows its gap clearly (a V of two fingers); at 15 cm the gap is one cell and still reads.
+
+Part A3 rulings:
+
+- **Legs and thick fingers are at least one cell wide along their line.** Sampled only by the family's five points,
+  a 1 cm leg broke into a dotted row of edge glyphs. The Web does the same for its legs.
+- **The panels are on a near-black ground, not sand,** so the five outlines compare like with like; the scene
+  still shows them on the real sand.
+- **The spider and butterfly are drawn from their code,** in the same flat tone: the Web's `araneus` at rest at its
+  laptop size (body about 130 pt), the Meadow's monarch with wings open at its 22-cell span, no pattern.
+
+Part A3 concerns:
+
+- **The claw-led pose is a squared-up pose.** Ghost crabs hold their claws out like that when confronted; walking,
+  they carry them lower and closer. If the director picks it, the claw-led proportions could lower the claws when
+  the crab is on the move and raise them when it stops.
+- **At 15 cm the trapezoid shows only at the corners.** The back narrows by two cells a side over five rows; most of
+  "not a box" comes from the fanned legs. At 20 cm the shape is clearer.
+- **The claw-led crab's eyes sit near the arms' roots,** and at 15 cm they partly merge with the arms.
+- **The flat tone is loud on the sand.** In the scene the outlines are the brightest thing on the screen, far above
+  the lace. That's this stage by design; light and structure come next.
+- **Grid wobble not checked at these sizes.** The outlines sit at fixed positions; part B should check them moving.
 
 ## Part A2: bigger (10 cm)
 

@@ -37,6 +37,12 @@
                       { W: 0.1, cols: 30, rows: 13 });
    then save the canvas. Times are seconds after the swash test's warm-up, seed 7; windows are in cells. (The 5 cm
    sheet: frames at 12.6 and 13.7 s, windows 110/46, 10/44, 30/13, 20 x 9 cells, with sizes at 40/44.)
+
+   Part A3 (outlines first, at the bottom of this file): flat single-tone silhouettes, three crabs at a 15 cm shell
+   beside the Web's spider and the Meadow's butterfly, then the three at 20 cm:
+     await crabStills.init(); crabStills.outlineSheet();                           → stills/crab-outlines.png
+     crabStills.advance(12.6); crabStills.outlineScene(12.6, [['real', 24, 48], ['legs', 68, 48], ['claws', 112, 48]]);
+                                                                                    → stills/crab-outlines-scene.png
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 // The swash test's screen and grid (the same formulas).
@@ -413,7 +419,199 @@ function sandMap() {
   }
   return rows;
 }
-window.crabStills = { init, advance, sheet, scene, plain, save, sandMap, crabCells, crab, COLS, ROWS, CELL_W, CELL_H };
+// ─── Part A3: the outline first ────────────────────────────────────────────────────────────────────────────────
+// Flat, single-tone silhouettes on the grid: a cell is a block, or a soft edge glyph, or empty; no shading, no
+// carving, no accents. Each animal is a union of simple shapes in screen points; cells are sampled as the family's
+// bodies are (the centre and four corners). Coordinates: x right, y down; the crab faces up the screen.
+const FLAT = [196, 188, 172];
+const prim = {
+  poly: pts => ({ t: 'poly', pts }),
+  cap: (ax, ay, bx, by, ra, rb = ra) => ({ t: 'cap', ax, ay, bx, by, ra, rb }),     // a tapered rod with round ends
+  ell: (cx, cy, rx, ry, rot = 0) => ({ t: 'ell', cx, cy, rx, ry, rot }),
+  stroke: (ax, ay, bx, by) => ({ t: 'stroke', ax, ay, bx, by }),                       // a line one cell wide, as the Web draws legs
+};
+function insidePrim(q, x, y) {
+  if (q.t === 'ell') { const c = Math.cos(q.rot), s = Math.sin(q.rot), dx = x - q.cx, dy = y - q.cy, u = (dx * c + dy * s) / q.rx, v = (-dx * s + dy * c) / q.ry; return u * u + v * v < 1; }
+  if (q.t === 'cap') {
+    const vx = q.bx - q.ax, vy = q.by - q.ay, L2 = vx * vx + vy * vy || 1e-9, t = clamp(((x - q.ax) * vx + (y - q.ay) * vy) / L2, 0, 1);
+    const r = q.ra + (q.rb - q.ra) * t; return Math.hypot(x - q.ax - vx * t, y - q.ay - vy * t) < r;
+  }
+  if (q.t === 'poly') { let inn = false; const P = q.pts; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; }
+  return false;
+}
+// The cells of a set of shapes on the grid whose cell (0, 0) has its top-left at (ox, oy) points.
+function outlineCells(prims, ox, oy) {
+  const solid = prims.filter(q => q.t !== 'stroke'), strokes = prims.filter(q => q.t === 'stroke');
+  const inside = (x, y) => solid.some(q => insidePrim(q, x, y));
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const grow = (x, y, r = 0) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+  for (const q of prims) {
+    if (q.t === 'poly') q.pts.forEach(([x, y]) => grow(x, y));
+    else if (q.t === 'ell') grow(q.cx, q.cy, Math.max(q.rx, q.ry));
+    else { grow(q.ax, q.ay, q.ra || 0); grow(q.bx, q.by, q.ra || 0); }
+  }
+  const out = new Map();
+  for (let r = Math.floor((y0 - oy) / CELL_H) - 1; r <= Math.floor((y1 - oy) / CELL_H) + 1; r++)
+    for (let c = Math.floor((x0 - ox) / CELL_W) - 1; c <= Math.floor((x1 - ox) / CELL_W) + 1; c++) {
+      const x = ox + c * CELL_W, y = oy + r * CELL_H, centre = inside(x + CELL_W / 2, y + CELL_H / 2);
+      let hits = centre ? 1 : 0;
+      for (const [fx, fy] of [[0.25, 0.3], [0.75, 0.3], [0.25, 0.72], [0.75, 0.72]]) if (inside(x + fx * CELL_W, y + fy * CELL_H)) hits++;
+      if (!hits) continue;
+      const cover = hits / 5, key = Math.floor(hash3(c, r, 17) * 4294967295);
+      if (centre && cover >= 0.6) out.set(r * 4096 + c, { c, r, block: true });
+      else { const set = cover >= 0.5 ? EDGE_HEAVY : EDGE_LIGHT; out.set(r * 4096 + c, { c, r, glyph: set[(key >>> 8) % set.length] }); }
+    }
+  // Strokes: every cell the line runs through for at least an eighth of a cell, filled, as the Web's legs are.
+  for (const q of strokes) {
+    const len = Math.hypot(q.bx - q.ax, q.by - q.ay), n = Math.max(1, Math.ceil(len / (CELL_W * 0.1))), acc = new Map();
+    for (let k = 0; k <= n; k++) {
+      const x = q.ax + (q.bx - q.ax) * k / n, y = q.ay + (q.by - q.ay) * k / n, c = Math.floor((x - ox) / CELL_W), r = Math.floor((y - oy) / CELL_H);
+      const id = r * 4096 + c, a = acc.get(id) || { c, r, cov: 0 }; a.cov += len / n / CELL_W; acc.set(id, a);
+    }
+    for (const [id, a] of acc) if (a.cov >= 0.12) out.set(id, { c: a.c, r: a.r, block: true });
+  }
+  return [...out.values()];
+}
+function drawOutline(ctx, cells, ox, oy, tone = FLAT) {
+  ctx.save(); ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css(tone);
+  for (const k of cells) {
+    const x = (ox + k.c * CELL_W) * DPR, y = (oy + k.r * CELL_H) * DPR, w = CELL_W * DPR, h = CELL_H * DPR;
+    if (k.block) ctx.fillRect(x + DPR, y + DPR, w - 2 * DPR, h - 2 * DPR);
+    else ctx.fillText(k.glyph, x + w / 2, y + h / 2 + DPR);
+  }
+  ctx.restore();
+}
+
+// The three crabs. All sizes in shell widths (W); (v, u) is the body frame: v to the right, u forward (up the
+// screen). What a crab reads by from above, most important first: a wide, low body (a rounded trapezoid, broad straight
+// front, narrower back); legs fanned out sideways, thick, jointed, pointed, front pairs forward and back pairs back;
+// claws in front, one clearly bigger, a gap between its fingers; eyes on stalks standing out at the front corners.
+// A leg is never thinner than one cell along its line (as the Web's legs are), so it reads as a limb, not a dotted line.
+const LEG_HIPS = [[0.52, 0.2], [0.54, 0.06], [0.49, -0.1], [0.4, -0.24]];   // (v, u) on the shell's edge, right side
+const CRAB_DESIGNS = {
+  // Ghost crab proportions (Ocypode): shell a little wider than long, legs about 2.6 shells across, claws held in
+  // front, the big one about half the shell's width and its fingers barely open.
+  real: { legT: 0.08, legLen: [0.68, 0.8, 0.78, 0.66], ang: [52, 76, 104, 130], bend: [-18, -10, 12, 20], armT: 0.07,
+    big: { wrist: [0.24, 0.46], dir: 10, palmL: 0.24, palmW: 0.17, finL: 0.17, finR: 0.035, gap: 22 },
+    small: { wrist: [0.22, 0.44], dir: 6, palmL: 0.15, palmW: 0.1, finL: 0.11, finR: 0.025, gap: 16 }, eyeR: 0.06 },
+  // Legs first: thick and long, about 3 shells across, the way the spiders' legs carry them; claws as the real one's.
+  legs: { legT: 0.14, legLen: [0.9, 1.04, 1.02, 0.88], ang: [52, 76, 104, 130], bend: [-18, -10, 12, 20], armT: 0.08,
+    big: { wrist: [0.24, 0.46], dir: 10, palmL: 0.24, palmW: 0.17, finL: 0.17, finR: 0.04, gap: 22 },
+    small: { wrist: [0.22, 0.44], dir: 6, palmL: 0.15, palmW: 0.1, finL: 0.11, finR: 0.03, gap: 16 }, eyeR: 0.065 },
+  // Claws first: the big claw held out in front and open, as long as the shell is deep; the small one open too.
+  claws: { legT: 0.09, legLen: [0.68, 0.8, 0.78, 0.66], ang: [54, 78, 104, 130], bend: [-18, -10, 12, 20], armT: 0.1,
+    // held out wide of the eyes and forward, pincers pointing a little inward, the way a crab squares up
+    big: { shoulder: [0.5, 0.22], elbow: [0.78, 0.48], wrist: [0.64, 0.64], dir: -38, palmL: 0.34, palmW: 0.28, finL: 0.34, finR: 0.065, gap: 44 },
+    small: { shoulder: [0.5, 0.22], elbow: [0.74, 0.46], wrist: [0.6, 0.6], dir: -32, palmL: 0.22, palmW: 0.17, finL: 0.22, finR: 0.045, gap: 34 }, eyeR: 0.065 },
+};
+function crabOutline(design, Wm, cx, cy, big = 1) {
+  const D = CRAB_DESIGNS[design], S = Wm * PT_PER_M, P = (v, u) => [cx + v * S, cy - u * S], prims = [];
+  const rod = (v0, u0, v1, u1, r0, r1, core = 1) => {
+    const [x0, y0] = P(v0, u0), [x1, y1] = P(v1, u1);
+    prims.push(prim.cap(x0, y0, x1, y1, r0 * S, r1 * S));
+    if (core > 0) prims.push(prim.stroke(x0, y0, x0 + (x1 - x0) * core, y0 + (y1 - y0) * core));
+  };
+  // The shell: broad straight front, sides bulging a little, a much narrower back.
+  prims.push(prim.poly([[-0.47, 0.37], [0.47, 0.37], [0.53, 0.28], [0.55, 0.12], [0.52, -0.04], [0.44, -0.2], [0.33, -0.32],
+    [0.2, -0.37], [-0.2, -0.37], [-0.33, -0.32], [-0.44, -0.2], [-0.52, -0.04], [-0.55, 0.12], [-0.53, 0.28]].map(([v, u]) => P(v, u))));
+  for (const side of [-1, 1]) {
+    // Legs: out from the shell's edge to a knee, then on to a pointed foot, bent so the front pairs sweep forward and
+    // the back pairs back. Thick at the hip, tapering to the point.
+    for (let i = 0; i < 4; i++) {
+      const L = D.legLen[i], th = D.ang[i] * Math.PI / 180, th2 = (D.ang[i] + D.bend[i]) * Math.PI / 180;
+      const [hv0, hu] = LEG_HIPS[i], hv = side * (hv0 - 0.04);
+      const ku = hu + Math.cos(th) * 0.46 * L, kv = hv + side * Math.sin(th) * 0.46 * L;
+      const fu = ku + Math.cos(th2) * 0.54 * L, fv = kv + side * Math.sin(th2) * 0.54 * L, t = D.legT / 2;
+      rod(hv, hu, kv, ku, t, t * 0.9); rod(kv, ku, fv, fu, t * 0.85, t * 0.15, 0.8);
+    }
+    // A claw: the arm from under the shell's front to the wrist, the palm, and two fingers with a gap between them.
+    const C = side === big ? D.big : D.small, wv = C.wrist[0] * side, wu = C.wrist[1];
+    const a = C.dir * Math.PI / 180, au = Math.cos(a), av = side * Math.sin(a), pv = side * au, pu = -Math.sin(a);   // the axis, and across it outward
+    const [sv, su] = C.shoulder || [0.3, 0.3], [ev, eu] = C.elbow || [C.wrist[0] + 0.06, (0.3 + wu) / 2];
+    rod(side * sv, su, side * ev, eu, D.armT / 2, D.armT / 2, 0);
+    rod(side * ev, eu, wv, wu, D.armT / 2, D.armT / 2, 0);
+    const [pcx, pcy] = P(wv + av * C.palmL / 2, wu + au * C.palmL / 2);
+    prims.push(prim.ell(pcx, pcy, C.palmL / 2 * S, C.palmW / 2 * S, Math.atan2(-au, av)));
+    for (const f of [-1, 1]) {
+      const b = a + f * (C.gap / 2) * Math.PI / 180, bu = Math.cos(b), bv = side * Math.sin(b);
+      const v0 = wv + av * C.palmL * 0.8 + f * pv * C.palmW * 0.26, u0 = wu + au * C.palmL * 0.8 + f * pu * C.palmW * 0.26;
+      rod(v0, u0, v0 + bv * C.finL, u0 + bu * C.finL, C.finR, C.finR * 0.3, C.finR * S > CELL_W * 0.3 ? 0.7 : 0);
+    }
+    // An eye on its stalk, standing up at the front corner (from above: a knob just out past the corner).
+    rod(side * 0.42, 0.33, side * 0.49, 0.45, 0.022, 0.022, 0);
+    const [bx, by] = P(side * 0.5, 0.48);
+    prims.push(prim.ell(bx, by, D.eyeR * S, D.eyeR * 1.1 * S));
+  }
+  return prims;
+}
+
+// The Web's garden spider (Spider.swift, SPECIES.araneus) at its size on a laptop (body length B about 130 pt),
+// standing at rest, its legs drawn as the Web draws them: every cell the leg runs through.
+function spiderOutline(cx, cy, B = 130) {
+  const pro = [0.18, 0.15], abd = [0.32, 0.29], legLen = [1.5, 1.38, 0.95, 1.3], hip = [34, 68, 106, 142], rest = [26, 60, 108, 152], reach = [0.86, 0.82, 0.74, 0.84];
+  const pu = pro[0] * B * 0.92, au = -abd[0] * B * 0.95, P = (v, u) => [cx + v, cy - u], prims = [];
+  prims.push(prim.ell(...P(0, pu), pro[1] * B, pro[0] * B), prim.ell(...P(0, au), abd[1] * B, abd[0] * B));
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const L = legLen[i] * B, hA = hip[i] * Math.PI / 180, rA = rest[i] * Math.PI / 180, R = reach[i] * L;
+    const hu = pu + Math.cos(hA) * pro[0] * B * 0.72, hv = side * Math.sin(hA) * pro[1] * B * 0.86;
+    const fu = hu + Math.cos(rA) * R, fv = hv + side * Math.sin(rA) * R;
+    const a = 0.46 * L, b = 0.56 * L, d = Math.hypot(fu - hu, fv - hv), base = Math.atan2(fv - hv, fu - hu);
+    const A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+    const k1 = [hu + Math.cos(base + A) * a, hv + Math.sin(base + A) * a], k2 = [hu + Math.cos(base - A) * a, hv + Math.sin(base - A) * a];
+    const [ku, kv] = side * k1[1] >= side * k2[1] ? k1 : k2;            // the knee further out on its own side
+    prims.push(prim.stroke(...P(hv, hu), ...P(kv, ku)), prim.stroke(...P(kv, ku), ...P(fv, fu)));
+  }
+  return prims;
+}
+
+// The Meadow's monarch (ButterflySpecies.monarch), wings open, at its size (span 22 cells of 13 pt).
+function butterflyOutline(cx, cy) {
+  const hs = 22 * 13 / 2, hh = hs * 2 * 0.6 / 2, prims = [];
+  const fore = [[0.03, 0.34], [0.30, 0.62], [0.62, 0.88], [0.92, 1.00], [1.00, 0.80], [0.92, 0.40], [0.74, 0.00], [0.40, -0.12], [0.03, -0.10]];
+  const hind = [[0.03, 0.06], [0.38, 0.06], [0.58, -0.12], [0.68, -0.36], [0.64, -0.62], [0.50, -0.86], [0.28, -0.98], [0.12, -0.88], [0.04, -0.56]];
+  for (const side of [-1, 1]) for (const w of [fore, hind]) prims.push(prim.poly(w.map(([x, y]) => [cx + side * x * hs, cy - y * hh])));
+  prims.push(prim.ell(cx, cy, 0.05 * hs, 0.62 * hh));
+  for (const side of [-1, 1]) prims.push(prim.stroke(cx + side * 0.02 * hs, cy - 0.5 * hh, cx + side * 0.2 * hs, cy - 1.05 * hh));
+  return prims;
+}
+
+const DESIGN_NAMES = [['real', 'real (ghost crab)'], ['legs', 'leg-led'], ['claws', 'claw-led']];
+// The comparison sheet: the three at 15 cm with the spider and the butterfly, then the three at 20 cm.
+function outlineSheet() {
+  const gap = 24, top = 70, row2 = 60;
+  const p1 = { cols: 34, rows: 21 }, p2 = { cols: 44, rows: 24 };
+  const w1 = p1.cols * CELL_W * DPR, h1 = p1.rows * CELL_H * DPR, w2 = p2.cols * CELL_W * DPR, h2 = p2.rows * CELL_H * DPR;
+  out.width = Math.round(Math.max(5 * (w1 + gap), 3 * (w2 + gap)) + 40); out.height = Math.round(top + h1 + gap + row2 + h2 + 30);
+  const ctx = out.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height);
+  const panel = (prims, px, py, p) => {
+    ctx.fillStyle = css([6, 6, 7]); ctx.fillRect(px, py, p.cols * CELL_W * DPR, p.rows * CELL_H * DPR);
+    drawOutline(ctx, outlineCells(prims, 0, 0), px / DPR, py / DPR);
+  };
+  const mid = p => [p.cols * CELL_W / 2, p.rows * CELL_H / 2];
+  const items = [...DESIGN_NAMES.map(([d, n]) => [n + ', 15 cm', ([x, y]) => crabOutline(d, 0.15, x, y + 0.2 * 0.15 * PT_PER_M)]),
+    ['the Web\'s spider (garden spider)', ([x, y]) => spiderOutline(x, y + 10)], ['the Meadow\'s butterfly (monarch)', ([x, y]) => butterflyOutline(x, y)]];
+  items.forEach(([name, make], i) => {
+    const px = 20 + i * (w1 + gap);
+    label(ctx, name, px, 26); panel(make(mid(p1)), px, top, p1);
+  });
+  DESIGN_NAMES.forEach(([d, n], i) => {
+    const px = 20 + i * (w2 + gap), py = top + h1 + gap + row2;
+    label(ctx, n + ', 20 cm', px, py - 40); panel(crabOutline(d, 0.2, mid(p2)[0], mid(p2)[1] + 0.2 * 0.2 * PT_PER_M), px, py, p2);
+  });
+  return { w: out.width, h: out.height };
+}
+// The three 15 cm outlines on a swash frame at true size: [design, column, row] for each.
+function outlineScene(t, list) {
+  const D = use(t); out.width = src.width; out.height = src.height;
+  const ctx = out.getContext('2d'); ctx.drawImage(src, 0, 0);
+  for (const [d, c, r, W = 0.15] of list) {
+    const cells = outlineCells(crabOutline(d, W, c * CELL_W, r * CELL_H), 0, 0);
+    for (const k of cells) { ctx.fillStyle = css(groundOf(D, k.c, k.r)); ctx.fillRect(k.c * CELL_W * DPR, k.r * CELL_H * DPR, CELL_W * DPR, CELL_H * DPR); }
+    drawOutline(ctx, cells, 0, 0);
+  }
+  return { w: out.width, h: out.height };
+}
+window.crabStills = { init, advance, sheet, scene, plain, save, sandMap, crabCells, crab, outlineSheet, outlineScene, COLS, ROWS, CELL_W, CELL_H };
 </script>
 </body>
 </html>
