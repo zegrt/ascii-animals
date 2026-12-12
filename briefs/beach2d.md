@@ -35,12 +35,18 @@ strokes on dim tiles; no blur). The spec is still `docs/plans/2026-12-12-crab-fu
    - Turns: the same.
    - Burst: the legs stay close to the body and cycle fast; no long streaks.
    - Threat: the claws rise as claws (tiles with edge glyphs) all the way up.
+   - **Not linear** (correction 2026-12-12, the director: "also like movement felt linera"): the body never glides at
+     a constant speed or turns at a constant rate. Its speed surges with each step group and dips between; starts
+     build over a step or two and stops settle with a small lean past and back; turns ease in and out; the path
+     bends a little instead of running on a ruler line. Keep the script's beats and timings.
 5. **Clip** `clips/crab-body-v3.mp4`, same script and seed, encoded as v2. **Stills** `stills/crab-body-v3-headings.png`,
    `crab-body-v3-poses.png`, and `stills/crab-walk-strips.png`: 12 frames in a row from 3.0 s, v2 above v3, and the
    same for the burst from 23.0 s.
 
 ## Checks
 - Leg cells that change while their foot is planted, per second in the walk: v2 against v3.
+- Body speed and turn rate over the walk and the turns, as a small plot, v2 against v3: v3 should pulse with the
+  steps and ease at starts, stops and turns.
 - Every crab cell is a tile, a bare glyph, a leg cell, an eye or empty (`cellKinds`): 0 other.
 - A clip frame against the page's frame at 2x: they match.
 - Frame time at 2560 x 1440.
