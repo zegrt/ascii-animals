@@ -477,7 +477,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Also queued, the director: "also like peorper small critter behiaviors and life motion of a vrab" (2026-12-12):
     quick darts and sudden stops, eye stalks flicking and swivelling, mouthparts and claws picking and wiping, legs
     shifting weight at rest, sideways scuttles of a few steps, never the same twice. Then "like its skitishness type things":
-    skittishness is the core, startling at small things (a wave's sound, a sparkle, the pointer), freezing, darting
+    skittishness is the core, startling at small things (a wave arriving, a sparkle, the pointer), freezing, darting
     off, peeking back.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
