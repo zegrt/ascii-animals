@@ -458,6 +458,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach2c, the crab drawn sharp, the spiders' way (`briefs/beach2c.md`): building (the same builder thread, fresh
     context). Painter only: tiles inside, bare glyphs at edges, legs as stroke glyphs on dim tiles, no blur, a sharp
     clip v2.
+    Built: beach-sketch @ d17bb49 (done with concerns, `reports/beach2c.md`, clip `clips/crab-body-v2.mp4` at
+    5.2 Mbit/s, stills v2 and `crab-sharp-compare.png`): 0 cells other than tile, bare glyph, leg or eye over the
+    clip; clip frames match the page's; 2.6 ms walking at 2560 x 1440. Jumps now 381 a second walking at 60 fps
+    (every cell changes whole), kept by the brief. Manager's check: sharp in the clip; the outline softer than A4; the
+    legs thin strokes; the shell still a solid tile block; flat legs read as broken rows of `- _ ¯`; tucked claws still
+    don't show. Shown to the director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
