@@ -1,6 +1,6 @@
 # The beach crab: fundamentals
 
-Status: draft for the director, 2026-12-12. Written after the step back on beach2 (the director: "takestep back and
+Status: approved by the director ("ok", 2026-12-12). Written after the step back on beach2 (the director: "takestep back and
 think more about the result and the proicess", then "ok" to reference first and fundamentals on one page). Decided
 before anything more is drawn; the builder works from this page, and the manager checks every result against it
 before the director sees it.
@@ -32,7 +32,7 @@ crab first.
 
 ## Decisions
 
-Each has the manager's recommendation; the director's word replaces it.
+The director said "ok" to all of them as written (2026-12-12).
 
 1. **Size: 15 cm shell** (decided). About 10 cells by 5 rows, about 28 cells across with the legs.
 2. **How many:** 1 to 3 on a laptop, scaled by beach width, with a cap. Recommendation: 2 on the laptop.

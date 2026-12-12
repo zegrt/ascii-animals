@@ -440,7 +440,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the result and the proicess", then "ok" to the manager's step back: reference first, then the crab's
     fundamentals on one page, one body like the spiders at any heading, judged in a clip from the first showing.
     Reference board (photos, kept local) and `docs/plans/2026-12-12-crab-fundamentals.md`: shown to the director.
-    Nothing building.
+    The director: "ok" to the page as written (claws tucked by default, the claw-led shape as the threat stance, two
+    crabs on a laptop, quieter, any heading, one body, judged in a clip).
+  - beach2b, the crab as one body in motion (`briefs/beach2b.md`): building (the same builder thread, fresh
+    context). One scripted clip at true size: walk, every heading, burst and freeze, threat stance, settle.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
