@@ -507,6 +507,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction 2026-12-12 (the director: "aslo think bloat and pref also from the foundation onwards"): page section 8,
     lean budgets (+1 ms, mind 0.2 ms CPU, cheaper at rest, no per-frame allocation, 32 x 32 read-back, mind about
     weaver-sized, tests in their own file, old paths removed, portable); brief item 8; sent to the builder as a steer.
+    Then "nopt fixing briokens hit after everything is done" and "doesnt mean we compromise on visuals and fidelity and
+    life": lean never costs what you see; a budget that can only be met by a visible cut is reported missed, not met
+    by cutting. Page section 8 updated; sent as a steer.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
