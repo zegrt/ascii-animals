@@ -464,6 +464,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (every cell changes whole), kept by the brief. Manager's check: sharp in the clip; the outline softer than A4; the
     legs thin strokes; the shell still a solid tile block; flat legs read as broken rows of `- _ ¯`; tucked claws still
     don't show. Shown to the director.
+    The director: "mm nice good direction, ofc refinement in the behavior and life and a a poilish pass on the
+    underlying elemtns and the visuals", "dbblchk then ok", "also motion needs work". Plan: polish the parts and
+    motion first (beach2d), then behaviour and life (part B) in its own round.
+  - beach2d, polish the crab's parts and its motion (`briefs/beach2d.md`): building (the same builder thread, fresh
+    context). Shell carved across the ramp, legs as stable strokes, tucked claws visible, legs hold still between
+    steps, no burst streaks, claws rise as claws. Clip v3 and walk/burst strips.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
