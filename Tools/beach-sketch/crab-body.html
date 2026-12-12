@@ -18,7 +18,9 @@
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-   One ghost crab as one body, on the approved swash test (beach2b), drawn sharp the spiders' way (beach2c).
+   One ghost crab as one body, on the approved swash test (beach2b), drawn sharp the spiders' way (beach2c), its parts
+   and motion polished (beach2d: the shell carved across the ramp, legs as stable strokes, tucked claws as two lumps,
+   claws that rise as claws, and movement that surges, eases and bends instead of gliding).
    Spec: docs/plans/2026-12-12-crab-fundamentals.md.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body object that the sim moves and the
@@ -30,10 +32,11 @@
    The painter draws it as the Web's spiders are drawn (Sources/OceanKit/Web/WebPainter.swift, drawSpider), at
    whatever angle the body is, every frame, with no motion blur. Every cell is one of three things:
    - a solid lit tile with a dark glyph carved into it, where the body (shell, arms, claws, stalks) covers most of
-     the cell; carved as dark as part A4;
+     the cell; carved as dark as part A4, the shell across the whole ramp : ; t % S X 8 #;
    - a bare pale glyph with no tile where the body covers part of it (: ; for more, . ' , for less);
-   - a leg: a pale stroke glyph that follows the segment (/ \ | - _ ¯) on a dim tile, one cell wide (the spiders'
-     legLevel and legBlock); darker at the knee, the tip on the glyph alone;
+   - a leg: a pale stroke glyph on a dim tile, one cell wide (the spiders' legLevel and legBlock), each segment a
+     stable line of cells from joint to joint with the one glyph its angle gives (- / \ |); darker at the knee, the
+     tip on the glyph alone;
    and each eye is one whole cell, a dark bead on its pale stalk.
 
    True size: a 15 cm shell at the 2 m camera (900 pt per metre): the shell about 10 cells by 5 rows, about 27 cells
@@ -44,13 +47,14 @@
    ?warm as the swash test; ?ui=0 hides the slider; ?hold=0 turns off the cells' hysteresis (see paint). The scripted clip loops (36 s).
 
    For the clip and the stills (served over http beside swash-test.html, with a server that saves POST /frame):
-     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v2', 2160)
+     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v3', 2160)
      stills: crab-body.html?freeze=1&dpr=2&ui=0, then await crabClip.stills()
    Checks, from a fresh load at ?freeze=1&dpr=1&ui=0, in parts so each call stays short:
      crabClip.measureCrab(60, 6), then (60, 16), (60, 4), (60, 10): walk, turns, burst and freeze, threat and settle
      (the crab's cells only: jumps as the swash test counts them, and blinks, a cell stepping and straight back);
      the same at 30 fps; crabClip.measure(60, 6) for the whole screen; crabClip.bench(300) at ?screen=2560x1440&dpr=2.
      crabClip.cellKinds(36): every crab cell of every frame is a tile, a bare glyph, a leg, an eye or empty.
+     crabClip.plantedLegs(1, 5, 60): planted legs' cell changes in the walk; crabClip.trace(): speed and turn rate.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 const Q = new URLSearchParams(location.search);
@@ -74,21 +78,22 @@ const LEG = {
 // the director's A3 claw-led outline: held out wide of the eyes and forward, open, pincers turned inward.
 const CLAW = {
   tuck: {
-    big: { shoulder: [0.32, 0.25], elbow: [0.44, 0.33], wrist: [0.42, 0.47], dir: -86, palmL: 0.34, palmW: 0.23, finL: 0.24, finR: 0.055, gap: 4 },
-    small: { shoulder: [0.32, 0.25], elbow: [0.41, 0.32], wrist: [0.37, 0.44], dir: -82, palmL: 0.21, palmW: 0.15, finL: 0.15, finR: 0.04, gap: 4 },
+    big: { shoulder: [0.32, 0.25], elbow: [0.44, 0.36], wrist: [0.40, 0.59], dir: -90, palmL: 0.40, palmW: 0.35, finL: 0.12, finR: 0.06, gap: 4 },
+    small: { shoulder: [0.32, 0.25], elbow: [0.41, 0.34], wrist: [0.39, 0.56], dir: -90, palmL: 0.27, palmW: 0.24, finL: 0.08, finR: 0.045, gap: 4 },
   },
   threat: {
-    big: { shoulder: [0.42, 0.24], elbow: [0.78, 0.48], wrist: [0.64, 0.64], dir: -38, palmL: 0.38, palmW: 0.31, finL: 0.34, finR: 0.075, gap: 44 },
-    small: { shoulder: [0.42, 0.24], elbow: [0.74, 0.46], wrist: [0.60, 0.60], dir: -32, palmL: 0.25, palmW: 0.2, finL: 0.24, finR: 0.052, gap: 34 },
+    big: { shoulder: [0.42, 0.24], elbow: [0.78, 0.48], wrist: [0.64, 0.64], dir: -38, palmL: 0.42, palmW: 0.38, finL: 0.36, finR: 0.095, gap: 44 },
+    small: { shoulder: [0.42, 0.24], elbow: [0.74, 0.46], wrist: [0.60, 0.60], dir: -32, palmL: 0.29, palmW: 0.26, finL: 0.26, finR: 0.075, gap: 34 },
   },
 };
-const ARM_R = 0.05, BIG_SIDE = 1;
+const ARM_R = 0.068, BIG_SIDE = 1;
+const LEG_FAR = 0.5;                                // a planted foot this far (× L) from its rest spot steps at once
 
 class Crab {
   constructor(x, y, h) {
-    Object.assign(this, { x, y, h, hv: 0, vx: 0, vy: 0, dx: 0, dy: 0, t: 0, still: 0,
-      stand: 0.45, rise: 0, riseV: 0, claw: 0, clawV: 0, pitch: 0, bob: 0, gait: 0, swing: 0, phase: 0.5,
-      frozen: false, skid: false, eyeUp: [1, 1], look: [0, 0] });
+    Object.assign(this, { x, y, h, hv: 0, ha: 0, vx: 0, vy: 0, ax: 0, ay: 0, dx: 0, dy: 0, lx: 0, ly: 0, lvx: 0, lvy: 0,
+      t: 0, still: 0, speed: 0, surge: 1, stand: 0.45, rise: 0, riseV: 0, claw: 0, clawV: 0, pitch: 0, bob: 0, swing: 0,
+      phase: 0.5, frozen: false, skid: false, eyeUp: [1, 1], look: [0, 0] });
     this.legs = [];
     for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
       this.legs.push({ side, i, L: LEG.L[i] * W, group: (i + (side > 0 ? 1 : 0)) % 2,
@@ -102,38 +107,60 @@ class Crab {
   hipLocal(n) { const l = this.legs[n]; return [this.fore(LEG.hu[l.i] * W), l.side * LEG.hv[l.i] * W]; }
   restLocal(n) {
     const l = this.legs[n], [hu, hv] = this.hipLocal(n);
-    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise);
+    // Running, the legs fold in close to the body.
+    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * smooth(0.5, 1.4, this.speed));
     // In the threat stance the back legs brace further back and the front ones splay forward.
     const A = (LEG.rest[l.i] + this.rise * [-8, -4, 6, 12][l.i]) * DEG;
     return [hu + Math.cos(A) * reach, hv + l.side * Math.sin(A) * reach];
   }
   restWorld(n) { const [u, v] = this.restLocal(n); return this.toWorld(u, v); }
   place(x, y, h) {
-    Object.assign(this, { x, y, h, hv: 0, vx: 0, vy: 0 });
+    Object.assign(this, { x, y, h, hv: 0, ha: 0, vx: 0, vy: 0, ax: 0, ay: 0 });
     this.legs.forEach((l, n) => { const [fx, fy] = this.restWorld(n); Object.assign(l, { fx, fy, planted: true, t: 1, lift: 0 }); });
   }
-  // Turn toward a heading on a spring: it swings into the turn and settles (the spiders' steer).
+  // Turn toward a heading on a spring: it swings into the turn and settles (the spiders' steer). The spring's pull
+  // reaches the body through a short lag, so a turn eases in instead of starting at full swing.
   steer(target, dt, k) {
-    const c = 2 * Math.sqrt(k) * 0.92;
-    this.hv = clamp(this.hv + (k * angleDiff(this.h, target) - c * this.hv) * dt, -6, 6);
-    this.h = ((this.h + this.hv * dt) % TAU + TAU) % TAU;
+    const c = 2 * Math.sqrt(k) * 0.92, want = k * angleDiff(this.h, target) - c * this.hv;
+    this.ha += (want - this.ha) * (1 - Math.exp(-dt / 0.07));
+    this.hv = clamp(this.hv + this.ha * dt, -6, 6);
+    this.h = ((this.h + this.hv * (1 + 0.6 * (this.surge - 1)) * dt) % TAU + TAU) % TAU;   // turns pulse too, a little less
   }
   update(dt, cmd) {
     this.t += dt;
     const wasFrozen = this.frozen;
     this.frozen = !!cmd.freeze; this.skid = !!cmd.skid;
-    // Heading and speed. Speed comes in body terms (sideways, forward) and eases toward the command at the
-    // command's acceleration: a walk eases in over about a third of a second, a burst over a few frames.
+    // Heading and speed. Speed comes in body terms (sideways, forward). Nothing moves at a constant rate:
+    // - the push toward the command builds and fades through a short lag (at most the command's acceleration),
+    //   so a start builds over a step or two and a stop settles (a burst's lag is a few frames);
+    // - the way it walks bends a little, a slow wander off the line it faces (the heading stays as commanded);
+    // - the body surges with each step group's push and dips between (surge, set in stepLegs, mean 1).
     if (!this.frozen) {
       this.steer(cmd.heading, dt, cmd.turnK || 55);
-      const [fx, fy] = this.fwd, rx = -fy, ry = fx;
-      const tvx = fx * (cmd.fwd || 0) + rx * (cmd.side || 0), tvy = fy * (cmd.fwd || 0) + ry * (cmd.side || 0);
-      let ex = tvx - this.vx, ey = tvy - this.vy; const e = Math.hypot(ex, ey), m = (cmd.acc || 1.2) * dt;
-      if (e > m) { ex *= m / e; ey *= m / e; }
-      this.vx += ex; this.vy += ey;
-    } else { this.vx = this.vy = 0; this.hv = 0; }
-    this.x += this.vx * dt; this.y += this.vy * dt;
-    const speed = Math.hypot(this.vx, this.vy);
+      const side = cmd.side || 0, fw = cmd.fwd || 0, acc = cmd.acc || 1.2;
+      // (The wander is for walking; a run goes nearly straight.)
+      const wan = (0.2 * Math.sin(this.t * 1.9 + 0.7) + 0.09 * Math.sin(this.t * 4.3 + 2.1)) * (1 - 0.85 * smooth(0.4, 1.2, Math.hypot(side, fw)));
+      const h = this.h + (Math.abs(fw) < Math.abs(side) ? wan : 0);
+      const fx = Math.cos(h), fy = Math.sin(h), rx = -fy, ry = fx;
+      const tvx = fx * fw + rx * side, tvy = fy * fw + ry * side;
+      const gain = 4 + 3 * acc;
+      let wx = (tvx - this.vx) * gain, wy = (tvy - this.vy) * gain; const wm = Math.hypot(wx, wy);
+      if (wm > acc) { wx *= acc / wm; wy *= acc / wm; }
+      const k = 1 - Math.exp(-dt / (0.08 / Math.sqrt(acc)));
+      this.ax += (wx - this.ax) * k; this.ay += (wy - this.ay) * k;
+      this.vx += this.ax * dt; this.vy += this.ay * dt;
+    } else { this.vx = this.vy = 0; this.hv = 0; this.ha = 0; this.ax = this.ay = 0; }
+    this.x += this.vx * this.surge * dt; this.y += this.vy * this.surge * dt;
+    const speed = this.speed = Math.hypot(this.vx, this.vy);
+    // Weight: the body leans against its acceleration on a loose spring, so a stop carries it a little past and
+    // back, and a start sits it back for a moment.
+    if (!this.frozen) {
+      const cap = 0.1 * W, g = 0.009;
+      let tx = -this.ax * g, ty = -this.ay * g; const tm = Math.hypot(tx, ty); if (tm > cap) { tx *= cap / tm; ty *= cap / tm; }
+      const w = 13, z = 0.42;
+      this.lvx += (w * w * (tx - this.lx) - 2 * z * w * this.lvx) * dt; this.lvy += (w * w * (ty - this.ly) - 2 * z * w * this.lvy) * dt;
+      this.lx += this.lvx * dt; this.ly += this.lvy * dt;
+    }
     // Height, rise and claws on springs (critically damped; the claws a little quicker than the body).
     const spring = (key, vkey, target, w) => { const a = w * w * (target - this[key]) - 2 * w * this[vkey]; this[vkey] += a * dt; this[key] += this[vkey] * dt; };
     if (!this.frozen) {
@@ -149,9 +176,8 @@ class Crab {
       this.look[s] += (looks[s] - this.look[s]) * (1 - Math.exp(-dt / 0.07));
     }
     this.stepLegs(dt, speed, wasFrozen);
-    // The gait's bob: a small rise and fall with each pair of steps.
-    if (!this.frozen) this.gait += speed * dt / 0.09;
-    this.bob = this.frozen ? this.bob : 0.5 - 0.5 * Math.cos(TAU * this.gait) * smooth(0.02, 0.15, speed);
+    // The gait's bob: a small rise and fall with each step, in time with the surge.
+    this.bob = this.frozen ? this.bob : 0.5 - 0.5 * Math.cos(2 * TAU * this.phase) * smooth(0.02, 0.15, speed);
     // Weight shift toward the feet on the ground: the body sways in time with the gait (the spiders' lean).
     if (!this.frozen) {
       let px = 0, py = 0, n = 0;
@@ -173,13 +199,23 @@ class Crab {
     // legs fold and push.
     const sweep = speed + turning * 0.18;
     const gaitOn = sweep > 0.03 && !this.frozen && !this.skid;
+    // The surge: the body speeds up while a group pushes and slows as the next group takes over (a step is half a
+    // gait cycle, from one group's lift to the other's). Its mean is 1, so the script's distances and timings hold.
+    // Strong at a walk, lighter in a run.
+    const surgeA = gaitOn ? 0.45 * smooth(0.02, 0.1, sweep) * (1 - 0.5 * smooth(0.6, 1.4, speed)) : 0;
+    this.surgeA = (this.surgeA || 0) + (surgeA - (this.surgeA || 0)) * (1 - Math.exp(-dt / 0.15));
+    this.surge = 1 - this.surgeA * Math.cos(2 * TAU * this.phase);
     if (gaitOn) {
       const T = clamp(0.9 * 0.13 / sweep, 0.07, 0.42), before = this.phase;
       this.phase = before + dt / T;
       // Feet in the air keep up with the clock (it quickens as the crab speeds up) and keep aiming at where they'll land.
       const aim = (l, n, lead) => {
         const [rx, ry] = this.restWorld(n), ang = this.hv * lead, c = Math.cos(ang), s = Math.sin(ang), ox = rx - this.x, oy = ry - this.y;
-        return [this.x + this.vx * lead + ox * c - oy * s, this.y + this.vy * lead + ox * s + oy * c];
+        // How far ahead of its rest spot a foot lands: what the body covers meanwhile, at most a third of the leg
+        // (in a run the legs stay close to the body).
+        let ax = this.vx * lead, ay = this.vy * lead; const am = Math.hypot(ax, ay), cap = 0.33 * l.L;
+        if (am > cap) { ax *= cap / am; ay *= cap / am; }
+        return [this.x + ax + ox * c - oy * s, this.y + ay + ox * s + oy * c];
       };
       this.legs.forEach((l, n) => {
         if (l.planted || l.tidy) return;
@@ -196,6 +232,16 @@ class Crab {
           Object.assign(l, { sx: l.fx, sy: l.fy, tx, ty, t: 0, planted: false, dur: T / 2, tidy: false });
         });
       }
+      // A foot left far behind (half a leg from its rest spot; a third of one in a run) steps at once, out of turn, so
+      // the legs stay close to the body and cycle fast instead of trailing.
+      this.legs.forEach((l, n) => {
+        if (!l.planted) return;
+        const [rx, ry] = this.restWorld(n);
+        if (Math.hypot(l.fx - rx, l.fy - ry) < lerp(LEG_FAR, 0.3, smooth(0.5, 1.2, speed)) * l.L) return;
+        const [tx, ty] = aim(l, n, 0.75 * T);
+        Object.assign(l, { sx: l.fx, sy: l.fy, tx, ty, t: 0, planted: false, dur: Math.min(T / 2, 0.06), tidy: false });
+        this.farSteps = (this.farSteps || 0) + 1;
+      });
     } else {
       this.phase = this.swing * 0.5 + 0.5 - 1e-6;          // the next gait starts with the other group's step, at once
       // At rest: tidy a foot that is out of place, one group at a time.
@@ -229,10 +275,10 @@ class Crab {
 // Every shape has the same fields from frame to frame, so two frames can be blended (motion blur).
 const LIGHT = [-0.6, -0.8];                         // towards the light: top left
 function geometry(C) {
-  const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx, by = C.y + C.dy;
+  const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx + C.lx, by = C.y + C.dy + C.ly;
   const scale = 1 + 0.012 * C.bob + 0.04 * C.rise;  // nearer the camera when it rises
   const P = (u, v) => [bx + (u * c - v * s) * scale, by + (u * s + v * c) * scale];
-  const prims = [];                                 // bottom to top
+  const prims = [], legs = [];                      // bottom to top; the legs' joints for the leg painter
   const rod = (part, a, b, ra, rb, j1, j2, tone = 1) => prims.push({ k: 1, part, ax: a[0], ay: a[1], bx: b[0], by: b[1], ra, rb, jx: j1[0], jy: j1[1], kx: j2[0], ky: j2[1], tone });
   // Legs: hip under the shell's edge, knee, foot. The knee bends mostly upward (from above the leg looks nearly
   // straight, a gentle arc), so only part of the bend shows in plane, away from the body.
@@ -248,6 +294,7 @@ function geometry(C) {
     // bundles of arcs). Never "whichever is further out", which flips a leg to its mirror bend from one frame to the next.
     const want = l.i < 2 ? 1 : -1, fwdOf = k => ((k[0] - (hip[0] + fx) / 2) * c + (k[1] - (hip[1] + fy) / 2) * s) * want;
     const knee = fwdOf(k1) >= fwdOf(k2) ? k1 : k2;
+    legs.push({ n, hip, knee, foot: [fx, fy] });
     rod('leg', hip, knee, 0.056 * W, 0.046 * W, hip, knee, 1);
     rod('leg', knee, [fx, fy], 0.048 * W, 0.007 * W, knee, knee, 0.92);   // the lower leg a shade under, as the spiders'
   });
@@ -292,20 +339,20 @@ function geometry(C) {
   if (C.claw > 0.5) prims.push(...eyes, ...small, ...big); else prims.push(...small, ...big, ...eyes);
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
-  return { prims, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale } };
+  return { prims, legs, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale } };
 }
 
 // ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
 // Rounded parts lit from the top left as the family's are (WebPainter.lit): across is 0 on the ridge, 1 at the edge.
 function lit(nx, ny, across) { return clamp(0.58 - across * across * 0.42 + (nx * LIGHT[0] + ny * LIGHT[1]) * across * 0.26, 0, 1); }
-const TONE = { shell: 0.61, leg: 0.6, arm: 0.53, palm: 0.59, finger: 0.57, stalk: 0.53 };   // × 255 at ?crab=1: the shell's highlight the brightest
+const TONE = { shell: 0.61, leg: 0.6, arm: 0.53, palm: 0.62, finger: 0.57, stalk: 0.53 };   // × 255 at ?crab=1: the shell's highlight the brightest
 // Returns how a sample point looks, or null: [level 0..1, -, carve 0..1, -, -, accent, edge weight, shape index]
 const HIT = new Float64Array(8);
 // Edges are soft over about one sample's spacing (HIT[6], 0..1), so how much of a cell the body covers changes
 // smoothly as it moves; the cell itself is still drawn as one of three sharp things (see paint).
 let EDGE = 0.005;                                    // metres, set at start from the sample spacing
 const soft = dist => clamp(dist / EDGE + 0.5, 0, 1);  // dist: how far inside the edge
-const carveOf = sh => clamp((0.6 - sh) / 0.45, 0, 1) * 0.8;
+const carveOf = sh => clamp((0.6 - sh) / 0.45, 0, 1) * 3.2;   // in ramp steps: : ; t % for arms, claws, stalks
 // list: the shapes that may reach this cell (indices, bottom to top), n of them; from: where to start, going down.
 function hitAt(G, x, y, list, from) {
   const P = G.prims;
@@ -321,7 +368,7 @@ function hitAt(G, x, y, list, from) {
       const across = Math.min(1, d / r), sh = lit(ox / (d || 1), oy / (d || 1), across);
       const joint = 1 - smooth(0.025 * W, 0.045 * W, Math.min(Math.hypot(x - q.jx, y - q.jy), Math.hypot(x - q.kx, y - q.ky)));
       HIT[0] = TONE[q.part] * q.tone * (0.62 + 0.38 * sh / 0.58) * (1 - 0.2 * joint);
-      HIT[2] = Math.max(carveOf(sh), 0.6 * joint); HIT[5] = -1;
+      HIT[2] = Math.max(carveOf(sh), 2.4 * joint); HIT[5] = -1;
       return HIT;
     }
     if (q.k === 2) {                                     // an ellipse: palm, stalk
@@ -331,7 +378,9 @@ function hitAt(G, x, y, list, from) {
       HIT[6] = w;
       const across = Math.min(1, Math.sqrt(e)), nx = eu * q.ux - ev * q.uy, ny = eu * q.uy + ev * q.ux, nl = Math.hypot(nx, ny) || 1;
       const sh = lit(nx / nl, ny / nl, across);
-      HIT[0] = TONE[q.part] * q.tone * (0.5 + 0.5 * sh / 0.6); HIT[2] = carveOf(sh);
+      HIT[0] = TONE[q.part] * q.tone * (0.5 + 0.5 * sh / 0.6);
+      // A palm's rim is carved darker, so a claw reads as its own lump against the shell it lies on.
+      HIT[2] = q.part === 'palm' ? 0.6 * carveOf(sh) + 2.4 * smooth(0.6, 0.92, across) : carveOf(sh);
       HIT[5] = q.acc >= 0 && e < 0.07 ? q.acc : -1;       // the big claw's accent, a spot in the middle of the palm
       return HIT;
     }
@@ -345,12 +394,16 @@ function hitAt(G, x, y, list, from) {
       const nv = rho0 > 1 ? nv0 / rho0 : nv0, rho = Math.min(rho0, 1);
       const nx = nu * q.fx - nv * q.fy, ny = nu * q.fy + nv * q.fx, nl = Math.hypot(nx, ny) || 1;
       let sh = lit(nx / nl, ny / nl, rho) * (nu < -0.55 ? 0.9 : 1) + 0.05 * q.rise;
-      // A faint groove bowing across the back; the rim a touch lighter.
-      const groove = 1 - smooth(0.05, 0.12, Math.abs(nu - (-0.3 + 0.22 * nv * nv)));
-      const rim = smooth(0.84, 0.95, rho);
+      // A faint groove bowing across the back, carved as a darker band; the rim a touch lighter.
+      const groove = 1 - smooth(0.07, 0.16, Math.abs(nu - (-0.18 + 0.25 * nv * nv)));
+      const rim = smooth(0.72, 0.93, rho);
       let tone = TONE.shell * (0.46 + 0.54 * clamp((sh - 0.14) / 0.48, 0, 1));
-      tone *= (1 - 0.16 * groove) * (1 + 0.1 * rim);
-      HIT[0] = tone; HIT[2] = clamp((0.58 - sh) / 0.4, 0, 1) * 0.7 + 0.45 * groove;
+      tone *= (1 - 0.18 * groove) * (1 + 0.1 * rim);
+      // The carve follows the dome's light across the whole ramp (: ; t % S X 8 #): : on the highlight at the top
+      // left, deepening toward the back right; the groove two steps darker; the rim a step lighter.
+      // The dome's slope toward the light, -1 (back right) to 1 (top left), at full strength out at the rim.
+      const toL = (nx * LIGHT[0] + ny * LIGHT[1]) / nl * rho;
+      HIT[0] = tone; HIT[2] = 1.6 - 2.4 * toL + 2.0 * rho * rho + 2.8 * groove - 1.4 * rim;
       HIT[5] = Math.hypot(nu + 0.42, nv + 0.48) < 0.1 ? 0 : -1;   // an orange spot on the back left of the shell
       return HIT;
     }
@@ -358,53 +411,60 @@ function hitAt(G, x, y, list, from) {
   return null;
 }
 
-// ─── The legs: strokes, one cell wide, as the Web's (WebStrokes.add, strokeGlyph) ──────────────────────────────
-// Each segment walks its long axis a cell at a time; a cell keeps the segment's direction and where the line runs
-// in it (0 top). Where two segments share a cell the stronger one runs on through.
-const LEGC = new Map();
-let legLine = 0;
-function legSegment(ax, ay, bx, by, level, tip) {
-  const cw = CW / PT, ch = CHh / PT;
-  const gx0 = (ax - VIEW.x) / cw, gy0 = (ay - VIEW.y) / ch, dx = (bx - VIEW.x) / cw - gx0, dy = (by - VIEW.y) / ch - gy0, len = Math.hypot(dx, dy);
-  if (!(len >= 1e-4)) return;
-  const id = ++legLine, phi = Math.atan2(dy, dx), pc2 = Math.cos(2 * phi), ps2 = Math.sin(2 * phi);
-  let last = -1, lastT = -1, any = false;
-  const plot = (cd, rd, v, a, t) => {
-    if (cd < 0 || rd < 0 || cd >= COLS || rd >= ROWS) return;
-    const i = rd * COLS + cd;
-    let s = LEGC.get(i);
-    if (!s) { s = { cov: 0, c2: 0, s2: 0, v: 0, count: 0, last: 0, a: 0, dc: 0, ds: 0, dv: 0, tip: false }; LEGC.set(i, s); }
-    s.cov += 1; s.c2 += pc2; s.s2 += ps2; s.v += v;
-    if (s.last !== id) { s.last = id; s.count++; }
-    if (a > s.a) { s.a = a; s.dc = pc2; s.ds = ps2; s.dv = v; }
-    if (t > lastT) { lastT = t; last = i; }
-  };
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    const lo = Math.min(gx0, gx0 + dx), hi = Math.max(gx0, gx0 + dx);
-    for (let c = Math.max(Math.ceil(lo - 0.5), 0); c + 0.5 < hi && c < COLS; c++) {
-      const gy = gy0 + dy * (c + 0.5 - gx0) / dx, fy = Math.floor(gy);
-      plot(c, fy, gy - fy, level, (c + 0.5 - gx0) / dx); any = true;
-    }
-  } else {
-    const lo = Math.min(gy0, gy0 + dy), hi = Math.max(gy0, gy0 + dy);
-    for (let r = Math.max(Math.ceil(lo - 0.5), 0); r + 0.5 < hi && r < ROWS; r++) {
-      const gx = gx0 + dx * (r + 0.5 - gy0) / dy;
-      plot(Math.floor(gx), r, 0.5, level, (r + 0.5 - gy0) / dy); any = true;
-    }
-  }
-  if (!any) { const gy = gy0 + dy / 2; plot(Math.floor(gx0 + dx / 2), Math.floor(gy), gy - Math.floor(gy), level * Math.min(1, len * 1.5), 1); }
-  if (tip && last >= 0) LEGC.get(last).tip = true;   // the foot's cell: the glyph alone, no tile
+// ─── The legs: strokes one cell wide on dim tiles, as the Web's, drawn as stable lines (beach2d) ────────────────
+// Each joint (hip, knee, foot) sits in one cell, and keeps that cell until it is clearly in the next one (a fifth of
+// a cell past the edge), so a planted foot's cell never moves and the bob doesn't flip a joint back and forth.
+// Each segment is the straight line of cells from joint to joint, one cell per column or row along its longer
+// axis (the cells depend only on the two joints' cells), and every cell of it has the one glyph its angle gives:
+// flat is all -, steep all |, between / or \. So a planted leg's cells hold still and change only when a joint
+// moves to another cell.
+const JOINT_HOLD = 0.2;
+const JC = new Map();                                 // `${leg}:${joint}` → [col, row], last frame's cell
+const SEGG = new Map();                               // `${leg}:${segment}` → last frame's glyph
+function jointCell(key, x, y) {
+  const gx = (x - VIEW.x) / (CW / PT), gy = (y - VIEW.y) / (CHh / PT), was = JC.get(key);
+  if (was && Math.abs(gx - was[0] - 0.5) < 0.5 + JOINT_HOLD && Math.abs(gy - was[1] - 0.5) < 0.5 + JOINT_HOLD) return was;
+  const cell = [Math.floor(gx), Math.floor(gy)]; JC.set(key, cell); return cell;
 }
-// The glyph for a direction (cos 2φ, sin 2φ; screen axes, y down) and where the line runs in the cell (lineGlyph).
-function lineGlyph(nc, ns, m) {
-  const phi = 0.5 * Math.atan2(ns, nc), a = Math.abs(phi);
-  if (a < 0.5) return m < 0.3 ? '¯' : m > 0.7 ? '_' : '-';
+// The glyph for a segment's angle on screen (φ from the x axis, y down), the spiders' lineGlyph without the
+// _ and ¯ placements: a flat segment is all -. Near a boundary it keeps last frame's glyph.
+function angleGlyph(phi, was) {
+  const a = Math.abs(phi), bands = { '-': [0, 0.5], '|': [1.12, 2], '\\': [0.5, 1.12], '/': [0.5, 1.12] };
+  if (was && bands[was]) {
+    const [lo, hi] = bands[was], m = 0.1;
+    if (a >= lo - m && a <= hi + m && (was === '-' || was === '|' || (was === '\\') === (phi > 0))) return was;
+  }
+  if (a < 0.5) return '-';
   if (a > 1.12) return '|';
   return phi > 0 ? '\\' : '/';
 }
-function legGlyph(s) {
-  if (s.count >= 2) return lineGlyph(s.dc, s.ds, s.dv);
-  return lineGlyph(s.c2 / s.cov, s.s2 / s.cov, s.v / s.cov);
+// The cells from cell a to cell b (both included), one per step along the longer axis.
+function cellLine(a, b, out) {
+  const dc = b[0] - a[0], dr = b[1] - a[1], n = Math.max(Math.abs(dc), Math.abs(dr));
+  for (let k = 0; k <= n; k++) out.push([a[0] + (n ? Math.round(dc * k / n) : 0), a[1] + (n ? Math.round(dr * k / n) : 0)]);
+  return out;
+}
+const LEGC = new Map();                               // cell → { glyph, level, knee, tip, leg }
+function legCells(G) {
+  LEGC.clear();
+  const put = (c, r, v) => { if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return; const i = r * COLS + c; if (!LEGC.has(i)) LEGC.set(i, v); };
+  for (const L of G.legs) {
+    const hip = jointCell(L.n + ':h', ...L.hip), knee = jointCell(L.n + ':k', ...L.knee), foot = jointCell(L.n + ':f', ...L.foot);
+    const segs = [[hip, knee, L.hip, L.knee, 1], [knee, foot, L.knee, L.foot, 0.92]];
+    segs.forEach(([a, b, pa, pb, tone], s) => {
+      const key = L.n + ':' + s, dc = b[0] - a[0], dr = b[1] - a[1];
+      // The angle of the cells' line; within one cell, of the segment itself.
+      const phi = dc || dr ? Math.atan2(dr * CHh, dc * CW) : Math.atan2(pb[1] - pa[1], pb[0] - pa[0]);
+      const glyph = angleGlyph(Math.abs(phi) > Math.PI / 2 ? (phi > 0 ? phi - Math.PI : phi + Math.PI) : phi, SEGG.get(key));
+      SEGG.set(key, glyph);
+      const cells = cellLine(a, b, []);
+      cells.forEach(([c, r], k) => {
+        if (s === 1 && k === 0) return;                // the knee belongs to the upper segment
+        const isKnee = s === 0 && k === cells.length - 1, isTip = s === 1 && k === cells.length - 1;
+        put(c, r, { glyph, level: TONE.leg * tone * (isKnee ? KNEE : 1), tip: isTip, leg: L.n });
+      });
+    });
+  }
 }
 const LEG_BLOCK = 0.3;                                // the dim tile under a leg glyph: legBlock / legLevel, 0.34 / 1.12
 const KNEE = 0.8;                                     // a knee's cell, a little darker
@@ -414,7 +474,7 @@ let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, PT = 900, GI = {
 const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
 const NF = 8, ACC = new Float32Array(64 * 64 * NF), BB = new Float64Array(256 * 4), ROWL = new Int32Array(256), CELL = new Int32Array(256);
 let prevBox = null;
-const RAMP4 = [':', ';', 't', '%'];
+const RAMP8 = [':', ';', 't', '%', 'S', 'X', '8', '#'];
 const SX = 3, SY = 4, NS = SX * SY;
 // What each cell is, the last frame painted: 0 empty, 1 tile, 2 bare glyph, 3 leg, 4 eye; and its glyph.
 let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
@@ -459,18 +519,8 @@ function paint(G) {
   };
 
   // 1. The legs, under everything else.
-  LEGC.clear(); legLine = 0;
-  for (const q of G.prims) if (q.part === 'leg') legSegment(q.ax, q.ay, q.bx, q.by, TONE.leg * q.tone, q.tone < 1);
-  const knees = new Set();
-  for (const q of G.prims) if (q.part === 'leg' && q.tone < 1) {
-    const c = Math.floor((q.ax - VIEW.x) / cw), r = Math.floor((q.ay - VIEW.y) / ch);
-    if (c >= 0 && r >= 0 && c < COLS && r < ROWS) knees.add(r * COLS + c);
-  }
-  for (const [i, s] of LEGC) {
-    if (s.cov < 0.12) continue;
-    const level = s.a * (knees.has(i) ? KNEE : 1) * B;
-    set(i, 3, level, s.tip ? 0 : LEG_BLOCK, GI[legGlyph(s)], -1, 0);
-  }
+  legCells(G);
+  for (const [i, v] of LEGC) set(i, 3, v.level * B, v.tip ? 0 : LEG_BLOCK, GI[v.glyph], -1, 0);
 
   // 2. The body: shell, arms, claws, stalks, sampled at 12 points a cell; over the legs.
   const P = G.prims, np = P.length;
@@ -505,8 +555,8 @@ function paint(G) {
       const centre = !!hitAt(G, wx, wy, CELL, n - 1) && HIT[6] >= (was === 1 ? 0.25 : 0.5);
       if (centre && cov >= (was === 1 ? 0.5 : was === 2 ? 0.68 : 0.6)) {
         // A solid lit tile with a glyph carved from the ramp, as dark as part A4 (the family's carve ink).
-        const kc = clamp(ACC[o + 2] / hits * 3.99, 0, 3.99), j = RAMP4.findIndex(g => GI[g] === LASTG[i]);
-        const glyph = RAMP4[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
+        const kc = clamp(ACC[o + 2] / hits, 0, 7.99), j = RAMP8.findIndex(g => GI[g] === LASTG[i]);
+        const glyph = RAMP8[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
         const accent = ACC[o + 4] / NS >= 0.3 ? 2 + ACC[o + 5] + 0.99 : 0;
         set(i, 1, level * B, 1, -1, GI[glyph], accent);
       } else if (cov >= (was === 1 || was === 2 ? 0.06 : 0.14)) {
@@ -636,8 +686,8 @@ async function capture(dir, frames, start = 0) {
 // Drawn as the clip draws that frame (one step since the last draw), so a still is the clip's frame.
 function advance(t) { S.paused = true; while (clipT < t - 1e-6 || !crab) { S.stepFrame(); } S.render(); return { clipT, h: crab.h, x: crab.x, y: crab.y }; }
 // The crab's box on screen, in device pixels, centred on its shell.
-function crabCrop(w, h) {
-  const k = S.canvas.width / S.SCR.w, cx = (crab.x - VIEW.x) * PT * k, cy = (crab.y - VIEW.y) * PT * k;
+function crabCrop(w, h, up = 0) {
+  const k = S.canvas.width / S.SCR.w, cx = (crab.x - VIEW.x) * PT * k, cy = (crab.y - VIEW.y) * PT * k - up * k;
   return [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h];
 }
 // The stills: eight headings, and the poses (threat, freeze), cropped from the clip's frames at viewing size, and grey.
@@ -664,10 +714,10 @@ async function stills() {
   const pick = tag => want.filter(w => w[0] === tag).map(w => got[order.indexOf(w)]);
   const heads = pick('h'), poses = pick('p');
   const out = [];
-  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-v2-headings.png'));
-  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-v2-headings-grey.png'));
-  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-v2-poses.png'));
-  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-v2-poses-grey.png'));
+  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-v3-headings.png'));
+  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-v3-headings-grey.png'));
+  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-v3-poses.png'));
+  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-v3-poses-grey.png'));
   return out;
 }
 // A sheet of crops around the crab at clip times (any order), for looking: crabClip.strip([1, 2.5], 'name').
@@ -681,7 +731,7 @@ async function strip(times, name, cols = 4, w = 470, h = 420) {
   return post(s, `dir=look&name=${name}.png`);
 }
 // A held pose without stepping (for looking at shapes): crabClip.poses([{ claw: 1, rise: 1, h: UP }], 'name').
-async function poses(list, name, cols = 2, w = 470, h = 420) {
+async function poses(list, name, cols = 2, w = 470, h = 420, up = 0) {
   const k = S.canvas.width / S.SCR.w, cw = Math.round(w * k), chh = Math.round(h * k);
   const s = document.createElement('canvas'), rows = Math.ceil(list.length / cols); s.width = cols * cw; s.height = rows * chh;
   const g = s.getContext('2d');
@@ -689,7 +739,7 @@ async function poses(list, name, cols = 2, w = 470, h = 420) {
     const o = { x: crab.x, y: crab.y, h: UP, claw: 0.06, rise: 0, stand: 0.45, eyeUp: [1, 1], look: [0, 0], dx: 0, dy: 0, ...list[i] };
     Object.assign(crab, o); crab.pitch = crab.rise * 30 * DEG; crab.place(crab.x, crab.y, crab.h);
     geom = geometry(crab); S.render();
-    const [x, y] = crabCrop(cw, chh); g.drawImage(S.canvas, x, y, cw, chh, (i % cols) * cw, Math.floor(i / cols) * chh, cw, chh);
+    const [x, y] = crabCrop(cw, chh, up); g.drawImage(S.canvas, x, y, cw, chh, (i % cols) * cw, Math.floor(i / cols) * chh, cw, chh);
   }
   return post(s, `dir=look&name=${name}.png`);
 }
@@ -774,6 +824,57 @@ function cellKinds(secs, fps = 60) {
   }
   return out;
 }
+// beach2d checks. plantedLegs(T0, SECS, FPS): how often the cells of a leg whose foot stays planted change, per
+// second; each leg cell is given to the nearest leg; stillChangesPerSec counts only frames where none of that leg's
+// joints changed cell (the shimmer). trace(): the drawn body's position and heading every frame of the clip, for the
+// speed and turn-rate plot. Both read only crabClip's getters, so the same code runs on beach2c's page.
+function plantedLegs(T0, SECS, FPS) {
+  // args: T0, SECS, FPS
+  const C = window.crabClip, S = C.S; S.paused = true;
+  const n = Math.round(60 / FPS);
+  while (C.clipT < T0 - 1e-6) S.stepFrame();
+  const cw = S.CELL_W / S.PT_PER_M, ch = S.CELL_H / S.PT_PER_M, COLS = S.COLS;
+  const segD = (x, y, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1e-12, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2)); return Math.hypot(x - ax - vx * t, y - ay - vy * t); };
+  let prev = null, still = 0, stillFrames = 0, changes = 0, plantedLegFrames = 0, frames = 0, legCells = 0;
+  const F = Math.round(SECS * FPS);
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) S.stepFrame();
+    S.render(); frames++;
+    const G = C.geom, K = C.KIND, GL = C.GLY, cr = C.crab, P = G.prims;
+    const cur = cr.legs.map(() => new Map());
+    for (let i = 0; i < K.length; i++) {
+      if (K[i] !== 3) continue;
+      legCells++;
+      const x = S.VIEW.x + (i % COLS + 0.5) * cw, y = S.VIEW.y + (Math.floor(i / COLS) + 0.5) * ch;
+      let best = -1, bd = 1e9;
+      for (let l = 0; l < 8; l++) { const a = P[2 * l], b = P[2 * l + 1]; const d = Math.min(segD(x, y, a.ax, a.ay, a.bx, a.by), segD(x, y, b.ax, b.ay, b.bx, b.by)); if (d < bd) { bd = d; best = l; } }
+      cur[best].set(i, GL[i]);
+    }
+    const fl = (x, y) => [Math.floor((x - S.VIEW.x) / cw), Math.floor((y - S.VIEW.y) / ch)];
+    const jc = cr.legs.map((_, l) => C.JC ? ['h', 'k', 'f'].map(j => (C.JC.get(l + ':' + j) || []).join()).join('|')
+      : [fl(P[2 * l].ax, P[2 * l].ay), fl(P[2 * l].bx, P[2 * l].by), fl(P[2 * l + 1].bx, P[2 * l + 1].by)].map(a => a.join()).join('|'));
+    const st = cr.legs.map(l => [l.planted, l.fx, l.fy]);
+    if (prev) {
+      for (let l = 0; l < 8; l++) {
+        const [p0, x0, y0] = prev.st[l], [p1, x1, y1] = st[l];
+        if (!(p0 && p1 && x0 === x1 && y0 === y1)) continue;
+        plantedLegFrames++;
+        const A = prev.cur[l], B = cur[l]; let d = 0;
+        for (const [i, g] of A) if (B.get(i) !== g) d++;
+        for (const [i] of B) if (!A.has(i)) d++;
+        changes += d;
+        if (prev.jc[l] === jc[l]) { still += d; stillFrames++; }
+      }
+    }
+    prev = { cur, st, jc };
+  }
+  return { stillChangesPerSec: +(still / SECS).toFixed(1), jointsStillShare: +(stillFrames / plantedLegFrames).toFixed(2), from: T0, secs: SECS, fps: FPS, changesPerSec: +(changes / SECS).toFixed(1), perPlantedLegSec: +(changes / (plantedLegFrames / FPS)).toFixed(2), plantedLegFrames, legCellsPerFrame: +(legCells / frames).toFixed(1) };
+}
+function trace() {
+  const C = window.crabClip, S = C.S; S.paused = true; const out = { t: [], x: [], y: [], h: [], far: 0 };
+  for (let f = 0; f < 60 * 36; f++) { S.stepFrame(); const c = C.crab; out.t.push(+C.clipT.toFixed(4)); out.x.push(c.x + c.dx + (c.lx || 0)); out.y.push(c.y + c.dy + (c.ly || 0)); out.h.push(c.h); }
+  out.far = C.crab.farSteps || 0; return out;
+}
 // One heading or moment, to look at: crabClip.advance(t).
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -796,7 +897,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   S.hook.stirK = [2.2, 150];
   S.hook.step = onStep; S.hook.draw = onDraw; S.hook.on = true;
   reset(S.clipT);
-  window.crabClip = { capture, stills, strip, poses, advance, measure, measureCrab, bench, cellKinds, get crab() { return crab; }, get clipT() { return clipT; }, S, BR, scriptAt, geometry, paint };
+  window.crabClip = { capture, stills, strip, poses, advance, measure, measureCrab, bench, cellKinds, get crab() { return crab; }, get clipT() { return clipT; }, get geom() { return geom; }, get KIND() { return KIND; }, get GLY() { return GLY; }, JC, plantedLegs, trace, S, BR, scriptAt, geometry, paint };
 })();
 </script>
 </body>
