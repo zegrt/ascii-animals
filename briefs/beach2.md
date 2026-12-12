@@ -67,6 +67,28 @@ Next steps after the director picks (not now): light and structure on that outli
 real marks: front edge, eye sockets, the back's groove; legs as lit blocks with darker joints; fewer accents), then
 a few seconds of it walking sideways in place, then part B.
 
+## Part A4: light and structure on the claw-led crab (the director, 2026-12-12)
+The director: "ok" to the claw-led outline at a 15 cm shell (A3). Now give that outline light and structure in
+the family's look, without losing the outline: judge every step against the flat A3 silhouette, which must still
+show through.
+1. **The shell as a dome:** brightest towards the front left, falling off to the back and the edges (the family's
+   top-left light), so it reads rounded, not a tile field. Let the narrowing back show more: dimmer, softer corner
+   cells, edge glyphs.
+2. **A few real marks, not random carving:** a darker line along the front edge, the eye sockets at the front
+   corners, the groove across the back (the H shape on a crab's shell), maybe a faint mottling. Carved glyphs follow
+   these regions (denser where darker) rather than being the same all over.
+3. **Legs as lit blocks with darker joints,** a step dimmer than the shell, tips pointed with edge glyphs.
+4. **Claws:** the brightest parts after the shell's highlight; the big claw's fingers and gap clear; separate the
+   small claw from the eye (a darker cell between, or the eye stalk a touch further out).
+5. **Accents:** far fewer than the spiders' rate on a body this size; none cyan (as before).
+6. **Poses:** alert (claws up, as the A3 outline), on the move (claws carried lower and closer, eyes up), resting
+   at the burrow (crouched, claws folded, eyes down). Each on dry sand, wet sand and the thin film, plus greyscale,
+   with the Web's spider in its real look beside them for the family look. One scene still at true size.
+7. `stills/crab-lit.png`, `crab-lit-grey.png`, `crab-lit-scene.png`, and the flat A3 outline beside the lit alert
+   pose. Then `report in: beach2, part A4 ready, beach-sketch @ <hash>` and stop.
+
+After the director's look: a few seconds of it walking sideways in place, then part B.
+
 ## Part B: behaviour (after go)
 In `Tools/beach-sketch/swash-test.html`, on the approved water, unchanged.
 1. **Rest:** at its burrow mouth in the dry sand near the bottom; only the eyes move.

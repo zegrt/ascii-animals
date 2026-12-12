@@ -428,6 +428,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the claw-led one reads as a crab fastest; the real one reads as a wide bug, the leg-led one as near the spider.
     Manager's look: the claw-led outline reads at both sizes; its shell is still a rectangle in the middle (the
     narrowing shows only at the corners), for the light and structure step. Shown to the director.
+    The director: "ok" to the claw-led crab at 15 cm. Part A4 (`briefs/beach2.md`): light and structure on that
+    outline (a dome, real marks, legs as lit blocks, clear claws, fewer accents; alert, moving, resting poses), then
+    stop. Building (the same builder).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
