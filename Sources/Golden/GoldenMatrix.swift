@@ -16,6 +16,7 @@ public enum GoldenMatrix {
     static func make(_ name: String, _ habitat: HabitatKind, light: Bool = false, calm: Bool = false, seed: UInt64,
                      _ screens: [CGRect], _ edit: (inout GoldenCase) -> Void = { _ in }) -> GoldenCase {
         var s = Settings.defaults
+        s.grid = true  // as the goldens were recorded; the grid is off by default from 3.1.1 (the no-grid cases turn it off)
         s.habitat = habitat
         s.appearance = light ? .light : .dark
         s.calm = calm

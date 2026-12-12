@@ -118,7 +118,10 @@ func renderChecks() {
     check("oceanStillUnchanged") {
         // The Ocean's fingerprint, captured before the host refactor (Task 6):
         // any change to how the Ocean draws shows up here.
-        let img = try StillRenderer.render(settings: .defaults, size: CGSize(width: 800, height: 500), scale: 2, warmup: 6,
+        // With the grid on, as the fingerprint was captured (the grid is off by default from 3.1.1).
+        var s = Settings.defaults
+        s.grid = true
+        let img = try StillRenderer.render(settings: s, size: CGSize(width: 800, height: 500), scale: 2, warmup: 6,
                                            systemIsDark: true, accent: SIMD3(0.2, 0.5, 1), seed: 7)
         let data = img.dataProvider!.data! as Data
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
