@@ -544,6 +544,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach2h, where the camera sits (`briefs/beach2h.md`): building (the same builder thread, fresh context). Three
     framings with the still water line at 50, 55 and 60 % of the height: 30 s clips, wet share per row over 2 minutes,
     Dock line, a true-size crab outline, a side-by-side sheet. No crab behaviour.
+    Built: beach-sketch @ 577c8e8 (done with concerns, `reports/beach2h.md`, `stills/frame-options.png`, clips
+    `frame-50/55/60.mp4`): sea (always water) 43 / 48 / 53 %, swash 57 / 52 / 47 %, never-wet sand 0 % at all three;
+    bottom row wet 12 to 32 %; the water identical across the three (hash). Manager's check: at true brightness the
+    top half is a near-black quiet band (no foam, glow 0.03): the sim's waves enter as already-broken bores and only
+    light up near the shore, so more sea shows more dark water, not breaking surf. No dry sand anywhere, so the crab
+    lives in the swash and comes and goes through the bottom edge or digs in. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
