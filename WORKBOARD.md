@@ -444,6 +444,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     crabs on a laptop, quieter, any heading, one body, judged in a clip).
   - beach2b, the crab as one body in motion (`briefs/beach2b.md`): building (the same builder thread, fresh
     context). One scripted clip at true size: walk, every heading, burst and freeze, threat stance, settle.
+    Built: beach-sketch @ 87551b3 (done with concerns, `reports/beach2b.md`, `crab-body.html`, clip
+    `clips/crab-body-v1.mp4`, stills of eight headings and the poses). Builder's check against the page: true size,
+    every heading, limbs pass; jumps a second (60 / 30 fps): walk 1.5 / 14.7, turns 3.4 / 3.8, burst 45 / 53,
+    threat 6.5 / 12; the crab's brightest cell 142 to 152 (foam 147 to 180); 3.6 ms walking at 2560 x 1440.
+    Manager's check: a body at any heading, quieter, dark eyes, and the threat stance reads as a crab at a glance;
+    walking and resting it reads as a pale bug with legs (the tucked claws don't show, the shell still a tile field,
+    the legs a step too dim); diagonals read lumpy; the burst smears to a slab and jumps. Shown to the director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
