@@ -51,7 +51,12 @@ The director said "ok" to all of them as written (2026-12-12).
 7. **The look,** in the family's language: lit blocks with carved glyphs, top-left light, soft edge glyphs.
    - Shell: a rounded square lit as a dome, a faint groove across the back, the rim a touch lighter.
    - Legs: broad, as pale as the shell, darker at the joints, pointed tips, line glyphs that follow each segment's
-     angle (never rows of `-`).
+     angle (never rows of `-`). Changed 2026-12-12 (the director: "a bit too blurry now", "but also last one was too
+     blocky", then "ok" to drawing it as the spiders are drawn): a leg is a pale stroke glyph on a dim tile, one cell
+     wide, as in `WebPainter`, not a row of full pale tiles.
+   - Edges (same change): every cell is sharp. Solid lit tiles only where the body covers most of the cell; an edge
+     cell is a bare glyph with no tile (`: ;` or `. ' ,`), as the spiders' bodies are. No grey fades by coverage, no
+     motion blur.
    - Eyes: dark beads with pale stalks.
    - Claws: as pale as the shell, the big one clearly bigger, its fingers' gap readable when open.
    - Accents: about 1 %, none cyan. Feet stir the glow on wet sand.

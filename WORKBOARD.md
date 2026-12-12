@@ -451,6 +451,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Manager's check: a body at any heading, quieter, dark eyes, and the threat stance reads as a crab at a glance;
     walking and resting it reads as a pale bug with legs (the tucked claws don't show, the shell still a tile field,
     the legs a step too dim); diagonals read lumpy; the burst smears to a slab and jumps. Shown to the director.
+    The director: "a bit too blurry now", then "but also last one was too blocky" (of A4), then "ok after dbl chek
+    and a holsitc thought" to drawing the crab as the spiders are drawn. Fundamentals look section changed (legs,
+    edges). Manager's double check: the blur comes from coverage-faded tiles, the three-frame motion blur, faint
+    carving, and a 2.8 Mbit/s clip encode.
+  - beach2c, the crab drawn sharp, the spiders' way (`briefs/beach2c.md`): building (the same builder thread, fresh
+    context). Painter only: tiles inside, bare glyphs at edges, legs as stroke glyphs on dim tiles, no blur, a sharp
+    clip v2.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
