@@ -20,7 +20,9 @@
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
    One ghost crab as one body, on the approved swash test (beach2b), drawn sharp the spiders' way (beach2c), its parts
    and motion polished (beach2d: the shell carved across the ramp, legs as stable strokes, tucked claws as two lumps,
-   claws that rise as claws, and movement that surges, eases and bends instead of gliding).
+   claws that rise as claws, and movement that surges, eases and bends instead of gliding), and four fixes (beach2e: a
+   dash slowed to 0.62 m/s so it can be read, the tucked claws drawn back against the rim so the front is one edge,
+   the raised arms as solid limbs, the shell's back right lifted to stay pale).
    Spec: docs/plans/2026-12-12-crab-fundamentals.md.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body object that the sim moves and the
@@ -32,7 +34,7 @@
    The painter draws it as the Web's spiders are drawn (Sources/OceanKit/Web/WebPainter.swift, drawSpider), at
    whatever angle the body is, every frame, with no motion blur. Every cell is one of three things:
    - a solid lit tile with a dark glyph carved into it, where the body (shell, arms, claws, stalks) covers most of
-     the cell; carved as dark as part A4, the shell across the whole ramp : ; t % S X 8 #;
+     the cell; carved as dark as part A4, the shell from : to % (S in the groove's shade);
    - a bare pale glyph with no tile where the body covers part of it (: ; for more, . ' , for less);
    - a leg: a pale stroke glyph on a dim tile, one cell wide (the spiders' legLevel and legBlock), each segment a
      stable line of cells from joint to joint with the one glyph its angle gives (- / \ |); darker at the knee, the
@@ -47,7 +49,7 @@
    ?warm as the swash test; ?ui=0 hides the slider; ?hold=0 turns off the cells' hysteresis (see paint). The scripted clip loops (36 s).
 
    For the clip and the stills (served over http beside swash-test.html, with a server that saves POST /frame):
-     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v3', 2160)
+     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v4', 2160)
      stills: crab-body.html?freeze=1&dpr=2&ui=0, then await crabClip.stills()
    Checks, from a fresh load at ?freeze=1&dpr=1&ui=0, in parts so each call stays short:
      crabClip.measureCrab(60, 6), then (60, 16), (60, 4), (60, 10): walk, turns, burst and freeze, threat and settle
@@ -78,8 +80,8 @@ const LEG = {
 // the director's A3 claw-led outline: held out wide of the eyes and forward, open, pincers turned inward.
 const CLAW = {
   tuck: {
-    big: { shoulder: [0.32, 0.25], elbow: [0.44, 0.36], wrist: [0.40, 0.59], dir: -90, palmL: 0.40, palmW: 0.35, finL: 0.12, finR: 0.06, gap: 4 },
-    small: { shoulder: [0.32, 0.25], elbow: [0.41, 0.34], wrist: [0.39, 0.56], dir: -90, palmL: 0.27, palmW: 0.24, finL: 0.08, finR: 0.045, gap: 4 },
+    big: { shoulder: [0.32, 0.25], elbow: [0.44, 0.34], wrist: [0.40, 0.50], dir: -90, palmL: 0.40, palmW: 0.35, finL: 0.12, finR: 0.06, gap: 4 },
+    small: { shoulder: [0.32, 0.25], elbow: [0.36, 0.32], wrist: [0.25, 0.50], dir: -90, palmL: 0.27, palmW: 0.28, finL: 0.08, finR: 0.045, gap: 4 },
   },
   threat: {
     big: { shoulder: [0.42, 0.24], elbow: [0.78, 0.48], wrist: [0.64, 0.64], dir: -38, palmL: 0.42, palmW: 0.38, finL: 0.36, finR: 0.095, gap: 44 },
@@ -88,6 +90,10 @@ const CLAW = {
 };
 const ARM_R = 0.068, BIG_SIDE = 1;
 const LEG_FAR = 0.5;                                // a planted foot this far (× L) from its rest spot steps at once
+// How much the crab is running, 0 to 1, by speed (m/s): the walk is 0.2, the dash about 0.6 (beach2e: slowed from 1.6
+// so it can be read, under a cell a frame). The run's looks (legs folded, a straight line, a lighter surge, quick
+// steps) follow this, so they still come in at the new speed.
+const running = v => smooth(0.3, 0.58, v);
 
 class Crab {
   constructor(x, y, h) {
@@ -108,7 +114,7 @@ class Crab {
   restLocal(n) {
     const l = this.legs[n], [hu, hv] = this.hipLocal(n);
     // Running, the legs fold in close to the body.
-    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * smooth(0.5, 1.4, this.speed));
+    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * running(this.speed));
     // In the threat stance the back legs brace further back and the front ones splay forward.
     const A = (LEG.rest[l.i] + this.rise * [-8, -4, 6, 12][l.i]) * DEG;
     return [hu + Math.cos(A) * reach, hv + l.side * Math.sin(A) * reach];
@@ -139,7 +145,7 @@ class Crab {
       this.steer(cmd.heading, dt, cmd.turnK || 55);
       const side = cmd.side || 0, fw = cmd.fwd || 0, acc = cmd.acc || 1.2;
       // (The wander is for walking; a run goes nearly straight.)
-      const wan = (0.2 * Math.sin(this.t * 1.9 + 0.7) + 0.09 * Math.sin(this.t * 4.3 + 2.1)) * (1 - 0.85 * smooth(0.4, 1.2, Math.hypot(side, fw)));
+      const wan = (0.2 * Math.sin(this.t * 1.9 + 0.7) + 0.09 * Math.sin(this.t * 4.3 + 2.1)) * (1 - 0.85 * running(Math.hypot(side, fw)));
       const h = this.h + (Math.abs(fw) < Math.abs(side) ? wan : 0);
       const fx = Math.cos(h), fy = Math.sin(h), rx = -fy, ry = fx;
       const tvx = fx * fw + rx * side, tvy = fy * fw + ry * side;
@@ -166,7 +172,7 @@ class Crab {
     if (!this.frozen) {
       spring('rise', 'riseV', cmd.threat ? 1 : 0, 7);
       spring('claw', 'clawV', cmd.threat ? 1 : (cmd.carry ?? 0.06), 9);
-      this.stand += ((cmd.stand ?? (speed > 0.6 ? 0.62 : 0.45)) - this.stand) * (1 - Math.exp(-dt / 0.25));
+      this.stand += ((cmd.stand ?? (speed > 0.45 ? 0.62 : 0.45)) - this.stand) * (1 - Math.exp(-dt / 0.25));
     }
     this.pitch = clamp(this.rise, 0, 1.1) * 30 * DEG;
     // Eyes: up or down per side, and a small swivel (in W). They move even when the rest is frozen.
@@ -201,8 +207,8 @@ class Crab {
     const gaitOn = sweep > 0.03 && !this.frozen && !this.skid;
     // The surge: the body speeds up while a group pushes and slows as the next group takes over (a step is half a
     // gait cycle, from one group's lift to the other's). Its mean is 1, so the script's distances and timings hold.
-    // Strong at a walk, lighter in a run.
-    const surgeA = gaitOn ? 0.45 * smooth(0.02, 0.1, sweep) * (1 - 0.5 * smooth(0.6, 1.4, speed)) : 0;
+    // Strong at a walk, lighter in a run (a third of it, so the dash stays under a cell a frame).
+    const surgeA = gaitOn ? 0.45 * smooth(0.02, 0.1, sweep) * (1 - 0.7 * running(speed)) : 0;
     this.surgeA = (this.surgeA || 0) + (surgeA - (this.surgeA || 0)) * (1 - Math.exp(-dt / 0.15));
     this.surge = 1 - this.surgeA * Math.cos(2 * TAU * this.phase);
     if (gaitOn) {
@@ -237,7 +243,7 @@ class Crab {
       this.legs.forEach((l, n) => {
         if (!l.planted) return;
         const [rx, ry] = this.restWorld(n);
-        if (Math.hypot(l.fx - rx, l.fy - ry) < lerp(LEG_FAR, 0.3, smooth(0.5, 1.2, speed)) * l.L) return;
+        if (Math.hypot(l.fx - rx, l.fy - ry) < lerp(LEG_FAR, 0.3, running(speed)) * l.L) return;
         const [tx, ty] = aim(l, n, 0.75 * T);
         Object.assign(l, { sx: l.fx, sy: l.fy, tx, ty, t: 0, planted: false, dur: Math.min(T / 2, 0.06), tidy: false });
         this.farSteps = (this.farSteps || 0) + 1;
@@ -299,7 +305,7 @@ function geometry(C) {
     rod('leg', knee, [fx, fy], 0.048 * W, 0.007 * W, knee, knee, 0.92);   // the lower leg a shade under, as the spiders'
   });
   // Arms, from under the shell's front.
-  const claws = [];
+  const claws = [], arms = [];             // arms: the raised arms' joints, for their spine of solid cells
   for (const side of [-1, 1]) {
     const isBig = side === BIG_SIDE, T = isBig ? CLAW.tuck.big : CLAW.tuck.small, R = isBig ? CLAW.threat.big : CLAW.threat.small;
     const t = smooth(0, 1, C.claw), mix = (p, q) => p.map((x, i) => lerp(x, q[i], t)), M = k => lerp(T[k], R[k], t);
@@ -307,12 +313,15 @@ function geometry(C) {
     const S = (vu, fore) => P(fore ? C.fore(vu[1] * W) : vu[1] * W, side * vu[0] * W);
     const pS = S(sh, true), pE = S(el, false), pW = S(wr, false);
     rod('arm', pS, pE, ARM_R * W, ARM_R * W * 0.95, pE, pE, 0.92);
+    if (C.claw > 0.3) arms.push({ side, pts: [pS, pE, pW] });
     rod('arm', pE, pW, ARM_R * W * 0.95, ARM_R * W * 0.85, pE, pE, 0.92);
     const ad = M('dir') * DEG, au = Math.cos(ad), av = side * Math.sin(ad), pu = -Math.sin(ad), pv = side * Math.cos(ad);
     const palmL = M('palmL') * W, palmW = M('palmW') * W, finL = M('finL') * W, finR = M('finR') * W, gap = M('gap') * DEG;
     const wu = wr[1] * W, wv = side * wr[0] * W;
     const pc = P(wu + au * palmL / 2, wv + av * palmL / 2), ax = (au * c - av * s), ay = (au * s + av * c);
-    const parts = [{ k: 2, part: 'palm', cx: pc[0], cy: pc[1], ux: ax, uy: ay, ra: palmL / 2 * scale, rb: palmW / 2 * scale, tone: isBig ? 1 : 0.96, acc: isBig ? 1 : -1 }];
+    // Tucked, a palm is a rounded box (like the shell), so its few cells fill and the front reads as one edge (beach2e);
+    // raised, it eases back to the A3 outline's oval.
+    const parts = [{ k: 2, part: 'palm', cx: pc[0], cy: pc[1], ux: ax, uy: ay, ra: palmL / 2 * scale, rb: palmW / 2 * scale, tone: isBig ? 1 : 0.96, acc: isBig ? 1 : -1, p: lerp(3.2, 2, t) }];
     for (const f of [-1, 1]) {
       const bb = ad + f * gap / 2, bu = Math.cos(bb), bv = side * Math.sin(bb);
       const u0 = wu + au * palmL * 0.8 + f * pu * palmW * 0.26, v0 = wv + av * palmL * 0.8 + f * pv * palmW * 0.26;
@@ -339,7 +348,7 @@ function geometry(C) {
   if (C.claw > 0.5) prims.push(...eyes, ...small, ...big); else prims.push(...small, ...big, ...eyes);
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
-  return { prims, legs, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale } };
+  return { prims, legs, arms, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale } };
 }
 
 // ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
@@ -373,7 +382,8 @@ function hitAt(G, x, y, list, from) {
     }
     if (q.k === 2) {                                     // an ellipse: palm, stalk
       if (q.ra <= 1e-6) continue;
-      const dx = x - q.cx, dy = y - q.cy, eu = (dx * q.ux + dy * q.uy) / q.ra, ev = (-dx * q.uy + dy * q.ux) / q.rb, e = eu * eu + ev * ev;
+      const dx = x - q.cx, dy = y - q.cy, eu = (dx * q.ux + dy * q.uy) / q.ra, ev = (-dx * q.uy + dy * q.ux) / q.rb;
+      const e = q.p > 2 ? Math.pow(Math.pow(Math.abs(eu), q.p) + Math.pow(Math.abs(ev), q.p), 2 / q.p) : eu * eu + ev * ev;
       const w = soft((1 - Math.sqrt(e)) * Math.min(q.ra, q.rb)); if (w <= 0) continue;
       HIT[6] = w;
       const across = Math.min(1, Math.sqrt(e)), nx = eu * q.ux - ev * q.uy, ny = eu * q.uy + ev * q.ux, nl = Math.hypot(nx, ny) || 1;
@@ -397,13 +407,16 @@ function hitAt(G, x, y, list, from) {
       // A faint groove bowing across the back, carved as a darker band; the rim a touch lighter.
       const groove = 1 - smooth(0.07, 0.16, Math.abs(nu - (-0.18 + 0.25 * nv * nv)));
       const rim = smooth(0.72, 0.93, rho);
-      let tone = TONE.shell * (0.46 + 0.54 * clamp((sh - 0.14) / 0.48, 0, 1));
+      let tone = TONE.shell * (0.54 + 0.46 * clamp((sh - 0.14) / 0.48, 0, 1));
       tone *= (1 - 0.18 * groove) * (1 + 0.1 * rim);
-      // The carve follows the dome's light across the whole ramp (: ; t % S X 8 #): : on the highlight at the top
-      // left, deepening toward the back right; the groove two steps darker; the rim a step lighter.
+      // The carve follows the dome's light: : on the highlight at the top left, deepening toward the back right; the
+      // groove darker; the rim a step lighter. Past t the shade climbs at half the rate (beach2e), so the back right
+      // stays pale like the photos (% at most) instead of running to S X 8; the groove is about two steps darker
+      // wherever it runs, S at most.
       // The dome's slope toward the light, -1 (back right) to 1 (top left), at full strength out at the rim.
       const toL = (nx * LIGHT[0] + ny * LIGHT[1]) / nl * rho;
-      HIT[0] = tone; HIT[2] = 1.6 - 2.4 * toL + 2.0 * rho * rho + 2.8 * groove - 1.4 * rim;
+      const shade = 1.6 - 2.4 * toL + 2.0 * rho * rho - 1.4 * rim;
+      HIT[0] = tone; HIT[2] = Math.min(4.6, (shade > 2.2 ? 2.2 + 0.5 * (shade - 2.2) : shade) + 1.8 * groove);
       HIT[5] = Math.hypot(nu + 0.42, nv + 0.48) < 0.1 ? 0 : -1;   // an orange spot on the back left of the shell
       return HIT;
     }
@@ -468,6 +481,30 @@ function legCells(G) {
 }
 const LEG_BLOCK = 0.3;                                // the dim tile under a leg glyph: legBlock / legLevel, 0.34 / 1.12
 const KNEE = 0.8;                                     // a knee's cell, a little darker
+// The raised arms' spine (beach2e): the line of cells from shoulder to elbow to wrist, joints held as the legs' are.
+// Each cell of it that the body touches is a solid tile, so a raised arm reads as one limb from the shell to the claw
+// instead of a dotted run of bare glyphs (an arm is only about one cell thick, so its middle often misses a cell's
+// centre). The line is 4-connected (every cell the straight line between the joint cells' centres passes through),
+// so a diagonal arm steps through a side neighbour instead of touching at a corner. The arm's own cover still decides
+// the cells beside it.
+function cellWalk(a, b, out) {
+  const nc = Math.abs(b[0] - a[0]), nr = Math.abs(b[1] - a[1]), sc = Math.sign(b[0] - a[0]), sr = Math.sign(b[1] - a[1]);
+  let c = a[0], r = a[1], ic = 0, ir = 0; out.push([c, r]);
+  while (ic < nc || ir < nr) {
+    if (ir >= nr || (ic < nc && (ic + 0.5) / nc <= (ir + 0.5) / nr)) { c += sc; ic++; } else { r += sr; ir++; }
+    out.push([c, r]);
+  }
+  return out;
+}
+const ARMSP = new Set();
+function armSpine(G) {
+  ARMSP.clear();
+  for (const A of G.arms) {
+    const j = A.pts.map((p, k) => jointCell('a' + A.side + ':' + k, ...p)), cells = cellWalk(j[0], j[1], []);
+    cellWalk(j[1], j[2], cells);
+    for (const [c, r] of cells) if (c >= 0 && r >= 0 && c < COLS && r < ROWS) ARMSP.add(r * COLS + c);
+  }
+}
 
 // ─── The painter: every cell the crab may touch, sampled at 12 points (no motion blur) ─────────────────────────
 let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, PT = 900, GI = {};
@@ -523,6 +560,7 @@ function paint(G) {
   for (const [i, v] of LEGC) set(i, 3, v.level * B, v.tip ? 0 : LEG_BLOCK, GI[v.glyph], -1, 0);
 
   // 2. The body: shell, arms, claws, stalks, sampled at 12 points a cell; over the legs.
+  armSpine(G);
   const P = G.prims, np = P.length;
   for (let k = 0; k < np; k++) {
     const q = P[k], e = EDGE;
@@ -553,7 +591,9 @@ function paint(G) {
       const hits = ACC[o]; if (!hits) continue;
       const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
       const centre = !!hitAt(G, wx, wy, CELL, n - 1) && HIT[6] >= (was === 1 ? 0.25 : 0.5);
-      if (centre && cov >= (was === 1 ? 0.5 : was === 2 ? 0.68 : 0.6)) {
+      // Also a tile: a cell the body covers almost wholly though its centre misses, which happens in a notch between
+      // two parts (a tucked claw's rounded back against the shell's rim; beach2e), and the raised arms' spine.
+      if ((centre && cov >= (was === 1 ? 0.5 : was === 2 ? 0.68 : 0.6)) || cov >= (was === 1 ? 0.72 : 0.8) || ARMSP.has(i)) {
         // A solid lit tile with a glyph carved from the ramp, as dark as part A4 (the family's carve ink).
         const kc = clamp(ACC[o + 2] / hits, 0, 7.99), j = RAMP8.findIndex(g => GI[g] === LASTG[i]);
         const glyph = RAMP8[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
@@ -592,7 +632,7 @@ function pointerAt(t) {
   return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u];
 }
 const TURN_T0 = 6.0, TURN_STEP = 2.0;               // eight 45° turns: 0.6 s turning, 0.8 s held still, 0.6 s a sideways shuffle
-const BURST_T0 = 23.0;
+const BURST_T0 = 23.0, BURST_V = 0.62, BURST_LEN = 1.15;   // the dash: top speed (m/s) and how long it pushes (beach2e)
 function scriptAt(t, C) {
   const cmd = { heading: UP, side: 0, fwd: 0, acc: 1.2, eyes: [1, 1], look: [0, 0] };
   const env = (a, b, x, r = 0.35) => smooth(a, a + r, x) * (1 - smooth(b - r, b, x));
@@ -606,15 +646,15 @@ function scriptAt(t, C) {
   } else if (t < BURST_T0) {
     cmd.heading = UP;
     if (t > 22.4 && t < 22.7) cmd.look = [-0.6, -0.6];
-  } else if (t < BURST_T0 + 0.45) {                 // a burst to its left: in over a few frames
-    cmd.side = -1.6; cmd.acc = 16; cmd.stand = 0.62;
+  } else if (t < BURST_T0 + BURST_LEN) {           // a dash to its left: in over a few frames
+    cmd.side = -BURST_V; cmd.acc = 6.5; cmd.stand = 0.62;
   } else if (t < 26.0) {
     if (!C.stopped && Math.hypot(C.vx, C.vy) < 0.02) C.stopped = true;
-    if (!C.stopped) { cmd.side = 0; cmd.acc = 14; cmd.skid = true; cmd.stand = 0.4; }   // the skid: stopping hard, feet sliding
+    if (!C.stopped) { cmd.side = 0; cmd.acc = 5.5; cmd.skid = true; cmd.stand = 0.4; }   // the skid: stopping hard, feet sliding
     else {                                           // frozen: only the eyes move
       cmd.freeze = true;
-      if (t > 24.2 && t < 24.9) cmd.look = [0.8, 0.8];
-      if (t > 25.0 && t < 25.35) cmd.eyes = [0.2, 1];
+      if (t > 24.7 && t < 25.3) cmd.look = [0.8, 0.8];
+      if (t > 25.4 && t < 25.7) cmd.eyes = [0.2, 1];
     }
   } else return threatScript(t, C, cmd);
   return cmd;
@@ -692,7 +732,7 @@ function crabCrop(w, h, up = 0) {
 }
 // The stills: eight headings, and the poses (threat, freeze), cropped from the clip's frames at viewing size, and grey.
 const STILL_HEADINGS = [0, 45, 90, 135, 180, 225, 270, 315].map(d => ({ d, t: d === 0 ? 0.8 : TURN_T0 + (d / 45 - 1) * TURN_STEP + 1.2 }));
-const STILL_POSES = [['walking sideways, to its right', 3.3], ['burst', 23.32], ['freeze (only the eyes move)', 24.6], ['rising', 26.95], ['threat stance, facing the pointer', 28.8], ['settled', 33.9]];
+const STILL_POSES = [['walking sideways, to its right', 3.3], ['dash', 23.6], ['freeze (only the eyes move)', 25.0], ['rising', 26.95], ['threat stance, facing the pointer', 28.8], ['settled', 33.9]];
 async function stills() {
   const k = S.canvas.width / S.SCR.w, cw = Math.round(470 * k), chh = Math.round(420 * k), pad = Math.round(14 * k), lab = Math.round(26 * k);
   const shots = async list => { const out = []; for (const [name, t] of list) { advance(t); const cv = composite(), [x, y, w, h] = crabCrop(cw, chh); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h); out.push([name, c]); } return out; };
@@ -714,10 +754,10 @@ async function stills() {
   const pick = tag => want.filter(w => w[0] === tag).map(w => got[order.indexOf(w)]);
   const heads = pick('h'), poses = pick('p');
   const out = [];
-  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-v3-headings.png'));
-  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-v3-headings-grey.png'));
-  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-v3-poses.png'));
-  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-v3-poses-grey.png'));
+  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-v4-headings.png'));
+  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-v4-headings-grey.png'));
+  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-v4-poses.png'));
+  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-v4-poses-grey.png'));
   return out;
 }
 // A sheet of crops around the crab at clip times (any order), for looking: crabClip.strip([1, 2.5], 'name').
