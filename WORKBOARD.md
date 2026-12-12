@@ -405,6 +405,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach2, one ghost crab (`briefs/beach2.md`): building part A, stills (the same builder, new run). The director:
     "ok" (2026-12-12) to the plan: true size at 2 m, drawn like the spiders, behaviour from the real water, all
     three gestures; stills first and a stop, then behaviour and a clip.
+    Part A built: beach-sketch @ d226dc5 (`reports/beach2.md`, `Tools/beach-sketch/crab.html`, stills): the
+    spider painter carried over, legs as glyphs without blocks, no cyan accent on the crab, the burrow drawn by its
+    spoil. Manager's look: reads as a crab at true size, eyes up and down clear; poses close to each other (alert
+    and picking, dash a wide stance), the resting crouch untidy, the 4 cm crab breaks up. Concern for part B: the
+    shell draws as one, two or three rows depending on where it sits, so it would flicker walking. Shown to the
+    director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
