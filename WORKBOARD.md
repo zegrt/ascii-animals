@@ -411,6 +411,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     and picking, dash a wide stance), the resting crouch untidy, the 4 cm crab breaks up. Concern for part B: the
     shell draws as one, two or three rows depending on where it sits, so it would flicker walking. Shown to the
     director.
+    The director: "too small"; then "1" to the manager's options (a bigger crab, about 10 cm, at the same 2 m
+    camera; not a closer camera, not a crab drawn bigger than its body). Part A2 (`briefs/beach2.md`): a size still
+    at 7.5 and 10 cm, the pose sheet at 10 cm with the resting crouch tidied; building (the same builder).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).

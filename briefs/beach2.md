@@ -11,7 +11,7 @@ are `docs/plans/2026-12-11-habitat-fundamentals.md`. The water failed twice when
 the core was right, so this goes in two parts with a stop between them.
 
 ## Part A: stills (stop after this)
-1. **True size at the 2 m camera** (900 pt per metre): a shell about 5 cm, so about 4 cells across; about 9 cells
+1. **True size at the 2 m camera** (superseded by part A2: bigger) (900 pt per metre): a shell about 5 cm, so about 4 cells across; about 9 cells
    with the legs spread. Vary size a little (4 to 6 cm) only in the still sheet, to show the range.
 2. **The look:** drawn like the Web's spiders (`Sources/OceanKit/Web/Spider.swift`): lit blocks with dark carved
    glyphs, top-left light, soft edge glyphs; legs with planted feet and two-bone joints. A square carapace, two eyes
@@ -22,6 +22,17 @@ the core was right, so this goes in two parts with a stop between them.
 4. A sheet: `stills/crab-poses.png`, plus one still of the crab in a frame from the swash test so the director sees
    it at scale with the water. Then `report in: beach2, part A ready, beach-sketch @ <hash>` and stop until the
    manager says go.
+
+## Part A2: bigger (the director, 2026-12-12)
+On the stills: "too small". The director chose the manager's option 1: **a bigger crab at the same camera**. The
+2 m camera, the water and its speeds stay as approved. The crab becomes a large pale beach crab, about 10 cm shell
+instead of 5 (no longer strictly a ghost crab; keep its look and habits). Its gait, step length, dash distance,
+speed and footprints scale with its body, so it stays a real animal in real water.
+1. One still from the swash test frame with the crab at **7.5 cm** and at **10 cm** shell, side by side (two
+   crabs in one frame, or two frames), so the director picks the size by eye: `stills/crab-sizes.png`.
+2. The pose sheet redrawn at 10 cm (`stills/crab-poses.png`, keep the old one as `crab-poses-5cm.png`), with the
+   resting crouch tidied (legs tucked, not scribbled). Say whether the poses now read apart at this size.
+3. Then `report in: beach2, part A2 ready, beach-sketch @ <hash>` and stop.
 
 ## Part B: behaviour (after go)
 In `Tools/beach-sketch/swash-test.html`, on the approved water, unchanged.
