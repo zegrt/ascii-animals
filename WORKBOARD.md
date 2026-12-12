@@ -495,6 +495,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the family's state pattern, one speed rule in cells per second, judged in a 2-minute unscripted run; calm
     sidesteps for most waves, cursor only when near and fast; good still pose; build in two steps with a stop).
     The director: "ok" to write it. Draft: `docs/plans/2026-12-12-crab-life.md`, pending the director's approval.
+    The director: "did you review?", "ask codex also". Two blind reviews (Claude, Codex), all findings taken into
+    the page: speed cap 0.55 m/s by cell width (dash down from 0.62), 15 fps steps back instead of dashing; small
+    startles often and big scares rarely (skittish); a stimulus-to-response table with the threat trigger and the
+    watch-from-the-mouth beat; burrow and live cursor moved into step 1; non-stalling read-back with a seaward look;
+    legs as the obstacle, feet array in the flow shader, a moving-obstacle test first; tumble and wet sheen defined;
+    waves 6.5 to 9.5 s (was wrong); still pose only for settle(); 1 ms budget; deferred list (second crab, gestures,
+    variation, several screens); repeatable scenes for rare reactions. Pending: the director's approval.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
