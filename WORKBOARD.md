@@ -494,7 +494,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     fundamentals page for the crab's life and the water (design the minute, one world with the sim, a small mind in
     the family's state pattern, one speed rule in cells per second, judged in a 2-minute unscripted run; calm
     sidesteps for most waves, cursor only when near and fast; good still pose; build in two steps with a stop).
-    Pending: the director's go to write it.
+    The director: "ok" to write it. Draft: `docs/plans/2026-12-12-crab-life.md`, pending the director's approval.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
