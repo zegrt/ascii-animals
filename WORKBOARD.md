@@ -493,7 +493,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     quick darts and sudden stops, eye stalks flicking and swivelling, mouthparts and claws picking and wiping, legs
     shifting weight at rest, sideways scuttles of a few steps, never the same twice. Then "like its skitishness type things":
     skittishness is the core, startling at small things (a wave arriving, a sparkle, the pointer), freezing, darting
-    off, peeking back.
+    off, peeking back. Then "also look linto like fuild sims interaction with crab": the crab in the water sim
+    both ways (feet and body part the flow, wakes and foam at its legs; depth and flow at the crab read back so it
+    senses, is pushed or tumbled, and stays wet). Folded into the round 2 plan.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
