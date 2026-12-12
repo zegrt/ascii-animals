@@ -43,6 +43,15 @@
      await crabStills.init(); crabStills.outlineSheet();                           → stills/crab-outlines.png
      crabStills.advance(12.6); crabStills.outlineScene(12.6, [['real', 24, 48], ['legs', 68, 48], ['claws', 112, 48]]);
                                                                                     → stills/crab-outlines-scene.png
+
+   Part A4 (light and structure on the claw-led crab, 15 cm, at the very end of this file):
+     await crabStills.init(); crabStills.advance(12.6); crabStills.advance(14.3);
+     const sands = [{ name: 'dry sand', t: 12.6, c0: 100, r0: 44, burrow: true }, { name: 'wet sand', t: 12.6, c0: 2, r0: 38 },
+                    { name: 'thin film', t: 14.3, c0: 70, r0: 4 }];
+     crabStills.litSheet(sands);                                                    → stills/crab-lit.png
+     crabStills.litSheet(sands, { grey: true });                                    → stills/crab-lit-grey.png
+     crabStills.litScene(12.6, [['alert', 24, 46], ['move', 66, 47], ['rest', 112, 49, 1, true]]);
+                                                                                    → stills/crab-lit-scene.png
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 // The swash test's screen and grid (the same formulas).
@@ -611,7 +620,306 @@ function outlineScene(t, list) {
   }
   return { w: out.width, h: out.height };
 }
-window.crabStills = { init, advance, sheet, scene, plain, save, sandMap, crabCells, crab, outlineSheet, outlineScene, COLS, ROWS, CELL_W, CELL_H };
+// ─── Part A4: light and structure on the claw-led crab ───────────────────────────────────────────────────────────
+// The A3 outline (claw-led, 15 cm) with the family's light: lit blocks inset 1 pt with dark glyphs carved into them,
+// light from the top left. The outline is the same shapes and the same cell rule; only what fills the cells is new.
+// - The shell is a dome: brightest towards the front left, falling off to the back and the edges, the narrow back
+//   dimmer still. Carving follows real marks: a darker line along the front edge, the eye sockets at the front
+//   corners, the H-shaped groove across the back half, and a faint mottling; denser glyphs where darker.
+// - Legs and arms are lit blocks a step under the shell, darker at the joints, a line glyph along each segment.
+// - Claws are the brightest after the shell's highlight; a cell between the small claw and the eye is kept clear.
+// - Accents and flecks far rarer than the spiders' (about one cell in a hundred), none cyan.
+const LIT_RATES = { accent: 0.008, fleck: 0.012 };
+const CLAW_LED = CRAB_DESIGNS.claws;
+// Poses: the legs (angle from forward, extra bend at the knee, length, how much of the lower leg shows from above),
+// the claws (as CRAB_DESIGNS) and the eyes.
+const LIT_POSES = {
+  alert: { eyes: 'up', big: CLAW_LED.big, small: CLAW_LED.small,
+    legs: side => ({ ang: CLAW_LED.ang, bend: CLAW_LED.bend, len: CLAW_LED.legLen, tib: [1, 1, 1, 1] }) },
+  // Walking sideways to its right: the leading legs reach, the trailing ones gather, a pair on each side in the air
+  // (shorter from above); claws carried lower and closer, eyes up.
+  move: { eyes: 'up',
+    big: { shoulder: [0.46, 0.26], elbow: [0.6, 0.44], wrist: [0.46, 0.56], dir: -58, palmL: 0.32, palmW: 0.25, finL: 0.3, finR: 0.06, gap: 18 },
+    small: { shoulder: [0.46, 0.26], elbow: [0.58, 0.42], wrist: [0.44, 0.52], dir: -52, palmL: 0.2, palmW: 0.15, finL: 0.19, finR: 0.042, gap: 14 },
+    legs: side => side > 0
+      ? { ang: [48, 76, 106, 136], bend: [-14, -8, 10, 16], len: [0.7, 0.84, 0.8, 0.68], tib: [1, 0.72, 1, 0.72] }
+      : { ang: [60, 82, 100, 122], bend: [-22, -14, 14, 24], len: [0.64, 0.74, 0.74, 0.62], tib: [0.72, 1, 0.72, 1] } },
+  // Crouched at the burrow: legs folded (from above only the upper leg and a stub past the knee show), claws folded
+  // across the front, the big one over the small; eyes down in their grooves along the front edge.
+  rest: { eyes: 'down',
+    big: { shoulder: [0.4, 0.3], elbow: [0.5, 0.42], wrist: [0.42, 0.5], dir: -84, palmL: 0.34, palmW: 0.24, finL: 0.28, finR: 0.055, gap: 6 },
+    small: { shoulder: [0.4, 0.3], elbow: [0.46, 0.38], wrist: [0.4, 0.42], dir: -80, palmL: 0.2, palmW: 0.14, finL: 0.17, finR: 0.04, gap: 6 },
+    legs: side => ({ ang: [58, 80, 102, 126], bend: [-50, -40, 40, 50], len: [0.62, 0.72, 0.7, 0.6], tib: [0.45, 0.45, 0.45, 0.45] }) },
+};
+const LIT_LEG_T = CLAW_LED.legT, LIT_ARM_T = CLAW_LED.armT;
+
+// The crab's parts in screen points, each a shape tagged with what it is, in drawing order (later wins).
+function litCrabParts(poseName, Wm, cx, cy, big = 1) {
+  const Q = LIT_POSES[poseName], S = Wm * PT_PER_M, P = (v, u) => [cx + v * S, cy - u * S], parts = [];
+  const rod = (kind, v0, u0, v1, u1, r0, r1, core, extra = {}) => {
+    const [x0, y0] = P(v0, u0), [x1, y1] = P(v1, u1);
+    parts.push({ kind, prim: prim.cap(x0, y0, x1, y1, r0 * S, r1 * S), core: core > 0 ? prim.stroke(x0, y0, x0 + (x1 - x0) * core, y0 + (y1 - y0) * core) : null, ...extra });
+  };
+  for (const side of [-1, 1]) {
+    const L4 = Q.legs(side);
+    for (let i = 0; i < 4; i++) {
+      const L = L4.len[i], th = L4.ang[i] * Math.PI / 180, th2 = (L4.ang[i] + L4.bend[i]) * Math.PI / 180;
+      const [hv0, hu] = LEG_HIPS[i], hv = side * (hv0 - 0.04);
+      const ku = hu + Math.cos(th) * 0.46 * L, kv = hv + side * Math.sin(th) * 0.46 * L, tl = 0.54 * L * L4.tib[i];
+      const fu = ku + Math.cos(th2) * tl, fv = kv + side * Math.sin(th2) * tl, t = LIT_LEG_T / 2;
+      const knee = P(kv, ku), hip = P(hv, hu);
+      rod('leg', hv, hu, kv, ku, t, t * 0.9, 1, { side, joints: [hip, knee] });
+      rod('leg', kv, ku, fv, fu, t * 0.85, t * (L4.tib[i] < 0.6 ? 0.6 : 0.15), L4.tib[i] < 0.6 ? 1 : 0.8, { side, joints: [knee], tip: P(fv, fu) });
+    }
+  }
+  // The shell over the legs' roots.
+  const shellPts = [[-0.47, 0.37], [0.47, 0.37], [0.53, 0.28], [0.55, 0.12], [0.52, -0.04], [0.44, -0.2], [0.33, -0.32],
+    [0.2, -0.37], [-0.2, -0.37], [-0.33, -0.32], [-0.44, -0.2], [-0.52, -0.04], [-0.55, 0.12], [-0.53, 0.28]];
+  parts.push({ kind: 'shell', prim: prim.poly(shellPts.map(([v, u]) => P(v, u))) });
+  // Eye stalks (raised eyes only); the eye itself is placed whole afterwards.
+  const eyes = [];
+  for (const side of [-1, 1]) if (Q.eyes === 'up') {
+    rod('stalk', side * 0.42, 0.33, side * 0.49, 0.45, 0.022, 0.022, 1);
+    eyes.push(P(side * 0.5, 0.48));
+  }
+  // Claws over everything: arm, palm, fingers.
+  for (const side of [-1, 1]) {
+    const C = side === big ? Q.big : Q.small, wv = C.wrist[0] * side, wu = C.wrist[1], isBig = side === big;
+    const a = C.dir * Math.PI / 180, au = Math.cos(a), av = side * Math.sin(a), pv = side * au, pu = -Math.sin(a);
+    const [sv, su] = C.shoulder, [ev, eu] = C.elbow;
+    rod('arm', side * sv, su, side * ev, eu, LIT_ARM_T / 2, LIT_ARM_T / 2, 1, { side, joints: [P(side * ev, eu)] });
+    rod('arm', side * ev, eu, wv, wu, LIT_ARM_T / 2, LIT_ARM_T / 2, 1, { side, joints: [P(side * ev, eu)] });
+    const [pcx, pcy] = P(wv + av * C.palmL / 2, wu + au * C.palmL / 2);
+    parts.push({ kind: 'palm', isBig, prim: prim.ell(pcx, pcy, C.palmL / 2 * S, C.palmW / 2 * S, Math.atan2(-au, av)) });
+    for (const f of [-1, 1]) {
+      const b = a + f * (C.gap / 2) * Math.PI / 180, bu = Math.cos(b), bv = side * Math.sin(b);
+      const v0 = wv + av * C.palmL * 0.8 + f * pv * C.palmW * 0.26, u0 = wu + au * C.palmL * 0.8 + f * pu * C.palmW * 0.26;
+      rod('finger', v0, u0, v0 + bv * C.finL, u0 + bu * C.finL, C.finR, C.finR * 0.3, C.finR * S > CELL_W * 0.3 ? 0.7 : 0, { isBig, tip: P(v0 + bv * C.finL, u0 + bu * C.finL) });
+    }
+  }
+  return { parts, eyes, eyesDown: Q.eyes === 'down', S, cx, cy };
+}
+
+// The look of a point of a part: { level, glyph, ink } (or a mark's own look), or null.
+function litLook(crab, part, x, y, key) {
+  const { S, cx, cy } = crab, v = (x - cx) / S, u = -(y - cy) / S;
+  // Carving by light: sparse where bright (':' ';'), denser where darker, never the darkest glyphs on the shell.
+  const ramp = (sh, top = 6) => SKIN_RAMP[clamp(Math.floor((1 - sh / 0.66) * (top + 0.99)), 0, top)];
+  const mottle = (hash3(Math.floor(v / 0.18), Math.floor(u / 0.24), 5) - 0.5) * 2;      // a few cells across
+  switch (part.kind) {
+    case 'shell': {
+      const nv = v / 0.55, nu = u / 0.37, across = clamp(Math.cbrt(Math.abs(nv) ** 3 + Math.abs(nu) ** 3), 0, 1);
+      let sh = lit(nu, nv, across, 0, -1) * (0.86 + 0.14 * clamp(nu, -1, 1)) * (nu < -0.45 ? 0.86 : 1) * (1 + 0.05 * mottle);
+      // The marks.
+      if (Math.hypot(Math.abs(v) - 0.44, u - 0.3) < 0.08) return { level: 44, glyph: crab.eyesDown ? '=' : ' ', ink: crab.eyesDown ? tone(170) : GLYPH_SHADOW, mark: 'socket' };
+      if (u > 0.37 - 0.09 && Math.abs(v) < 0.4) return { level: (90 + sh * 215) * 0.8, glyph: '-', ink: GLYPH_SHADOW, mark: 'front' };
+      // The H: two short grooves down the middle of the shell joined by one across, each a cell wide.
+      const H = (Math.abs(Math.abs(v) - 0.17) < 0.055 && u > -0.16 && u < 0.2) || (Math.abs(u - 0.02) < 0.07 && Math.abs(v) < 0.17);
+      if (H) return { level: (90 + sh * 215) * 0.62, glyph: '#', ink: GLYPH_SHADOW, mark: 'groove' };
+      return { level: 90 + sh * 215, glyph: ramp(sh, 3), ink: GLYPH_SHADOW, mark: '' };
+    }
+    case 'leg': case 'arm': {
+      const near = Math.min(...part.joints.map(([jx, jy]) => Math.hypot(x - jx, y - jy))) / S;
+      const q = part.prim, dir = Math.atan2(q.by - q.ay, q.bx - q.ax);
+      const side = part.side < 0 ? 1.06 : 0.94, base = part.kind === 'arm' ? 178 : 148;
+      const joint = near < 0.07;
+      return { level: base * side * (joint ? 0.6 : 1), glyph: lineGlyph(Math.cos(2 * dir), Math.sin(2 * dir), 0.5), ink: GLYPH_SHADOW };
+    }
+    case 'palm': {
+      const q = part.prim, c = Math.cos(q.rot), sn = Math.sin(q.rot), dx = x - q.cx, dy = y - q.cy;
+      const eu = (dx * c + dy * sn) / q.rx, ev = (-dx * sn + dy * c) / q.ry, across = clamp(Math.hypot(eu, ev), 0, 1);
+      const sh = lit(-dy / q.rx, dx / q.rx, across, 0, -1);
+      return { level: (part.isBig ? 110 : 100) + sh * 190, glyph: ramp(sh, 4), ink: GLYPH_SHADOW };
+    }
+    case 'finger': {
+      const [tx, ty] = part.tip, toTip = Math.hypot(x - tx, y - ty) / S;
+      const sh = clamp(0.3 + toTip * 2, 0, 0.66);
+      return { level: (part.isBig ? 150 : 140) + sh * 110, glyph: ramp(sh, 4), ink: GLYPH_SHADOW };
+    }
+    case 'stalk': return { level: 170, glyph: '|', ink: GLYPH_SHADOW };
+  }
+  return null;
+}
+
+// The crab's cells: the same cell rule as the A3 outline, now with each cell's look.
+function litCrabCells(crab, id = 21) {
+  const { parts } = crab, out = new Map();
+  const at = (x, y) => { for (let i = parts.length - 1; i >= 0; i--) if (insidePrim(parts[i].prim, x, y)) return parts[i]; return null; };
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of parts) { const q = p.prim, pts = q.t === 'poly' ? q.pts : q.t === 'ell' ? [[q.cx - q.rx, q.cy - q.rx], [q.cx + q.rx, q.cy + q.rx]] : [[q.ax - q.ra, q.ay - q.ra], [q.bx + q.ra, q.by + q.ra], [q.ax + q.ra, q.ay + q.ra], [q.bx - q.ra, q.by - q.ra]];
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
+  const S = crab.S, keyOf = (x, y) => Math.floor(hash3(Math.round((x - crab.cx) / (S * 0.09)), Math.round((y - crab.cy) / (S * 0.09)), id) * 4294967295);
+  const block = (c, r, part, x, y) => {
+    const k = keyOf(x, y), L = litLook(crab, part, x, y, k); if (!L) return;
+    const roll = hash3(k, 3, 7);
+    let ink = L.ink;
+    if (!L.mark && part.kind !== 'stalk') ink = roll < LIT_RATES.accent ? ACCENTS[k % ACCENTS.length] : roll < LIT_RATES.accent + LIT_RATES.fleck ? FLECK : ink;
+    out.set(r * 4096 + c, { c, r, glyph: L.glyph, ink, block: tone(L.level), part: part.kind });
+  };
+  for (let r = Math.floor(y0 / CELL_H) - 1; r <= Math.floor(y1 / CELL_H) + 1; r++)
+    for (let c = Math.floor(x0 / CELL_W) - 1; c <= Math.floor(x1 / CELL_W) + 1; c++) {
+      const x = c * CELL_W, y = r * CELL_H, mx = x + CELL_W / 2, my = y + CELL_H / 2, centre = at(mx, my);
+      let hits = centre ? 1 : 0;
+      for (const [fx, fy] of [[0.25, 0.3], [0.75, 0.3], [0.25, 0.72], [0.75, 0.72]]) if (at(x + fx * CELL_W, y + fy * CELL_H)) hits++;
+      if (!hits) continue;
+      const cover = hits / 5;
+      if (centre && cover >= 0.6) block(c, r, centre, mx, my);
+      else {
+        const k = keyOf(mx, my), set = cover >= 0.5 ? EDGE_HEAVY : EDGE_LIGHT;
+        // Soft edges dim toward the narrow back of the shell, as the light falls off there.
+        const back = clamp(-(my - crab.cy) / S, -1, 1) < -0.2 ? 0.8 : 1;
+        out.set(r * 4096 + c, { c, r, glyph: set[(k >>> 8) % set.length], ink: tone((70 + cover * 80) * back), block: null, part: 'edge' });
+      }
+    }
+  // Thin limbs are at least one cell along their line, as the Web's legs are; a part above them still wins.
+  for (let i = 0; i < parts.length; i++) {
+    const q = parts[i].core; if (!q) continue;
+    const len = Math.hypot(q.bx - q.ax, q.by - q.ay), n = Math.max(1, Math.ceil(len / (CELL_W * 0.1))), acc = new Map();
+    for (let k = 0; k <= n; k++) {
+      const x = q.ax + (q.bx - q.ax) * k / n, y = q.ay + (q.by - q.ay) * k / n, c = Math.floor(x / CELL_W), r = Math.floor(y / CELL_H);
+      const id = r * 4096 + c, a = acc.get(id) || { c, r, cov: 0, x, y }; a.cov += len / n / CELL_W; acc.set(id, a);
+    }
+    for (const [cid, a] of acc) {
+      if (a.cov < 0.12) continue;
+      const mx = (a.c + 0.5) * CELL_W, my = (a.r + 0.5) * CELL_H, above = at(mx, my), have = out.get(cid);
+      if (have && have.block && above && parts.indexOf(above) > i) continue;
+      block(a.c, a.r, parts[i], a.x, a.y);
+    }
+  }
+  // The raised eyes, whole: a dark cell with the pale bead, and the claw cells beside it cleared, so the small
+  // claw stands apart from the eye.
+  for (const [ex, ey] of crab.eyes) {
+    const c = Math.floor(ex / CELL_W), r = Math.floor(ey / CELL_H);
+    for (const [dc, dr] of [[-1, 0], [1, 0], [-1, -1], [0, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const k = out.get((r + dr) * 4096 + c + dc);
+      if (k && (k.part === 'palm' || k.part === 'finger' || k.part === 'arm' || k.part === 'edge')) out.delete((r + dr) * 4096 + c + dc);
+    }
+    out.set(r * 4096 + c, { c, r, glyph: 'o', ink: [215, 222, 236], block: tone(26), part: 'eye' });
+  }
+  return [...out.values()];
+}
+
+// The Web's garden spider in its real look (WebPainter.drawSpider, species araneus, dark theme), at rest, at its size
+// on a laptop: legs as glyphs on dim blocks in two shades along each segment, the body lit from the top left with the
+// cross on its dark folium, the family's accents and flecks at the spiders' rates.
+function spiderLitCells(cx, cy, B = 130, id = 9) {
+  const sp = { pro: [0.18, 0.15], abd: [0.32, 0.29], legLen: [1.5, 1.38, 0.95, 1.3], hip: [34, 68, 106, 142], rest: [26, 60, 108, 152], reach: [0.86, 0.82, 0.74, 0.84], tint: [1.1, 0.96, 0.8], leg: 176, band: 0.16 };
+  const pa = sp.pro[0] * B, pb = sp.pro[1] * B, aa = sp.abd[0] * B, ab = sp.abd[1] * B, pu = pa * 0.92, au = -aa * 0.95;
+  const out = new Map(), acc = new Map();
+  const seg = (x0, y0, x1, y1, lv) => {
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / (CELL_W * 0.15))), phi = Math.atan2(y1 - y0, x1 - x0), step = len / n / CELL_W;
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n, c = Math.floor(x / CELL_W), r = Math.floor(y / CELL_H), i = r * 4096 + c;
+      let s = acc.get(i); if (!s) acc.set(i, s = { c, r, cov: 0, c2: 0, s2: 0, m: 0, a: 0 });
+      const w = (k === 0 || k === n) ? step / 2 : step;
+      s.cov += w; s.c2 += Math.cos(2 * phi) * w; s.s2 += Math.sin(2 * phi) * w; s.m += (y / CELL_H - r) * w; s.a = Math.max(s.a, lv);
+    }
+  };
+  const P = (v, u) => [cx + v, cy - u];
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const L = sp.legLen[i] * B, hA = sp.hip[i] * Math.PI / 180, rA = sp.rest[i] * Math.PI / 180, R = sp.reach[i] * L;
+    const hu = pu + Math.cos(hA) * pa * 0.72, hv = side * Math.sin(hA) * pb * 0.86, fu = hu + Math.cos(rA) * R, fv = hv + side * Math.sin(rA) * R;
+    const A0 = 0.46 * L, B0 = 0.56 * L, d = Math.hypot(fu - hu, fv - hv), base = Math.atan2(fv - hv, fu - hu);
+    const A = Math.acos(clamp((A0 * A0 + d * d - B0 * B0) / (2 * A0 * d), -1, 1));
+    const k1 = [hu + Math.cos(base + A) * A0, hv + Math.sin(base + A) * A0], k2 = [hu + Math.cos(base - A) * A0, hv + Math.sin(base - A) * A0];
+    const [ku, kv] = side * k1[1] >= side * k2[1] ? k1 : k2;
+    const [hx, hy] = P(hv, hu), [kx, ky] = P(kv, ku), [fx, fy] = P(fv, fu), lv = sp.leg;
+    seg(hx, hy, (hx + kx) / 2, (hy + ky) / 2, lv); seg((hx + kx) / 2, (hy + ky) / 2, kx, ky, lv * (1 - sp.band));
+    seg(kx, ky, (kx + fx) / 2, (ky + fy) / 2, lv * 0.92); seg((kx + fx) / 2, (ky + fy) / 2, fx, fy, lv * (1 - sp.band) * 0.92);
+  }
+  for (const [i, s] of acc) if (s.cov >= 0.12) out.set(i, { c: s.c, r: s.r, glyph: lineGlyph(s.c2 / s.cov, s.s2 / s.cov, s.m / s.cov), ink: tone(s.a * 1.12, sp.tint), block: tone(s.a * 0.34, sp.tint) });
+  const sample = (x, y) => {
+    const u = -(y - cy), v = x - cx, key = Math.floor(hash3(Math.round(u / (CELL_W * 0.9)), Math.round(v / (CELL_W * 0.9)), id) * 4294967295);
+    let eu = (u - pu) / pa, ev = v / pb, e = eu * eu + ev * ev;
+    if (e < 1) return { flag: 'body', shade: lit(eu / pa, ev / pb, Math.sqrt(e), 0, -1) * 0.92, key };
+    eu = (u - au) / aa; ev = v / ab; e = eu * eu + ev * ev;
+    if (e >= 1) return null;
+    let flag = 'body';
+    const mid = Math.abs(v) < Math.max(ab * 0.16, CELL_W * 0.55), bar = Math.abs(u - au - aa * 0.28) < Math.max(aa * 0.12, CELL_H * 0.5) && Math.abs(v) < ab * 0.5;
+    if ((mid && eu > -0.45 && eu < 0.78) || bar) flag = 'cross'; else if (Math.abs(ev) < 0.62 + 0.12 * Math.sin(eu * 9) && eu < 0.6) flag = 'mark';
+    return { flag, shade: lit(eu / aa, ev / ab, Math.sqrt(e), 0, -1), key };
+  };
+  const R = (sp.pro[0] + sp.abd[0]) * 2.1 * B;
+  for (let r = Math.floor((cy - R) / CELL_H); r <= Math.floor((cy + R) / CELL_H); r++) for (let c = Math.floor((cx - R) / CELL_W); c <= Math.floor((cx + R) / CELL_W); c++) {
+    const x = c * CELL_W, y = r * CELL_H, h = sample(x + CELL_W / 2, y + CELL_H / 2);
+    let hits = h ? 1 : 0;
+    for (const [fx, fy] of [[0.25, 0.3], [0.75, 0.3], [0.25, 0.72], [0.75, 0.72]]) if (sample(x + fx * CELL_W, y + fy * CELL_H)) hits++;
+    if (!hits) continue;
+    const cover = hits / 5, key = h ? h.key : Math.floor(hash3(c, r, id) * 4294967295);
+    if (!h || cover < 0.6) { const set = cover >= 0.5 ? EDGE_HEAVY : EDGE_LIGHT; out.set(r * 4096 + c, { c, r, glyph: set[(key >>> 8) % set.length], ink: tone(70 + cover * 80, sp.tint), block: null }); continue; }
+    const roll = hash3(key, Math.floor(key % 97 / 41), 7), sh = h.shade;
+    let level, glyph, ink;
+    if (h.flag === 'cross') { level = 110 + sh * 70; glyph = '+'; ink = [242, 246, 255]; }
+    else if (h.flag === 'mark') { level = 22 + sh * 26; glyph = '#%@'[(key >>> 8) % 3]; ink = tone(70, sp.tint); }
+    else {
+      level = 48 + sh * 150; glyph = SKIN_RAMP[clamp(Math.floor((1 - sh) * 8.99) + ((key >>> 4) % 3) - 1, 0, 8)];
+      ink = roll < 0.06 ? ACCENTS[key % ACCENTS.length] : roll < 0.1 ? FLECK : sh > 0.55 ? GLYPH_LIT : GLYPH_SHADOW;
+    }
+    out.set(r * 4096 + c, { c, r, glyph, ink, block: tone(level, sp.tint) });
+  }
+  return [...out.values()];
+}
+
+// A window of the frame (cell c0, r0) at (ox, oy) on ctx, with cell lists drawn over it (cells in screen cells).
+function litPanel(ctx, D, win, lists, ox, oy) {
+  const sx = win.c0 * CELL_W * DPR, sy = win.r0 * CELL_H * DPR, w = win.cols * CELL_W * DPR, h = win.rows * CELL_H * DPR;
+  ctx.drawImage(src, sx, sy, w, h, ox, oy, w, h);
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
+  for (const L of lists) drawCells(ctx, D, L, sx, sy, ox, oy);
+  ctx.restore();
+}
+// The crab's centre for a window: the window's middle, on a cell boundary across and half a row down, shifted down
+// by `down` shell widths so the raised claws fit.
+const snapFront = (y, Wm) => { const f = 0.37 * Wm * PT_PER_M; return Math.round((y - f) / CELL_H) * CELL_H + f + 0.5; };   // the shell's front edge on a row line
+const winMid = (win, Wm, down = 0) => [(win.c0 + Math.round(win.cols / 2)) * CELL_W, snapFront((win.r0 + Math.floor(win.rows / 2) + 0.5) * CELL_H + down * Wm * PT_PER_M, Wm)];
+const LIT_POSE_NAMES = [['rest', 'resting at the burrow, eyes down'], ['move', 'on the move, claws lower'], ['alert', 'alert, claws up']];
+function burrowFor(win, Wm) { const [x, y] = winMid(win, Wm, 0.1); return burrowCells(VIEW.x + x / PT_PER_M, VIEW.y + (y + 0.62 * Wm * PT_PER_M) / PT_PER_M, Wm, Math.PI / 2, 3).map(k => ({ ...k, burrow: true })); }
+// The sheet: rows are the sands, columns the three poses and the Web's spider; a last row has the flat A3 outline
+// beside the lit alert pose. opt.grey draws it all in greyscale.
+function litSheet(sands, opt = {}) {
+  const Wm = opt.W || 0.15, cols = opt.cols || 36, rows = opt.rows || 18, gap = 24, left = 200, top = 70;
+  const pw = cols * CELL_W * DPR, ph = rows * CELL_H * DPR, n = LIT_POSE_NAMES.length + 1;
+  out.width = Math.round(left + n * (pw + gap)); out.height = Math.round(top + (sands.length + 1) * (ph + gap) + 60);
+  const ctx = out.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height);
+  [...LIT_POSE_NAMES.map(p => p[1]), "the Web's garden spider, as drawn there"].forEach((t, i) => label(ctx, t, left + i * (pw + gap), 28));
+  label(ctx, `${Wm * 100} cm shell`, 16, 28);
+  const down = { rest: 0.1, move: 0.12, alert: 0.24 };
+  sands.forEach((s, j) => {
+    label(ctx, s.name, 16, top + j * (ph + gap) + ph / 2 - 11);
+    const D = use(s.t), win = { c0: s.c0, r0: s.r0, cols, rows }, oy = top + j * (ph + gap);
+    LIT_POSE_NAMES.forEach(([p], i) => {
+      const [x, y] = winMid(win, Wm, down[p]), C = litCrabParts(p, Wm, x, y);
+      litPanel(ctx, D, win, [...(p === 'rest' && s.burrow ? [burrowFor(win, Wm)] : []), litCrabCells(C, 21 + i)], left + i * (pw + gap), oy);
+    });
+    const [x, y] = winMid(win, Wm, 0.15);
+    litPanel(ctx, D, win, [spiderLitCells(x, y + 2 * CELL_H)], left + LIT_POSE_NAMES.length * (pw + gap), oy);
+  });
+  // The flat A3 outline beside the lit alert pose, on the first sand.
+  const s = sands[opt.compare || 0], D = use(s.t), win = { c0: s.c0, r0: s.r0, cols, rows }, oy = top + sands.length * (ph + gap) + 40;
+  label(ctx, 'the A3 outline', left, oy - 34); label(ctx, 'lit, alert', left + pw + gap, oy - 34);
+  const [x, y] = winMid(win, Wm, down.alert);
+  litPanel(ctx, D, win, [outlineCells(crabOutline('claws', Wm, x, y), 0, 0).map(k => ({ ...k, glyph: k.glyph || ' ', ink: FLAT, block: k.block ? FLAT : null }))], left, oy);
+  litPanel(ctx, D, win, [litCrabCells(litCrabParts('alert', Wm, x, y), 23)], left + pw + gap, oy);
+  if (opt.grey) greyOut();
+  return { w: out.width, h: out.height };
+}
+function greyOut() {
+  const ctx = out.getContext('2d'), im = ctx.getImageData(0, 0, out.width, out.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); d[i] = d[i + 1] = d[i + 2] = g; }
+  ctx.putImageData(im, 0, 0);
+}
+// A whole frame with lit crabs: [pose, column, row, big side] each; burrows: [column, row] under resting crabs.
+function litScene(t, list, Wm = 0.15) {
+  const D = use(t); out.width = src.width; out.height = src.height;
+  const ctx = out.getContext('2d'); ctx.drawImage(src, 0, 0);
+  list.forEach(([p, c, r, big = 1, burrow = false], i) => {
+    const x = c * CELL_W, y = snapFront((r + 0.5) * CELL_H, Wm);
+    if (burrow) drawCells(ctx, D, burrowCells(VIEW.x + x / PT_PER_M, VIEW.y + (y + 0.62 * Wm * PT_PER_M) / PT_PER_M, Wm, Math.PI / 2, 3).map(k => ({ ...k, burrow: true })), 0, 0, 0, 0);
+    drawCells(ctx, D, litCrabCells(litCrabParts(p, Wm, x, y, big), 31 + i), 0, 0, 0, 0);
+  });
+  return { w: out.width, h: out.height };
+}
+window.crabStills = { init, advance, sheet, scene, plain, save, sandMap, crabCells, crab, outlineSheet, outlineScene, litSheet, litScene, COLS, ROWS, CELL_W, CELL_H };
 </script>
 </body>
 </html>

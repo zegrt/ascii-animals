@@ -1,19 +1,90 @@
-# Report beach2 (part A: stills, A2: bigger, A3: outlines)
+# Report beach2 (part A: stills, A2: bigger, A3: outlines, A4: light and structure)
 
-Status: part A3 ready, with concerns; part B not started (waits for go)
-Board commit: 97a5fb9 (part A3); 6bc7397 (part A2); abcfb54 (part A)
-Work commit: the commit that updates this report on `beach-sketch` (parent 867fd30); A2 was 867fd30, A was d226dc5
-Observed before editing: the brief at 97a5fb9 ("Part A3"); the Web's spider (`Spider.swift`, species `araneus`, and
-  `WebPainter.swift`: legs are filled cells along their line); the Meadow's butterfly (`ButterflyPainter`, the
-  monarch's wing outlines and its 22-cell span); beach-sketch at 867fd30.
-Checks run: the outline sheet and the scene still at viewing size (DPR 2, saved at 144 dpi so they open at point
-  size); each outline's size in cells measured from what it draws. The sheet is one flat tone, so it is its own
-  greyscale check.
+Status: part A4 ready, with concerns; part B not started (waits for go)
+Board commit: ce3bce4 (part A4); 97a5fb9 (A3); 6bc7397 (A2); abcfb54 (A)
+Work commit: the commit that updates this report on `beach-sketch` (parent 175f610); A3 was 175f610, A2 867fd30,
+  A d226dc5
+Observed before editing: the brief at ce3bce4 ("Part A4"); the Web's spider painter again (`WebPainter.swift`,
+  `drawSpider` and `sample`: the levels, the cross and folium, legs as glyphs on dim blocks, the accent and fleck
+  rates) and the garden spider's numbers in `Spider.swift`; beach-sketch at 175f610.
+Checks run: the sheet, its greyscale and the scene at viewing size (DPR 2, saved at 144 dpi so they open at point
+  size) and at full size; the lit alert crab's cells compared one by one with the A3 outline's at the same place.
 Target check: Chromium (the preview browser) at the director's laptop size, 1800 x 1169 pt, DPR 2; the app was not
   launched (sketch only).
-Files changed: `Tools/beach-sketch/crab.html` (A3: a flat outline section at the end; the older painter is kept),
-  `Tools/beach-sketch/stills/crab-outlines.png` and `crab-outlines-scene.png` (new), this report. `swash-test.html`
-  is unchanged.
+Files changed: `Tools/beach-sketch/crab.html` (A4: a lit section at the end; the A3 outlines and the older painter
+  are kept), `Tools/beach-sketch/stills/crab-lit.png`, `crab-lit-grey.png`, `crab-lit-scene.png` (new), this report.
+  `swash-test.html` is unchanged.
+
+## Part A4: light and structure (claw-led, 15 cm)
+
+The director chose the claw-led outline at 15 cm. This part fills that outline in the family's look: lit blocks
+inset 1 pt with dark glyphs carved into them, light from the top left, soft edge glyphs where a cell is only partly
+covered.
+
+- **`stills/crab-lit.png`**: three poses across (resting at the burrow with eyes down, on the move with claws
+  lower, alert with claws up), each on dry sand, wet sand and the thin film, with the Web's garden spider in its
+  real look in the last column. The bottom row has the flat A3 outline beside the lit alert crab, at the same place
+  on the same sand. `crab-lit-grey.png` is the same in greyscale.
+- **`stills/crab-lit-scene.png`**: a whole swash frame (12.6 s, wave 2 draining) at true size: alert on the wet
+  sand on the left, on the move in the middle, resting at its burrow on the dry sand on the right.
+
+The outline still shows through: the lit alert crab covers the same cells as the A3 outline, except two eye-stalk
+cells added and four arm cells cleared beside the eyes (133 blocks against 135). Only what fills the cells is new.
+
+How it's lit:
+
+- **Shell as a dome.** Brightest a little in from the front left (level about 230), falling off to the edges and
+  the back (about 90), the narrow back a step dimmer again, and its soft edge cells dimmer too. Carving follows the
+  light: `:` and `;` where bright, `t` and `%` where it turns away, never the heaviest glyphs.
+- **Real marks instead of random carving.** A darker line along the front edge (`-` on slightly dimmer blocks,
+  the front edge sits on a row line so it draws straight). The eye sockets at the front corners as dark cells (with
+  eyes down, `=` in them: the eye lying in its groove). The H groove across the middle as darker `#` cells, two
+  short grooves joined by one across. A faint mottling of a few percent in the level, a few cells across.
+- **Legs and arms:** lit blocks a step under the shell (legs about 140 to 160, arms about 170 to 190, the left side
+  a touch brighter, facing the light), a line glyph along each segment, and darker blocks at the joints (hip, knee, elbow).
+  Tips stay pointed with edge glyphs.
+- **Claws:** the brightest parts after the shell's highlight (palms up to about 230 at their lit side, fingers
+  about 180 to 220, paler toward the base). The cells next to each eye are kept clear of claw and arm, so the small
+  claw stands apart from the eye with a dark cell between.
+- **Eyes:** raised, a dark cell with a pale `o` on top of a short `|` stalk at each front corner.
+- **Accents and flecks:** about one cell in a hundred for accents and a little more for flecks (the spiders use 6 %
+  and 4 %), none cyan. Each crab shows one or two.
+
+The poses: **resting** is crouched at the burrow mouth, legs folded so only the upper leg and a stub past the
+knee show, both claws folded across the front (the big one over the small), eyes down. **On the move** walks to its
+right: the leading legs reach, the trailing ones gather, one pair on each side in the air and shorter from above;
+claws carried lower and closer in front, eyes up. **Alert** is the A3 outline: claws held up and open, eyes up.
+
+**Watched.** At viewing size the crab now reads rounded rather than as a tile field: a pale front left falling off
+to a dimmer back, the H visible as a darker mark in the middle, a straight dark front edge with the eyes standing on
+its corners. Legs read as jointed limbs a step under the shell. On all three sands the shell and claws are the
+brightest things in the panel; in greyscale the order holds (claws and the shell's front left first, then the
+legs, then the edge glyphs). Next to the spider the two look like one family: lit blocks, carved glyphs, line
+glyphs on the legs; the crab is paler and its carving sparser. In the scene the three crabs read as crabs at a
+glance, and the resting one reads as tucked in by its burrow's spoil.
+
+Part A4 rulings:
+
+- **Carving is driven by light and by the marks only,** with no per-cell jitter. The spiders' carving jitters by a
+  glyph either way; on the crab that made the marks unreadable.
+- **The shell's front edge is snapped to a row line** when the crab is placed, so the broad straight front draws
+  as one straight row. In motion that will need care (part B): either keep the snap while it walks sideways, which
+  it mostly does, or accept a front edge that is softer between rows.
+- **The leg blocks are lit, with dark line glyphs,** not the Web's bright glyph on a dim block. The brief asks for
+  lit blocks; the Web's legs are dim blocks with a bright stroke. Cost if wrong: one more difference from the Web.
+
+Part A4 concerns:
+
+- **The big claw's gap reads only as edge glyphs.** At 15 cm the two fingers' tips are about two cells apart, but
+  the gap between them is partly covered, so it shows as a soft notch, not a clear dark V. It is the A3 outline's
+  claw; a clearer gap means a little more spread or longer fingers, which changes the outline.
+- **The claws sit a little apart from the body** in the alert pose: the arms are a step dimmer than the claws and
+  cross the grid diagonally, so they read as a thin link. Brighter arms would tie them on but compete with the
+  claws.
+- **The thin film panels:** the film at 14.3 s is a band about eight rows deep, so on that row the crab's body is on
+  the film and its legs reach onto the water above and the soaked sand below.
+- **Flecks show as white glyphs** on one or two cells of each crab; frozen in a still they look like small lights.
+  In motion they would re-roll as on the spiders. Fewer or none is one number.
 
 ## Part A3: outlines first
 
