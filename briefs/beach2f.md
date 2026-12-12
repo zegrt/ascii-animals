@@ -23,6 +23,11 @@ first, all of it.** This is step 1 of its two; stop after it.
 5. **Speed rule:** top 0.55 m/s, drawn peak at most 0.65; at 15 fps it steps back instead of dashing.
 6. **Still frame:** a settle path that puts the crab in a resting pose.
 7. **The flat middle leg** that reads as a run of 6 to 8 `-`.
+8. **Lean from the foundation** (correction 2026-12-12, the director: "aslo think bloat and pref also from the
+   foundation onwards"): meet the page's section 8 budgets from the first line, not as a later pass. Report each
+   budget with its number: frame time and the mind's CPU time (walking, dashing, at rest; 60, 30, 15 fps), allocation
+   per frame, read-back size, lines in the mind, lines in the live page against 98f1bde, what moved to the test file
+   or was removed.
 
 ## Checks (the page's "How it's judged", step 1 part)
 - `clips/crab-life-seedA.mp4` and `clips/crab-life-seedB.mp4`: 2 minutes each, unscripted, true size, 60 fps,
