@@ -472,6 +472,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     steps, no burst streaks, claws rise as claws. Clip v3 and walk/burst strips.
     Correction 2026-12-12 (the director: "also like movement felt linera"): not linear, speed surges with the steps,
     eased starts, stops and turns, a bending path; brief updated and the run restarted on it.
+    Built: beach-sketch @ 7d7e777 (done with concerns, `reports/beach2d.md`, clip `clips/crab-body-v3.mp4`, stills
+    v3, `crab-walk-strips.png`, `crab-body-v3-motion.png`): planted-leg shimmer 150 to 25 changes a second at 60 fps;
+    walk speed pulses with each step (0.13 to 0.28 m/s), eased starts, a lean past the stop, eased turns; 0 other
+    cells; clip matches the page; 2.7 ms walking. Manager's check: the shell reads round and shaded, legs clean
+    strokes that hold still, tucked claws show as two lumps, claws rise as claws. Left: the surge is perfectly regular
+    (variation belongs to the life round), one trailing leg still streaks in the burst for a few frames, the front
+    edge between eyes and claws is a loose band of `. ' , :`, the raised arms read dotted, the back-right of the shell
+    runs dark (`S X`). Shown to the director.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
     water" (2026-12-12): footprints and dug sand, the glow it stirs, dodging or being caught by a wave, wet sheen.
     Also queued, the director: "also like peorper small critter behiaviors and life motion of a vrab" (2026-12-12):
