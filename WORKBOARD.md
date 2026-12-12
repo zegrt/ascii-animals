@@ -436,6 +436,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     about 1 %; the outline kept (133 blocks against 135). Manager's look: reads as a crab and as family with the
     spider; the claws float apart from the body (dim arms), the rows of `-` on the front edge and legs make it look
     mechanical, the big claw's gap is a soft notch. Shown to the director.
+    The director: "also they dont need to be like paralel to the screen", then "takestep back and think more about
+    the result and the proicess", then "ok" to the manager's step back: reference first, then the crab's
+    fundamentals on one page, one body like the spiders at any heading, judged in a clip from the first showing.
+    Reference board (photos, kept local) and `docs/plans/2026-12-12-crab-fundamentals.md`: shown to the director.
+    Nothing building.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
