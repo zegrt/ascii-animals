@@ -470,6 +470,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach2d, polish the crab's parts and its motion (`briefs/beach2d.md`): building (the same builder thread, fresh
     context). Shell carved across the ramp, legs as stable strokes, tucked claws visible, legs hold still between
     steps, no burst streaks, claws rise as claws. Clip v3 and walk/burst strips.
+    Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
+    water" (2026-12-12): footprints and dug sand, the glow it stirs, dodging or being caught by a wave, wet sheen.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
