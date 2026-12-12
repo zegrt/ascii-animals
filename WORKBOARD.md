@@ -501,7 +501,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     watch-from-the-mouth beat; burrow and live cursor moved into step 1; non-stalling read-back with a seaward look;
     legs as the obstacle, feet array in the flow shader, a moving-obstacle test first; tumble and wet sheen defined;
     waves 6.5 to 9.5 s (was wrong); still pose only for settle(); 1 ms budget; deferred list (second crab, gestures,
-    variation, several screens); repeatable scenes for rare reactions. Pending: the director's approval.
+    variation, several screens); repeatable scenes for rare reactions. The director: "ok" (approved 2026-12-12).
+  - beach2f, the crab's life step 1, the mind and the water reaching the crab (`briefs/beach2f.md`): building (the
+    same builder thread, fresh context). Two 2-minute unscripted runs, five scenes, a live cursor. Stop after step 1.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
