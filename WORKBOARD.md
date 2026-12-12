@@ -527,6 +527,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     50 MB. Correction 2026-12-12 (the director: "i mmeant i also wanted it to hang out also"; the manager had read
     "doesnt just hang out" the wrong way round): hanging out in view is a real state, about a third of the time,
     besides the busy activities; page 4b and brief item 3 fixed, run restarted.
+    Built: beach-sketch @ 4d6907f (done with concerns, `reports/beach2g.md`): dry band by framing (`?shore=1.43`, the
+    sim untouched, highest run-up 30.5 cm above the bottom), a round burrow with a lit crest and a one-sided fan,
+    dig/haul/fling/wander/groom and hanging out; hang out 31 to 42 %, hidden 0 to 5 %, no water ducks; budgets met
+    (mind 464 lines, a little over the weaver's 391); clips 36 to 47 MB. Manager's check: the crab now lives in view
+    and busy; the burrow reads as one hole, not two lobes. Concerns for the director: the framing now shows no
+    standing sea, the screen's top is the swash zone; the sand balls use the eye glyph `●`; neither 2-minute run has
+    a scare, so the burrow cycle shows only in the dig scene. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
