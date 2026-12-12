@@ -715,7 +715,50 @@ function uploadOverlay() {
     gl.bindTexture(gl.TEXTURE_2D, OVT[k]);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, COLS, r1 - r0 + 1, gl.RGBA, gl.FLOAT, HOOK.ov[k].subarray(r0 * COLS * 4, (r1 + 1) * COLS * 4));
   }
-  HOOK.dirty = [0, -1];
+  HOOK.dirty[0] = 0; HOOK.dirty[1] = -1;
+}
+
+// A host may also ask what the water is doing round its creature (HOOK.sense: { wx, wy, sx, sy, data, ... }): once a
+// sim frame, 32 × 32 texels from the window at (wx, wy) metres, every sx-th texel across and sy-th down, each depth
+// (m), flow (m/s, x and y) and light (the glow, or 1 for a fresh flash). Read back without waiting: the read goes into
+// a buffer behind a fence and is picked up at the start of a later frame once the GPU has done it (one frame late);
+// until then the host keeps the last one. Every `every`-th sim frame only: in a browser, taking the buffer is a
+// round trip to the GPU process (about 0.45 ms however small the read), so the host reads only a few times a second.
+// With no host none of this is made or run.
+const SENSE_N = 32;
+const FS_SENSE = HEAD + `
+uniform sampler2D D; uniform ivec2 uO, uStride;
+out vec4 o;
+void main() {
+  ivec2 p = uO + ivec2(gl_FragCoord.xy) * uStride;
+  vec4 s = st(p), d = texelFetch(D, W(p), 0);
+  vec2 v = vec2(0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b));
+  o = vec4(s.r, v, max(d.g, d.b > 0.0 && d.b < 0.4 ? 1.0 : 0.0));
+}`;
+let SENSE = null;
+function sensePick() {               // at the start of a frame: the last read, if the GPU has done it
+  const q = HOOK.sense, g = SENSE; if (!q || !g || !g.sync) return;
+  if (!q.wait && gl.getSyncParameter(g.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return;
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, q.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.deleteSync(g.sync); g.sync = null; q.x0 = g.x0; q.y0 = g.y0; q.n++;
+}
+function senseIssue() {              // at the end of a frame: the next read, unless one is still in flight
+  const q = HOOK.sense; if (!q) return;
+  if (!SENSE) {
+    SENSE = { prog: compile(FS_SENSE), tgt: target(SENSE_N, SENSE_N), pbo: gl.createBuffer(), sync: null, x0: 0, y0: 0 };
+    const u = SENSE.prog.u; gl.useProgram(SENSE.prog.p); gl.uniform1i(u.S, 0); gl.uniform1i(u.B, 1); gl.uniform1i(u.D, 2);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, SENSE_N * SENSE_N * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  }
+  const g = SENSE; if (g.sync || frameN % (q.every || 1)) return;
+  const i0 = Math.floor(q.wx / DX), j0 = Math.floor(q.wy / DX);
+  // (the pass is drawn here rather than through run(), which makes an object and a closure on every call)
+  gl.useProgram(g.prog.p); gl.bindFramebuffer(gl.FRAMEBUFFER, g.tgt.fb); gl.viewport(0, 0, SENSE_N, SENSE_N);
+  bindTex(0, SA.t); bindTex(1, BED.t); bindTex(2, DA.t);
+  gl.uniform2i(g.prog.u.uO, i0, j0); gl.uniform2i(g.prog.u.uStride, q.sx, q.sy);
+  gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.readPixels(0, 0, SENSE_N, SENSE_N, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  g.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  g.x0 = i0 * DX; g.y0 = j0 * DX;
 }
 
 const P = {
@@ -814,6 +857,7 @@ function fingerUniforms(u) {
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
 }
 function stepFrame() {
+  sensePick();
   if (HOOK.step) HOOK.step(simT - clipT0, DT_FRAME);
   scheduleWaves(simT); packWaves();
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
@@ -849,6 +893,7 @@ function stepFrame() {
   [DA, DB] = [DB, DA];
   run(P.uv, UB, { S: SA.t, B: BED.t, U: UA.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); });
   [UA, UB] = [UB, UA];
+  senseIssue();
 }
 
 // ─── Drawing ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1043,7 +1088,7 @@ async function start() {
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
     measure, jumpCauses, _cells: readCellTex, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
-    hook: HOOK, GLYPHS, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
+    hook: HOOK, GLYPHS, DX, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
   };
   requestAnimationFrame(loop);
