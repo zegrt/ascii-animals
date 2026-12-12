@@ -534,6 +534,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     and busy; the burrow reads as one hole, not two lobes. Concerns for the director: the framing now shows no
     standing sea, the screen's top is the swash zone; the sand balls use the eye glyph `●`; neither 2-minute run has
     a scare, so the burrow cycle shows only in the dig scene. Shown to the director.
+    The director: "the hole looks wierd also i dont want there to be a contstn hole on the desktop", "also i want a
+    bit more sea than beach . dont start on revisions yet". Held, collecting notes. Proposed (`suggestion`, not
+    approved): no burrow; it digs itself into the sand to hide, eyes up, then heaves out; churned sand, dug pits and
+    prints fade in about 30 s; disturbed sand drawn as churned glyphs, never black. Without a burrow the 30 cm dry band
+    isn't needed, so the view can move back toward the sea.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
