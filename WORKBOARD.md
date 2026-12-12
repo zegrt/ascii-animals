@@ -523,8 +523,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "yes also the hole looks like a butt and seperately the crab doesnt just hang out". Page section
     4b added (dry band, the burrow as a hole in sand, a busy crab).
   - beach2g, a dry band, a real burrow, a busy crab (`briefs/beach2g.md`): building (the same builder thread, fresh
-    context). Shoreline up for about 30 cm of dry sand, the burrow redrawn, dig/wander/groom/feed trips, watch only
-    with a cause, clips under 50 MB.
+    context). Shoreline up for about 30 cm of dry sand, the burrow redrawn, dig/wander/groom/feed trips, clips under
+    50 MB. Correction 2026-12-12 (the director: "i mmeant i also wanted it to hang out also"; the manager had read
+    "doesnt just hang out" the wrong way round): hanging out in view is a real state, about a third of the time,
+    besides the busy activities; page 4b and brief item 3 fixed, run restarted.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

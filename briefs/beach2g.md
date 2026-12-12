@@ -18,18 +18,21 @@ of what you see).
 2. **The burrow:** one round dark opening about the crab's shell width, a lit rim on the side toward the light, a fan
    of thrown-out sand on one side only (downhill), a few sand balls. Never two lobes or symmetrical mounds; it must
    read at a glance, in greyscale, as a hole in sand.
-3. **Busy, not hanging out:** rest is a short pause. Add the ghost crab's own activities to the mind's table: dig
-   (into the burrow, out carrying sand held under the body, fling it on the fan, which grows a little and settles
-   back slowly), wander the dry band, groom (claws wipe the eyes and mouth), feeding trips down to the wet band.
-   Watching only with a cause. Keep the reactions, nerves and budgets as built.
+3. **Hangs out, and is busy too** (correction 2026-12-12, the director: "i mmeant i also wanted it to hang out
+   also"): hanging out is a real state, not a short pause: spells of sitting in full view at the burrow mouth or on
+   the dry sand, relaxed and alive (eyes idly turning, a leg shuffle, a groom, settling lower). Between spells add
+   the ghost crab's own activities to the mind's table: dig (into the burrow, out carrying sand held under the body,
+   fling it on the fan, which grows a little and settles back slowly), wander the dry band, groom (claws wipe the
+   eyes and mouth), feeding trips down to the wet band. Keep the reactions, nerves and budgets as built.
 4. **Clips under 50 MB:** for the 2-minute runs use `-crf 16` (it matched the page at 4x in beach2c), and say the
    sizes.
 
 ## Checks
 - Run-up reach per column over 4 minutes, both seeds, against the band's top. The burrow and resting crab fully on
   screen.
-- Time per state per seed (as the manager measured for beach2f): rest plus watch-without-a-cause under about 10 %;
-  hidden or peeking time; ducks from water at the mouth.
+- Time per state per seed (as the manager measured for beach2f): hanging out in view, busy, hidden or peeking, and
+  ducks from water at the mouth. Hanging out in view should be a good share (about a third); hidden much less than
+  beach2f's 20 to 35 %.
 - The burrow: a still at viewing size and greyscale, empty, with the crab peeking, and mid-dig.
 - `clips/crab-life2-seedA.mp4`, `clips/crab-life2-seedB.mp4` (2 minutes, same seeds 7 and 12, same scripted cursor
   passes) and `clips/crab-scene-dig.mp4`. Beat by beat for seed A, as before.
