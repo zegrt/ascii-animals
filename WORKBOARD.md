@@ -431,6 +431,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "ok" to the claw-led crab at 15 cm. Part A4 (`briefs/beach2.md`): light and structure on that
     outline (a dome, real marks, legs as lit blocks, clear claws, fewer accents; alert, moving, resting poses), then
     stop. Building (the same builder).
+    Part A4 built: beach-sketch @ 915923c (`stills/crab-lit.png`, `-grey`, `crab-lit-scene.png`): a dome lit from
+    the front left, the front edge, eye sockets and H groove as marks, legs as lit blocks with darker joints, accents
+    about 1 %; the outline kept (133 blocks against 135). Manager's look: reads as a crab and as family with the
+    spider; the claws float apart from the body (dim arms), the rows of `-` on the front edge and legs make it look
+    mechanical, the big claw's gap is a soft notch. Shown to the director.
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
