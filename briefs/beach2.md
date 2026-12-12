@@ -23,7 +23,7 @@ the core was right, so this goes in two parts with a stop between them.
    it at scale with the water. Then `report in: beach2, part A ready, beach-sketch @ <hash>` and stop until the
    manager says go.
 
-## Part A2: bigger (the director, 2026-12-12)
+## Part A2: bigger (the director, 2026-12-12; size superseded by A3)
 On the stills: "too small". The director chose the manager's option 1: **a bigger crab at the same camera**. The
 2 m camera, the water and its speeds stay as approved. The crab becomes a large pale beach crab, about 10 cm shell
 instead of 5 (no longer strictly a ghost crab; keep its look and habits). Its gait, step length, dash distance,
@@ -33,6 +33,39 @@ speed and footprints scale with its body, so it stays a real animal in real wate
 2. The pose sheet redrawn at 10 cm (`stills/crab-poses.png`, keep the old one as `crab-poses-5cm.png`), with the
    resting crouch tidied (legs tucked, not scribbled). Say whether the poses now read apart at this size.
 3. Then `report in: beach2, part A2 ready, beach-sketch @ <hash>` and stop.
+
+## Part A3: the outline first (the director, 2026-12-12)
+On the 10 cm sheet: "looks like a box", then "no think first", then "also even biger crab", then "ok" to the
+manager's step back. The diagnosis: the crab was the spider painter scaled up, never designed as a crab. Its
+outline is a rectangle with whiskers (legs as faint strokes, the shell a full field of equal tiles), and its inside
+is the same random carving all over, with no regions. Every family creature that reads (shark, spider, butterfly)
+reads first as a flat outline, and the butterflies show a big block body works when it has a shape and regions.
+
+What reads as a crab from above, most important first: (1) a wide, low body, wider than long, a broad straight
+front edge and a narrower back (a rounded trapezoid, not a box); (2) legs fanned out sideways, four a side, thick,
+jointed and pointed, front pairs angled forward, back pairs back, a span about 2.5 to 3 x the shell: at a glance
+the legs are most of the animal; (3) claws in front, one clearly bigger, a gap between its fingers; (4) eyes on
+stalks at the front corners, sticking out past the front edge when up; (5) moving sideways (later).
+
+**Size: 15 cm shell** (the director: bigger again; the manager's pick), about 10 cells by 5 rows, about 28 cells
+across with the legs. Same 2 m camera and water; gait, speed and footprints scale with it.
+
+Do (stills only, then stop):
+1. **Outlines only:** the crab as a flat, single-tone silhouette on the cell grid (cells fully on or off, plus soft
+   edge glyphs where the family uses them), no shading, no carving, no accents. Three versions at 15 cm, alert
+   pose: **real** (ghost crab proportions), **leg-led** (legs thick and dominant, nearer the spiders), **claw-led**
+   (bigger, clearer claws, the recognisable crab). Design each from the crab, not from the spider painter.
+2. Beside them, at the same scale and in the same flat tone: a spider's outline from the Web and a butterfly's from
+   the Meadow (from their code or reference images), so the director compares like with like.
+3. The director's favourite will also be shown at 20 cm: put the three at 20 cm on a second row so the director
+   can pick shape and size together.
+4. One still of the three 15 cm outlines on the swash frame at true size.
+5. `stills/crab-outlines.png`, `stills/crab-outlines-scene.png`. Say which one reads as a crab fastest to you and
+   why. Then `report in: beach2, part A3 ready, beach-sketch @ <hash>` and stop.
+
+Next steps after the director picks (not now): light and structure on that outline (the shell as a dome, a few
+real marks: front edge, eye sockets, the back's groove; legs as lit blocks with darker joints; fewer accents), then
+a few seconds of it walking sideways in place, then part B.
 
 ## Part B: behaviour (after go)
 In `Tools/beach-sketch/swash-test.html`, on the approved water, unchanged.

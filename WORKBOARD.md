@@ -419,6 +419,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the 5 cm one. Manager's look: 10 cm reads as an animal worth watching; the shell reads taller than wide (more
     beetle than crab), the claws don't read as claws, accents look like stains on a body this size. Shown to the
     director.
+    The director: "looks like a box", then "no think first" (a step back, in words), then "also even biger crab",
+    then "ok" to the plan. Part A3 (`briefs/beach2.md`): the outline first, three silhouettes at 15 cm (real,
+    leg-led, claw-led) beside a spider's and a butterfly's, the same at 20 cm, then stop; light, a walk loop and
+    behaviour after. Building (the same builder).
   - Fact check: done, added to the concept (`docs/plans/2026-12-11-black-beach.md`, "Fact check"). Changes:
     shorter sparkles, glow only while stirred, bluer glow to judge, sets from wave groups; crab freeze is our
     choice, not sourced. For beach1's review, not sent to the builder (sliders cover it).
