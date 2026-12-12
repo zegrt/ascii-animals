@@ -18,30 +18,39 @@
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-   One ghost crab as one body, on the approved swash test (beach2b). Spec: docs/plans/2026-12-12-crab-fundamentals.md.
+   One ghost crab as one body, on the approved swash test (beach2b), drawn sharp the spiders' way (beach2c).
+   Spec: docs/plans/2026-12-12-crab-fundamentals.md.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body object that the sim moves and the
    painter reads every frame. Position, a sprung heading, body height (crouched to standing), a rise into the threat
    stance, four legs a side (hip, knee, foot) with the feet planted in the world (a foot moves only when it steps),
-   two arms with claws (the big one on the crab's right), two eye stalks (up or down). The painter samples the body
-   at whatever angle it is, every frame: twelve points a cell with edges soft over one sample's spacing, more points
-   while it moves fast (motion blur, a shutter of three frames), so every cell's fill follows how much of the crab
-   covers it. Nothing is placed by hand or snapped to a row.
+   two arms with claws (the big one on the crab's right), two eye stalks (up or down). Nothing is placed by hand or
+   snapped to a row.
+
+   The painter draws it as the Web's spiders are drawn (Sources/OceanKit/Web/WebPainter.swift, drawSpider), at
+   whatever angle the body is, every frame, with no motion blur. Every cell is one of three things:
+   - a solid lit tile with a dark glyph carved into it, where the body (shell, arms, claws, stalks) covers most of
+     the cell; carved as dark as part A4;
+   - a bare pale glyph with no tile where the body covers part of it (: ; for more, . ' , for less);
+   - a leg: a pale stroke glyph that follows the segment (/ \ | - _ ¯) on a dim tile, one cell wide (the spiders'
+     legLevel and legBlock); darker at the knee, the tip on the glyph alone;
+   and each eye is one whole cell, a dark bead on its pale stalk.
 
    True size: a 15 cm shell at the 2 m camera (900 pt per metre): the shell about 10 cells by 5 rows, about 27 cells
    across with the legs. Light from the top left. The ground is the swash test itself (loaded in the frame below,
    driven through its HOOK), so the waves, the wet sand and the glow under the feet are the approved sim.
 
    URL: ?crab=1 brightness (the shell's highlight is about 155 of 255 at 1); ?seed, ?screen, ?dpr, ?fps, ?freeze,
-   ?warm as the swash test; ?ui=0 hides the slider. The scripted clip loops (36 s).
+   ?warm as the swash test; ?ui=0 hides the slider; ?hold=0 turns off the cells' hysteresis (see paint). The scripted clip loops (36 s).
 
    For the clip and the stills (served over http beside swash-test.html, with a server that saves POST /frame):
-     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v1', 2160)
+     open crab-body.html?freeze=1&dpr=1&ui=0, then in the console: await crabClip.capture('crab-body-v2', 2160)
      stills: crab-body.html?freeze=1&dpr=2&ui=0, then await crabClip.stills()
    Checks, from a fresh load at ?freeze=1&dpr=1&ui=0, in parts so each call stays short:
      crabClip.measureCrab(60, 6), then (60, 16), (60, 4), (60, 10): walk, turns, burst and freeze, threat and settle
      (the crab's cells only: jumps as the swash test counts them, and blinks, a cell stepping and straight back);
      the same at 30 fps; crabClip.measure(60, 6) for the whole screen; crabClip.bench(300) at ?screen=2560x1440&dpr=2.
+     crabClip.cellKinds(36): every crab cell of every frame is a tile, a bare glyph, a leg, an eye or empty.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
 const Q = new URLSearchParams(location.search);
@@ -239,8 +248,8 @@ function geometry(C) {
     // bundles of arcs). Never "whichever is further out", which flips a leg to its mirror bend from one frame to the next.
     const want = l.i < 2 ? 1 : -1, fwdOf = k => ((k[0] - (hip[0] + fx) / 2) * c + (k[1] - (hip[1] + fy) / 2) * s) * want;
     const knee = fwdOf(k1) >= fwdOf(k2) ? k1 : k2;
-    rod('leg', hip, knee, 0.056 * W, 0.046 * W, hip, knee);
-    rod('leg', knee, [fx, fy], 0.048 * W, 0.007 * W, knee, knee);
+    rod('leg', hip, knee, 0.056 * W, 0.046 * W, hip, knee, 1);
+    rod('leg', knee, [fx, fy], 0.048 * W, 0.007 * W, knee, knee, 0.92);   // the lower leg a shade under, as the spiders'
   });
   // Arms, from under the shell's front.
   const claws = [];
@@ -276,46 +285,34 @@ function geometry(C) {
     const u = lerp(0.335, 0.41, e) * W + lk * 0.3 * W, v = side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side);
     const p = P(C.fore(u), v), rr = 0.068 * W * smooth(0.15, 0.8, e);
     eyes.push({ k: 2, part: 'stalk', cx: p[0], cy: p[1], ux: c, uy: s, ra: rr * scale, rb: rr * scale, tone: 0.86 });
-    eyes.push({ k: 3, part: 'eye', cx: p[0], cy: p[1], ux: -s, uy: c, ra: lerp(0.075, 0.05, e) * W * scale, rb: lerp(0.028, 0.05, e) * W * scale });
+    eyes.push({ k: 3, part: 'eye', cx: p[0], cy: p[1], ux: -s, uy: c, ra: lerp(0.075, 0.05, e) * W * scale, rb: lerp(0.028, 0.05, e) * W * scale, up: e });
   }
   // Order: with the claws tucked the raised eyes stand above them; held up in the threat stance the claws are above.
   const small = claws.find(k => !k.isBig).parts, big = claws.find(k => k.isBig).parts;
   if (C.claw > 0.5) prims.push(...eyes, ...small, ...big); else prims.push(...small, ...big, ...eyes);
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
-  return { prims, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale },
-    keys: [sc, ...C.legs.map(l => [l.fx, l.fy])] };
-}
-// Blend two frames' shapes (same structure) for motion blur.
-function blendGeom(G0, G1, t) {
-  if (t >= 1) return G1;
-  const prims = G1.prims.map((q, i) => {
-    const p = G0.prims[i], o = { ...q };
-    for (const key in q) if (typeof q[key] === 'number' && key !== 'k' && key !== 'acc') o[key] = lerp(p[key], q[key], t);
-    if (q.k === 0) { const m = Math.hypot(o.fx, o.fy) || 1; o.fx /= m; o.fy /= m; }
-    return o;
-  });
-  const s = {}; for (const key in G1.shadow) s[key] = lerp(G0.shadow[key], G1.shadow[key], t);
-  return { prims, shadow: s, keys: G1.keys };
+  return { prims, shadow: { cx: sc[0] + 0.6 * hgt * 0.7, cy: sc[1] + 0.8 * hgt * 0.7, fx: c, fy: s, a: SH.a * 1.12 * scale, b: SH.bF * 1.12 * scale } };
 }
 
-// ─── The look of one point of one shape ──────────────────────────────────────────────────────────────────────────
+// ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
 // Rounded parts lit from the top left as the family's are (WebPainter.lit): across is 0 on the ridge, 1 at the edge.
 function lit(nx, ny, across) { return clamp(0.58 - across * across * 0.42 + (nx * LIGHT[0] + ny * LIGHT[1]) * across * 0.26, 0, 1); }
-const TONE = { shell: 0.61, leg: 0.55, arm: 0.53, palm: 0.59, finger: 0.57, stalk: 0.53 };   // × 255 at ?crab=1: the shell's highlight the brightest
-// Returns how a sample point looks, or null: [level 0..1, kind 0 area / 1 line / 2 eye, carve 0..1, cos 2φ, sin 2φ, accent]
+const TONE = { shell: 0.61, leg: 0.6, arm: 0.53, palm: 0.59, finger: 0.57, stalk: 0.53 };   // × 255 at ?crab=1: the shell's highlight the brightest
+// Returns how a sample point looks, or null: [level 0..1, -, carve 0..1, -, -, accent, edge weight, shape index]
 const HIT = new Float64Array(8);
-// Edges are soft over about one sample's spacing (HIT[6], 0..1), so a thin leg tip pivoting through a cell fades in
-// and out instead of popping between samples. HIT[7]: the shape hit, so the caller can look under a soft edge.
+// Edges are soft over about one sample's spacing (HIT[6], 0..1), so how much of a cell the body covers changes
+// smoothly as it moves; the cell itself is still drawn as one of three sharp things (see paint).
 let EDGE = 0.005;                                    // metres, set at start from the sample spacing
 const soft = dist => clamp(dist / EDGE + 0.5, 0, 1);  // dist: how far inside the edge
+const carveOf = sh => clamp((0.6 - sh) / 0.45, 0, 1) * 0.8;
 // list: the shapes that may reach this cell (indices, bottom to top), n of them; from: where to start, going down.
 function hitAt(G, x, y, list, from) {
   const P = G.prims;
   for (let k = from; k >= 0; k--) {
     HIT[7] = k;
     const q = P[list[k]];
-    if (q.k === 1) {                                     // a tapered rod
+    if (q.k === 1) {                                     // a tapered rod: an arm or a finger
       const vx = q.bx - q.ax, vy = q.by - q.ay, L2 = vx * vx + vy * vy || 1e-12;
       const t = clamp(((x - q.ax) * vx + (y - q.ay) * vy) / L2, 0, 1), r = q.ra + (q.rb - q.ra) * t;
       const ox = x - q.ax - vx * t, oy = y - q.ay - vy * t, d = Math.hypot(ox, oy);
@@ -323,21 +320,18 @@ function hitAt(G, x, y, list, from) {
       HIT[6] = w;
       const across = Math.min(1, d / r), sh = lit(ox / (d || 1), oy / (d || 1), across);
       const joint = 1 - smooth(0.025 * W, 0.045 * W, Math.min(Math.hypot(x - q.jx, y - q.jy), Math.hypot(x - q.kx, y - q.ky)));
-      const tone = TONE[q.part] * q.tone * (0.62 + 0.38 * sh / 0.58) * (1 - 0.2 * joint);
-      const L = Math.sqrt(L2), cx = vx / L, cy = vy / L;
-      if (q.part === 'finger') { HIT[0] = tone; HIT[1] = 0; HIT[2] = clamp((0.6 - sh) / 0.45, 0, 1) * 0.8; HIT[5] = -1; return HIT; }
-      HIT[0] = tone; HIT[1] = 1; HIT[2] = joint; HIT[3] = cx * cx - cy * cy; HIT[4] = 2 * cx * cy; HIT[5] = -1;
+      HIT[0] = TONE[q.part] * q.tone * (0.62 + 0.38 * sh / 0.58) * (1 - 0.2 * joint);
+      HIT[2] = Math.max(carveOf(sh), 0.6 * joint); HIT[5] = -1;
       return HIT;
     }
-    if (q.k === 2 || q.k === 3) {                        // an ellipse: palm, stalk, eye
+    if (q.k === 2) {                                     // an ellipse: palm, stalk
       if (q.ra <= 1e-6) continue;
       const dx = x - q.cx, dy = y - q.cy, eu = (dx * q.ux + dy * q.uy) / q.ra, ev = (-dx * q.uy + dy * q.ux) / q.rb, e = eu * eu + ev * ev;
       const w = soft((1 - Math.sqrt(e)) * Math.min(q.ra, q.rb)); if (w <= 0) continue;
       HIT[6] = w;
-      if (q.k === 3) { HIT[0] = 0; HIT[1] = 2; HIT[2] = 0; HIT[5] = -1; return HIT; }
       const across = Math.min(1, Math.sqrt(e)), nx = eu * q.ux - ev * q.uy, ny = eu * q.uy + ev * q.ux, nl = Math.hypot(nx, ny) || 1;
       const sh = lit(nx / nl, ny / nl, across);
-      HIT[0] = TONE[q.part] * q.tone * (0.5 + 0.5 * sh / 0.6); HIT[1] = 0; HIT[2] = clamp((0.6 - sh) / 0.45, 0, 1) * 0.8;
+      HIT[0] = TONE[q.part] * q.tone * (0.5 + 0.5 * sh / 0.6); HIT[2] = carveOf(sh);
       HIT[5] = q.acc >= 0 && e < 0.07 ? q.acc : -1;       // the big claw's accent, a spot in the middle of the palm
       return HIT;
     }
@@ -356,7 +350,7 @@ function hitAt(G, x, y, list, from) {
       const rim = smooth(0.84, 0.95, rho);
       let tone = TONE.shell * (0.46 + 0.54 * clamp((sh - 0.14) / 0.48, 0, 1));
       tone *= (1 - 0.16 * groove) * (1 + 0.1 * rim);
-      HIT[0] = tone; HIT[1] = 0; HIT[2] = clamp((0.58 - sh) / 0.4, 0, 1) * 0.7 + 0.45 * groove;
+      HIT[0] = tone; HIT[2] = clamp((0.58 - sh) / 0.4, 0, 1) * 0.7 + 0.45 * groove;
       HIT[5] = Math.hypot(nu + 0.42, nv + 0.48) < 0.1 ? 0 : -1;   // an orange spot on the back left of the shell
       return HIT;
     }
@@ -364,131 +358,172 @@ function hitAt(G, x, y, list, from) {
   return null;
 }
 
-// ─── The painter: every cell the crab may touch, sampled (12 points a cell, more while it moves fast) ───────────
+// ─── The legs: strokes, one cell wide, as the Web's (WebStrokes.add, strokeGlyph) ──────────────────────────────
+// Each segment walks its long axis a cell at a time; a cell keeps the segment's direction and where the line runs
+// in it (0 top). Where two segments share a cell the stronger one runs on through.
+const LEGC = new Map();
+let legLine = 0;
+function legSegment(ax, ay, bx, by, level, tip) {
+  const cw = CW / PT, ch = CHh / PT;
+  const gx0 = (ax - VIEW.x) / cw, gy0 = (ay - VIEW.y) / ch, dx = (bx - VIEW.x) / cw - gx0, dy = (by - VIEW.y) / ch - gy0, len = Math.hypot(dx, dy);
+  if (!(len >= 1e-4)) return;
+  const id = ++legLine, phi = Math.atan2(dy, dx), pc2 = Math.cos(2 * phi), ps2 = Math.sin(2 * phi);
+  let last = -1, lastT = -1, any = false;
+  const plot = (cd, rd, v, a, t) => {
+    if (cd < 0 || rd < 0 || cd >= COLS || rd >= ROWS) return;
+    const i = rd * COLS + cd;
+    let s = LEGC.get(i);
+    if (!s) { s = { cov: 0, c2: 0, s2: 0, v: 0, count: 0, last: 0, a: 0, dc: 0, ds: 0, dv: 0, tip: false }; LEGC.set(i, s); }
+    s.cov += 1; s.c2 += pc2; s.s2 += ps2; s.v += v;
+    if (s.last !== id) { s.last = id; s.count++; }
+    if (a > s.a) { s.a = a; s.dc = pc2; s.ds = ps2; s.dv = v; }
+    if (t > lastT) { lastT = t; last = i; }
+  };
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    const lo = Math.min(gx0, gx0 + dx), hi = Math.max(gx0, gx0 + dx);
+    for (let c = Math.max(Math.ceil(lo - 0.5), 0); c + 0.5 < hi && c < COLS; c++) {
+      const gy = gy0 + dy * (c + 0.5 - gx0) / dx, fy = Math.floor(gy);
+      plot(c, fy, gy - fy, level, (c + 0.5 - gx0) / dx); any = true;
+    }
+  } else {
+    const lo = Math.min(gy0, gy0 + dy), hi = Math.max(gy0, gy0 + dy);
+    for (let r = Math.max(Math.ceil(lo - 0.5), 0); r + 0.5 < hi && r < ROWS; r++) {
+      const gx = gx0 + dx * (r + 0.5 - gy0) / dy;
+      plot(Math.floor(gx), r, 0.5, level, (r + 0.5 - gy0) / dy); any = true;
+    }
+  }
+  if (!any) { const gy = gy0 + dy / 2; plot(Math.floor(gx0 + dx / 2), Math.floor(gy), gy - Math.floor(gy), level * Math.min(1, len * 1.5), 1); }
+  if (tip && last >= 0) LEGC.get(last).tip = true;   // the foot's cell: the glyph alone, no tile
+}
+// The glyph for a direction (cos 2φ, sin 2φ; screen axes, y down) and where the line runs in the cell (lineGlyph).
+function lineGlyph(nc, ns, m) {
+  const phi = 0.5 * Math.atan2(ns, nc), a = Math.abs(phi);
+  if (a < 0.5) return m < 0.3 ? '¯' : m > 0.7 ? '_' : '-';
+  if (a > 1.12) return '|';
+  return phi > 0 ? '\\' : '/';
+}
+function legGlyph(s) {
+  if (s.count >= 2) return lineGlyph(s.dc, s.ds, s.dv);
+  return lineGlyph(s.c2 / s.cov, s.s2 / s.cov, s.v / s.cov);
+}
+const LEG_BLOCK = 0.3;                                // the dim tile under a leg glyph: legBlock / legLevel, 0.34 / 1.12
+const KNEE = 0.8;                                     // a knee's cell, a little darker
+
+// ─── The painter: every cell the crab may touch, sampled at 12 points (no motion blur) ─────────────────────────
 let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, PT = 900, GI = {};
 const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
-const ACC = new Float32Array(64 * 64 * 14), BB = new Float64Array(256 * 4), ROWL = new Int32Array(256), CELL = new Int32Array(256);
+const NF = 8, ACC = new Float32Array(64 * 64 * NF), BB = new Float64Array(256 * 4), ROWL = new Int32Array(256), CELL = new Int32Array(256);
 let prevBox = null;
-const glyphPair = (a, b, f) => [GI[a], GI[b], f];
-// The line glyph for a direction (cos 2φ, sin 2φ, screen axes, y down) and where the line runs in the cell (0 top):
-// crossfaded between the two nearest of - \ | / near their midpoints, and - drawn as ¯ - _ by where it runs.
-const DIAG = Math.atan2(19, 13) / DEG;               // a cell's diagonal: the slope \ and / are drawn at
-function lineGlyphs(c2, s2, m) {
-  let phi = 0.5 * Math.atan2(s2, c2) / DEG; if (phi < 0) phi += 180;
-  const flat = m < 0.36 ? '¯' : m > 0.64 ? '_' : '-';
-  const A = [[0, flat], [DIAG, '\\'], [90, '|'], [180 - DIAG, '/'], [180, flat]];
-  let i = 0; while (i < 3 && phi > A[i + 1][0]) i++;
-  const f = smooth(0.35, 0.65, (phi - A[i][0]) / (A[i + 1][0] - A[i][0]));
-  if (A[i][1] === flat && A[i + 1][1] === flat) return glyphPair(flat, flat, 0);
-  return glyphPair(A[i][1], A[i + 1][1], f);
-}
-// A soft edge of a rounded part: ' high in the cell, : in the middle, . low; crossfaded by where the edge sits.
-function edgeGlyphs(m) {
-  if (m < 0.5) return glyphPair("'", ':', smooth(0.25, 0.5, m));
-  return glyphPair(':', '.', smooth(0.5, 0.75, m));
-}
 const RAMP4 = [':', ';', 't', '%'];
-let EYE_AREA = 0.58;                                 // a raised bead's area in cells (set at start)
-function accumulate(o, h, w, fy) {
-  ACC[o] += w;                                       // hits
-  if (h[1] === 2) { ACC[o + 1] += w; ACC[o + 9] += w; ACC[o + 2] += TONE.stalk * 0.9 * w; ACC[o + 6] += fy * w; return; }   // an eye: on its pale stalk
-  ACC[o + 2] += h[0] * w;                            // level
-  if (h[1] === 1) { ACC[o + 3] += w; ACC[o + 4] += h[3] * w; ACC[o + 5] += h[4] * w; ACC[o + 7] += fy * w; ACC[o + 8] += h[2] * w; }
-  else { ACC[o + 1] += w; ACC[o + 6] += fy * w; ACC[o + 10] += h[2] * w; }
-  if (h[5] >= 0) { ACC[o + 11] += w; ACC[o + 12] = h[5]; }
-}
-function paint(Gs) {
-  const ov = S.hook.ov, N = COLS * ROWS;
-  // The box of cells to sample: every shape and the shadow, over all blur samples.
+const SX = 3, SY = 4, NS = SX * SY;
+// What each cell is, the last frame painted: 0 empty, 1 tile, 2 bare glyph, 3 leg, 4 eye; and its glyph.
+let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
+// Hysteresis (?hold=0 turns it off): a cell keeps what it was until the body's cover is clearly past the threshold,
+// so an edge the bob or the sway moves back and forth over a threshold doesn't flip the cell every frame. It doesn't
+// blend or fade anything: each cell is still one sharp thing.
+const HOLD = Q.get('hold') !== '0';
+function paint(G) {
+  const ov = S.hook.ov;
+  if (KIND.length !== COLS * ROWS) { KIND = new Uint8Array(COLS * ROWS); LAST = new Uint8Array(COLS * ROWS); LASTG = new Uint8Array(COLS * ROWS); GLY = new Uint8Array(COLS * ROWS); }
+  LAST.set(KIND); LASTG.set(GLY);
+  // The box of cells to sample: every shape and the shadow.
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const G of Gs) {
-    for (const q of G.prims) {
-      const r = q.k === 1 ? Math.max(q.ra, q.rb) : q.k === 0 ? Math.max(q.a + Math.abs(q.ac), q.bF) * 1.5 : Math.max(q.ra, q.rb);
-      const xs = q.k === 1 ? [q.ax, q.bx] : [q.cx], ys = q.k === 1 ? [q.ay, q.by] : [q.cy];
-      for (const x of xs) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); }
-      for (const y of ys) { y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); }
-    }
-    const sd = G.shadow, r = Math.max(sd.a, sd.b) * 1.6;
-    x0 = Math.min(x0, sd.cx - r); x1 = Math.max(x1, sd.cx + r); y0 = Math.min(y0, sd.cy - r); y1 = Math.max(y1, sd.cy + r);
+  for (const q of G.prims) {
+    const r = q.k === 1 ? Math.max(q.ra, q.rb) : q.k === 0 ? Math.max(q.a + Math.abs(q.ac), q.bF) * 1.5 : Math.max(q.ra, q.rb);
+    const xs = q.k === 1 ? [q.ax, q.bx] : [q.cx], ys = q.k === 1 ? [q.ay, q.by] : [q.cy];
+    for (const x of xs) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); }
+    for (const y of ys) { y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); }
   }
-  x0 -= EDGE; y0 -= EDGE; x1 += EDGE; y1 += EDGE;    // the soft edges
+  const sd = G.shadow, rs = Math.max(sd.a, sd.b) * 1.6;
+  x0 = Math.min(x0, sd.cx - rs); x1 = Math.max(x1, sd.cx + rs); y0 = Math.min(y0, sd.cy - rs); y1 = Math.max(y1, sd.cy + rs);
+  x0 -= EDGE; y0 -= EDGE; x1 += EDGE; y1 += EDGE;
   const cw = CW / PT, ch = CHh / PT;
   const c0 = clamp(Math.floor((x0 - VIEW.x) / cw), 0, COLS - 1), c1 = clamp(Math.floor((x1 - VIEW.x) / cw), 0, COLS - 1);
   const r0 = clamp(Math.floor((y0 - VIEW.y) / ch), 0, ROWS - 1), r1 = clamp(Math.floor((y1 - VIEW.y) / ch), 0, ROWS - 1);
   // Clear last frame's box.
-  if (prevBox) for (let r = prevBox[2]; r <= prevBox[3]; r++) for (let k = 0; k < 3; k++) ov[k].fill(0, (r * COLS + prevBox[0]) * 4, (r * COLS + prevBox[1] + 1) * 4);
-  const bw = c1 - c0 + 1, bh = r1 - r0 + 1, NF = 14;
+  if (prevBox) for (let r = prevBox[2]; r <= prevBox[3]; r++) {
+    for (let k = 0; k < 3; k++) ov[k].fill(0, (r * COLS + prevBox[0]) * 4, (r * COLS + prevBox[1] + 1) * 4);
+    KIND.fill(0, r * COLS + prevBox[0], r * COLS + prevBox[1] + 1);
+    GLY.fill(0, r * COLS + prevBox[0], r * COLS + prevBox[1] + 1);
+  }
+  const bw = c1 - c0 + 1, bh = r1 - r0 + 1;
   if (bw * bh > 64 * 64) return;
   ACC.fill(0, 0, bw * bh * NF);
-  const nb = Gs.length, SX = 3, SY = 4;
-  for (let b = 0; b < nb; b++) {
-    const G = Gs[b], jx = nb > 1 ? (((0.5 + b * 0.7549) % 1) - 0.5) / SX : 0, jy = nb > 1 ? (((0.5 + b * 0.5698) % 1) - 0.5) / SY : 0;   // the same offsets whatever nb is
-    // Each shape's box, so a cell tests only the shapes that can reach it.
-    const P = G.prims, np = P.length;
-    for (let k = 0; k < np; k++) {
-      const q = P[k], e = EDGE;
-      if (q.k === 1) { const r = Math.max(q.ra, q.rb) + e; BB[k * 4] = Math.min(q.ax, q.bx) - r; BB[k * 4 + 1] = Math.max(q.ax, q.bx) + r; BB[k * 4 + 2] = Math.min(q.ay, q.by) - r; BB[k * 4 + 3] = Math.max(q.ay, q.by) + r; }
-      else { const r = (q.k === 0 ? Math.hypot(q.a + Math.abs(q.ac), Math.max(q.bF, q.bB)) : Math.max(q.ra, q.rb)) + e; BB[k * 4] = q.cx - r; BB[k * 4 + 1] = q.cx + r; BB[k * 4 + 2] = q.cy - r; BB[k * 4 + 3] = q.cy + r; }
-    }
-    for (let r = r0; r <= r1; r++) {
-      const ya = VIEW.y + r * ch, yb = ya + ch;
-      let nr = 0; for (let k = 0; k < np; k++) if (BB[k * 4 + 2] < yb && BB[k * 4 + 3] > ya) ROWL[nr++] = k;
+  const B = BR.v;
+  const set = (i, kind, level, block, pale, carve, ink) => {
+    const i4 = i * 4;
+    ov[0][i4] = level; ov[0][i4 + 1] = block; ov[0][i4 + 3] = ink;
+    ov[1][i4] = ov[1][i4 + 1] = pale >= 0 ? pale : 0; ov[1][i4 + 2] = 0; ov[1][i4 + 3] = pale >= 0 ? 1 : 0;
+    ov[2][i4] = ov[2][i4 + 1] = carve >= 0 ? carve : 0; ov[2][i4 + 2] = 0; ov[2][i4 + 3] = carve >= 0 ? 1 : 0;
+    KIND[i] = kind; GLY[i] = carve >= 0 ? carve : pale >= 0 ? pale : 0;
+  };
+
+  // 1. The legs, under everything else.
+  LEGC.clear(); legLine = 0;
+  for (const q of G.prims) if (q.part === 'leg') legSegment(q.ax, q.ay, q.bx, q.by, TONE.leg * q.tone, q.tone < 1);
+  const knees = new Set();
+  for (const q of G.prims) if (q.part === 'leg' && q.tone < 1) {
+    const c = Math.floor((q.ax - VIEW.x) / cw), r = Math.floor((q.ay - VIEW.y) / ch);
+    if (c >= 0 && r >= 0 && c < COLS && r < ROWS) knees.add(r * COLS + c);
+  }
+  for (const [i, s] of LEGC) {
+    if (s.cov < 0.12) continue;
+    const level = s.a * (knees.has(i) ? KNEE : 1) * B;
+    set(i, 3, level, s.tip ? 0 : LEG_BLOCK, GI[legGlyph(s)], -1, 0);
+  }
+
+  // 2. The body: shell, arms, claws, stalks, sampled at 12 points a cell; over the legs.
+  const P = G.prims, np = P.length;
+  for (let k = 0; k < np; k++) {
+    const q = P[k], e = EDGE;
+    if (q.part === 'leg' || q.k === 3) { BB[k * 4] = 1e9; BB[k * 4 + 1] = -1e9; BB[k * 4 + 2] = 1e9; BB[k * 4 + 3] = -1e9; continue; }
+    if (q.k === 1) { const r = Math.max(q.ra, q.rb) + e; BB[k * 4] = Math.min(q.ax, q.bx) - r; BB[k * 4 + 1] = Math.max(q.ax, q.bx) + r; BB[k * 4 + 2] = Math.min(q.ay, q.by) - r; BB[k * 4 + 3] = Math.max(q.ay, q.by) + r; }
+    else { const r = (q.k === 0 ? Math.hypot(q.a + Math.abs(q.ac), Math.max(q.bF, q.bB)) : Math.max(q.ra, q.rb)) + e; BB[k * 4] = q.cx - r; BB[k * 4 + 1] = q.cx + r; BB[k * 4 + 2] = q.cy - r; BB[k * 4 + 3] = q.cy + r; }
+  }
+  for (let r = r0; r <= r1; r++) {
+    const ya = VIEW.y + r * ch, yb = ya + ch;
+    let nr = 0; for (let k = 0; k < np; k++) if (BB[k * 4 + 2] < yb && BB[k * 4 + 3] > ya) ROWL[nr++] = k;
+    for (let c = c0; c <= c1; c++) {
+      const i = r * COLS + c, i4 = i * 4, wx = VIEW.x + (c + 0.5) * cw, wy = VIEW.y + (r + 0.5) * ch;
+      // The shadow: a soft patch the shape of the shell, cast down and right.
+      const sx = wx - sd.cx, sy = wy - sd.cy, su = (sx * sd.fx + sy * sd.fy) / sd.a, sv = (-sx * sd.fy + sy * sd.fx) / sd.b;
+      ov[0][i4 + 2] = 0.6 * (1 - smooth(0.7, 1.35, Math.pow(Math.pow(Math.abs(su), 3) + Math.pow(Math.abs(sv), 3), 1 / 3)));
       if (!nr) continue;
-      for (let c = c0; c <= c1; c++) {
-        const xa = VIEW.x + c * cw, xb = xa + cw;
-        let n = 0; for (let m = 0; m < nr; m++) { const k = ROWL[m]; if (BB[k * 4] < xb && BB[k * 4 + 1] > xa) CELL[n++] = k; }
-        if (!n) continue;
-        const o = ((r - r0) * bw + (c - c0)) * NF;
-        for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) {
-          const fx = (i + 0.5) / SX + jx, fy = (j + 0.5) / SY + jy;
-          const x = VIEW.x + (c + fx) * cw, y = VIEW.y + (r + fy) * ch;
-          let h = hitAt(G, x, y, CELL, n - 1);
-          if (!h) continue;
-          const w = h[6], rest = 1 - w;
-          accumulate(o, h, w, fy);
-          // Under a soft edge, the shape below shows through (a leg under the shell's rim): no dark seam.
-          if (rest > 0.01 && h[7] > 0 && (h = hitAt(G, x, y, CELL, h[7] - 1))) accumulate(o, h, rest * h[6], fy);
-        }
+      const xa = VIEW.x + c * cw, xb = xa + cw;
+      let n = 0; for (let m = 0; m < nr; m++) { const k = ROWL[m]; if (BB[k * 4] < xb && BB[k * 4 + 1] > xa) CELL[n++] = k; }
+      if (!n) continue;
+      const o = ((r - r0) * bw + (c - c0)) * NF;
+      for (let j = 0; j < SY; j++) for (let s = 0; s < SX; s++) {
+        const fy = (j + 0.5) / SY, h = hitAt(G, VIEW.x + (c + (s + 0.5) / SX) * cw, VIEW.y + (r + fy) * ch, CELL, n - 1);
+        if (!h) continue;
+        const w = h[6];
+        ACC[o] += w; ACC[o + 1] += h[0] * w; ACC[o + 2] += h[2] * w; ACC[o + 3] += fy * w;
+        if (h[5] >= 0) { ACC[o + 4] += w; ACC[o + 5] = h[5]; }
+      }
+      const hits = ACC[o]; if (!hits) continue;
+      const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
+      const centre = !!hitAt(G, wx, wy, CELL, n - 1) && HIT[6] >= (was === 1 ? 0.25 : 0.5);
+      if (centre && cov >= (was === 1 ? 0.5 : was === 2 ? 0.68 : 0.6)) {
+        // A solid lit tile with a glyph carved from the ramp, as dark as part A4 (the family's carve ink).
+        const kc = clamp(ACC[o + 2] / hits * 3.99, 0, 3.99), j = RAMP4.findIndex(g => GI[g] === LASTG[i]);
+        const glyph = RAMP4[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
+        const accent = ACC[o + 4] / NS >= 0.3 ? 2 + ACC[o + 5] + 0.99 : 0;
+        set(i, 1, level * B, 1, -1, GI[glyph], accent);
+      } else if (cov >= (was === 1 || was === 2 ? 0.06 : 0.14)) {
+        // A bare edge glyph, no tile: : ; where the body covers more, . ' , where less; placed by where it sits.
+        const m = ACC[o + 3] / hits, heavyBefore = was === 1 || (was === 2 && (LASTG[i] === GI[':'] || LASTG[i] === GI[';']));
+        const glyph = cov >= (heavyBefore ? 0.32 : 0.46) ? (m > 0.6 ? ';' : ':') : (m < 0.42 ? "'" : m > 0.72 ? ',' : '.');
+        set(i, 2, level * (0.72 + 0.3 * cov) * B, 0, GI[glyph], -1, 0);
       }
     }
   }
-  const NS = SX * SY * nb, sd = Gs[nb - 1].shadow, B = BR.v;
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const o = ((r - r0) * bw + (c - c0)) * NF, i4 = (r * COLS + c) * 4;
-    // The shadow: a soft patch the shape of the shell, cast down and right.
-    const wx = VIEW.x + (c + 0.5) * cw, wy = VIEW.y + (r + 0.5) * ch, sx = wx - sd.cx, sy = wy - sd.cy;
-    const su = (sx * sd.fx + sy * sd.fy) / sd.a, sv = (-sx * sd.fy + sy * sd.fx) / sd.b;
-    const shadow = 0.6 * (1 - smooth(0.7, 1.35, Math.pow(Math.pow(Math.abs(su), 3) + Math.pow(Math.abs(sv), 3), 1 / 3)));
-    ov[0][i4 + 2] = shadow;
-    const hits = ACC[o]; if (!hits) continue;
-    const area = ACC[o + 1], line = ACC[o + 3], cov = hits / NS, level = ACC[o + 2] / hits * B;
-    // The light follows coverage nearly in proportion, so an edge sliding through a cell never changes it by more than
-    // about a third in a frame (the swash test's smoothness measure): a pale glyph first, the block coming up under it.
-    const blockA = clamp((cov - 0.12) / 0.76, 0, 1);
-    const paleA = clamp(cov / 0.6, 0, 1) * (1 - blockA);
-    const carveA = clamp((cov - 0.45) / 0.45, 0, 1);
-    const isLine = line > area;
-    let pale, dark, darkA;
-    if (isLine) {
-      const m = ACC[o + 7] / line;
-      pale = dark = lineGlyphs(ACC[o + 4], ACC[o + 5], m);
-      darkA = carveA * 0.7 * clamp(ACC[o + 8] / line * 2, 0, 1);   // carved only at the joints: no rows of dashes
-    } else {
-      pale = edgeGlyphs(ACC[o + 6] / area);
-      const k = clamp(ACC[o + 10] / area * 3.99, 0, 3.99), k0 = Math.floor(k);
-      dark = glyphPair(RAMP4[k0], RAMP4[Math.min(3, k0 + 1)], k - k0);
-      darkA = carveA * 0.85;
-    }
-    // An eye: its dark bead carved into the pale stalk, by how much of the cell it covers.
-    // (by its share of the bead, so an eye between two cells is one bead crossing over, not two)
-    const eyeA = smooth(0.18, 0.78, ACC[o + 9] / NS / EYE_AREA);
-    let ink = 0;
-    if (eyeA > 0) { dark = [GI['●'], dark[0], 1 - eyeA]; darkA = Math.max(darkA, eyeA); ink = 0.99 * eyeA; }
-    const accA = clamp(ACC[o + 11] / NS / 0.3, 0, 1);
-    if (accA > 0 && eyeA === 0) { ink = 2 + ACC[o + 12] + 0.99 * accA * 0.999; darkA = Math.max(darkA, accA * carveA); }
-    ov[0][i4] = level; ov[0][i4 + 1] = blockA; ov[0][i4 + 3] = ink;
-    ov[1][i4] = pale[0]; ov[1][i4 + 1] = pale[1]; ov[1][i4 + 2] = pale[2]; ov[1][i4 + 3] = paleA;
-    ov[2][i4] = dark[0]; ov[2][i4 + 1] = dark[1]; ov[2][i4 + 2] = dark[2]; ov[2][i4 + 3] = darkA;
+
+  // 3. The eyes: each one whole cell, a dark bead on its pale stalk (down in its groove: a dark = on the shell).
+  for (const q of P) if (q.k === 3) {
+    const c = Math.floor((q.cx - VIEW.x) / cw), r = Math.floor((q.cy - VIEW.y) / ch);
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    const i = r * COLS + c, under = KIND[i] === 1 ? ov[0][i * 4] : TONE.stalk * 0.9 * B;
+    set(i, 4, Math.max(under, TONE.stalk * 0.8 * B), 1, -1, GI[q.up >= 0.5 ? '●' : '='], 0.99);
   }
   const lo = Math.min(r0, prevBox ? prevBox[2] : r0), hi = Math.max(r1, prevBox ? prevBox[3] : r1);
   const d = S.hook.dirty; S.hook.dirty = d[1] < d[0] ? [lo, hi] : [Math.min(d[0], lo), Math.max(d[1], hi)];
@@ -547,8 +582,8 @@ function threatScript(t, C, cmd) {
 }
 
 // ─── Running it on the swash test ────────────────────────────────────────────────────────────────────────────────
-let crab = null, loop0 = 0, geoms = [], sinceDraw = 0, clipT = 0, ptr = null;
-function reset(t) { crab = new Crab(START[0], START[1], UP); loop0 = t; geoms = []; sinceDraw = 0; }
+let crab = null, loop0 = 0, geom = null, clipT = 0, ptr = null;
+function reset(t) { crab = new Crab(START[0], START[1], UP); loop0 = t; geom = null; }
 function onStep(t, dt) {
   if (!crab) reset(t);
   let ct = t - loop0;
@@ -559,25 +594,12 @@ function onStep(t, dt) {
   if (ptr) S.fingerFeed(ptr[0], ptr[1]);
   const st = S.hook.stir;
   crab.legs.forEach((l, k) => { st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = l.stir; });
-  geoms.push(geometry(crab)); if (geoms.length > 7) geoms.shift(); sinceDraw++;
+  geom = geometry(crab);
 }
 function onDraw() {
-  if (!crab || !geoms.length) return;
-  // Motion blur with a shutter of three frames (the last three sim steps at 60 fps, 50 ms; six at 30 fps, 100 ms): a
-  // leg sweeping through a cell comes up and goes over several frames instead of one or two, at either frame rate.
-  // Enough samples that nothing moves more than a third of a cell between them.
-  const span = Math.min(geoms.length - 1, 3 * clamp(sinceDraw, 1, 2)), base = geoms.length - 1 - span, now = geoms[geoms.length - 1], from = geoms[base];
-  let move = 0;
-  for (let j = base; j < geoms.length - 1; j++) geoms[j + 1].keys.forEach((k, i) => { move = Math.max(move, Math.hypot(k[0] - geoms[j].keys[i][0], k[1] - geoms[j].keys[i][1]) * span); });
-  const nb = span === 0 ? 1 : clamp(Math.ceil(move * PT / (CW * 0.33)), span, 12), Gs = [];
-  for (let b = 1; b <= nb; b++) {
-    // Samples at the middles of nb equal slices of the shutter: the same centre whatever nb is (a centre that moved
-    // with nb made a fast leg blink for one frame whenever the sample count changed).
-    const u = span * (b - 0.5) / nb, i = Math.min(span - 1, Math.floor(u)), f = u - i;
-    Gs.push(span === 0 ? now : blendGeom(geoms[base + i], geoms[base + i + 1], f));
-  }
-  paint(Gs);
-  sinceDraw = 0;
+  if (!crab || !geom) return;
+  // The body as it is now: no motion blur, every cell sharp.
+  paint(geom);
   drawPointer();
 }
 
@@ -612,7 +634,7 @@ async function capture(dir, frames, start = 0) {
 }
 // Step to a clip time and render (from a fresh, frozen load).
 // Drawn as the clip draws that frame (one step since the last draw), so a still is the clip's frame.
-function advance(t) { S.paused = true; while (clipT < t - 1e-6 || !crab) { S.stepFrame(); } sinceDraw = 1; S.render(); return { clipT, h: crab.h, x: crab.x, y: crab.y }; }
+function advance(t) { S.paused = true; while (clipT < t - 1e-6 || !crab) { S.stepFrame(); } S.render(); return { clipT, h: crab.h, x: crab.x, y: crab.y }; }
 // The crab's box on screen, in device pixels, centred on its shell.
 function crabCrop(w, h) {
   const k = S.canvas.width / S.SCR.w, cx = (crab.x - VIEW.x) * PT * k, cy = (crab.y - VIEW.y) * PT * k;
@@ -642,10 +664,10 @@ async function stills() {
   const pick = tag => want.filter(w => w[0] === tag).map(w => got[order.indexOf(w)]);
   const heads = pick('h'), poses = pick('p');
   const out = [];
-  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-headings.png'));
-  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-headings-grey.png'));
-  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-poses.png'));
-  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-poses-grey.png'));
+  out.push(await post(sheet(heads, 4, false), 'dir=stills&name=crab-body-v2-headings.png'));
+  out.push(await post(sheet(heads, 4, true), 'dir=stills&name=crab-body-v2-headings-grey.png'));
+  out.push(await post(sheet(poses, 3, false), 'dir=stills&name=crab-body-v2-poses.png'));
+  out.push(await post(sheet(poses, 3, true), 'dir=stills&name=crab-body-v2-poses-grey.png'));
   return out;
 }
 // A sheet of crops around the crab at clip times (any order), for looking: crabClip.strip([1, 2.5], 'name').
@@ -666,7 +688,7 @@ async function poses(list, name, cols = 2, w = 470, h = 420) {
   for (let i = 0; i < list.length; i++) {
     const o = { x: crab.x, y: crab.y, h: UP, claw: 0.06, rise: 0, stand: 0.45, eyeUp: [1, 1], look: [0, 0], dx: 0, dy: 0, ...list[i] };
     Object.assign(crab, o); crab.pitch = crab.rise * 30 * DEG; crab.place(crab.x, crab.y, crab.h);
-    geoms = [geometry(crab)]; sinceDraw = 0; S.render();
+    geom = geometry(crab); S.render();
     const [x, y] = crabCrop(cw, chh); g.drawImage(S.canvas, x, y, cw, chh, (i % cols) * cw, Math.floor(i / cols) * chh, cw, chh);
   }
   return post(s, `dir=look&name=${name}.png`);
@@ -724,6 +746,34 @@ function measureCrab(fps, secs) {
   return { fps, secs, from: +(times[0] - 1 / fps).toFixed(2), jumpsPerSec: +(jumps / secs).toFixed(2), blinksPerSec: +(blinks / secs).toFixed(2), cells: L.size, by, bySecond: at, ex, bx };
 }
 function bench(frames) { return S.bench(frames); }
+// The check that every crab cell is one of the sharp kinds: steps through the clip and reads what the painter set
+// for every cell of the crab's box, every frame. A tile: block 1, a carved glyph at full strength, no pale glyph. A
+// bare glyph: no block, a pale glyph at full strength, no carve. A leg: a pale stroke glyph on the dim leg tile. An
+// eye: a tile carved with ● or =. Anything else (a partial block, a faded glyph, a crossfade) counts as "other".
+function cellKinds(secs, fps = 60) {
+  S.paused = true;
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, other: 0, ex: [] };
+  const eyeG = new Set([GI['●'], GI['=']]);
+  for (let f = 0; f < F; f++) {
+    for (let k = 0; k < n; k++) S.stepFrame();
+    S.render(); out.frames++;
+    const [c0, c1, r0, r1] = prevBox;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const i4 = (r * COLS + c) * 4, block = ov[0][i4 + 1], pale = ov[1][i4 + 3], carve = ov[2][i4 + 3];
+      const crisp = ov[1][i4 + 2] === 0 && ov[2][i4 + 2] === 0 && ov[1][i4] === ov[1][i4 + 1] && ov[2][i4] === ov[2][i4 + 1];
+      let kind;
+      if (block === 0 && pale === 0 && carve === 0) kind = 'empty';
+      else if (!crisp) kind = 'other';
+      else if (block === 1 && pale === 0 && carve === 1) kind = eyeG.has(ov[2][i4]) ? 'eye' : 'tile';
+      else if (block === 0 && pale === 1 && carve === 0) kind = 'bare';
+      else if (Math.abs(block - LEG_BLOCK) < 1e-6 && pale === 1 && carve === 0) kind = 'leg';
+      else kind = 'other';
+      out[kind]++; out.cells++;
+      if (kind === 'other' && out.ex.length < 10) out.ex.push({ t: +clipT.toFixed(3), c, r, block, pale, carve });
+    }
+  }
+  return out;
+}
 // One heading or moment, to look at: crabClip.advance(t).
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -741,13 +791,12 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   S = w.__swash; COLS = S.COLS; ROWS = S.ROWS; CW = S.CELL_W; CHh = S.CELL_H; VIEW = S.VIEW; PT = S.PT_PER_M;
   [...S.GLYPHS].forEach((g, i) => { GI[g] = i; });
   S.hook.tint = [1.08, 1.02, 0.9];
-  EYE_AREA = Math.PI * (0.05 * W) ** 2 / (CW / PT * CHh / PT);
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75]);
   S.hook.stirK = [2.2, 150];
   S.hook.step = onStep; S.hook.draw = onDraw; S.hook.on = true;
   reset(S.clipT);
-  window.crabClip = { capture, stills, strip, poses, advance, measure, measureCrab, bench, get crab() { return crab; }, get clipT() { return clipT; }, S, BR, scriptAt, geometry, paint };
+  window.crabClip = { capture, stills, strip, poses, advance, measure, measureCrab, bench, cellKinds, get crab() { return crab; }, get clipT() { return clipT; }, S, BR, scriptAt, geometry, paint };
 })();
 </script>
 </body>
