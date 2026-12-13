@@ -17,6 +17,13 @@ beahc just move the camera". Wave heights, intervals, the slope and the swash st
   the crest), the lower stretches break in the top 10 to 15 % of the screen and the taller ones just above the top
   edge, coming in already broken. At 40 % (`?shore` 0.779, top at 6.2 cm depth) most of the break line is in view.
 
+## Stills first (correction 2026-12-13, the director: "show em aastill of how itd look first")
+Do a first rough pass of items 1 to 3 below, enough to see the break, then stop. Show only:
+`stills/break-first.png`, three moments of one wave at 45 % (swell rising, breaking in pieces, the broken wave
+rolling in), at true brightness, with the same three lifted x 2.5 beside them, and today's water at the same moment
+for comparison. Commit, push, `report in: beach2i, stills, beach-sketch @ <hash>`, and wait. No clips, no shore
+tuning, no measurements until the director has seen the stills.
+
 ## Do
 1. **Waves come in unbroken.** At the inflow edge, a smooth swell instead of a steep front, with the same heights,
    skew, crest variation and intervals. No foam or glow at the inflow edge. Tune the swell's shape so the front

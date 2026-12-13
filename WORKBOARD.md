@@ -556,6 +556,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     in pieces, the break the brightest light; the shore (run-up, speed, drain, rhythm) held within about 10 % of
     today's. The sim already covers the view (the top at 45 % is 1.0 m inside the inflow edge). At 45 % the lower
     stretches break in the top 10 to 15 %, the taller just above the edge; a 40 % clip shows the alternative.
+    Correction 2026-12-13 (the director: "show em aastill of how itd look first"): a rough first pass and
+    `stills/break-first.png` only, then stop for the director; clips, shore tuning and measurements after. Brief
+    updated; sent to the builder as a steer (it had just started).
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
