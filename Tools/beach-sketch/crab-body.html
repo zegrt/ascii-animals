@@ -40,10 +40,12 @@
    Lean (the page's section 8): nothing is allocated per frame (fixed pools and typed arrays); when only the eyes
    move, only the cells around the eyes are sampled again.
 
-   True size: a 15 cm shell at the 2 m camera (900 pt per metre). Light from the top left.
+   True size: a 15 cm shell at the 2 m camera (900 pt per metre), 21 cm at the 2.8 m camera it opens at (beach2l).
+   Light from the top left.
    URL: ?seed (the waves and the crab), ?crab=1 brightness, ?screen, ?dpr, ?fps, ?freeze, ?warm as the swash test;
-   ?shore (metres of beach from the screen's bottom up to the still water line, 1.43 here);
-   ?camera=2.5 to 2.8 (beach2k): the zoomed-out camera, the crab the same size on screen (bigger in the world);
+   ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), 2 for the
+   beach2g framing, or 2.5 to 2.8 (beach2k): the crab the same size on screen (bigger in the world) at any of them;
+   ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -59,7 +61,8 @@ const DT = 1 / 60;                                  // the sim's fixed step: 60 
 const SEED = +(Q.get('seed') || 7);
 // beach2k: ?camera=2.5 to 2.8 hosts the crab on the swash test's zoomed-out camera. The crab keeps its size on screen,
 // so in the world it grows with the camera: a 15 cm shell at camera 2, 15 × camera / 2 cm wider out (21 cm at 2.8).
-const CAM_Q = parseFloat(Q.get('camera')), CAM = CAM_Q >= 2.5 && CAM_Q <= 2.8 ? CAM_Q : 2;
+// beach2l: without ?camera the page opens at 2.8 (the director's choice); any other value outside 2.5 to 2.8 is camera 2.
+const CAM_Q = parseFloat(Q.get('camera')), CAM = !Q.has('camera') ? 2.8 : CAM_Q >= 2.5 && CAM_Q <= 2.8 ? CAM_Q : 2;
 
 // ─── The body (metres; x along the shore, y down the screen; u forward, v to the crab's right) ────────────────────
 const W = 0.15 * (CAM / 2);                         // shell width, the decided 15 cm (at camera 2)
@@ -949,8 +952,9 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, BU
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const frame = document.getElementById('sw');
-// Framed lower than the swash test's own default (beach2g): 1.43 m of beach from the screen's bottom edge up to the
-// still water line, so the highest run-up in 4 minutes (both seeds) stops about 30 cm above the bottom: the dry band.
+// At camera 2, framed lower than the swash test's own default (beach2g): 1.43 m of beach from the screen's bottom edge
+// up to the still water line, so the highest run-up in 4 minutes (both seeds) stops about 30 cm above the bottom: the
+// dry band. Zoomed out (the default since beach2l), the swash test's own framing: 1.05 m (swash-test.html, ZOOM_SHORE).
 const pass = new URLSearchParams({ debug: '1', camera: String(CAM), seed: String(SEED), shore: Q.get('shore') || '1.43' });
 if (CAM !== 2 && !Q.has('shore')) pass.delete('shore');   // the zoomed-out camera's own framing (swash-test.html)
 for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.set(k, Q.get(k));

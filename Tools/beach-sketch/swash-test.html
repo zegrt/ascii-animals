@@ -597,11 +597,12 @@ void main() {
     }
     if (hash(p, int(uFrame) * 3 + 1) < rate * area * uDT) spark = 1e-3;
   }
-  // Wet sand: wets at once, dries over minutes. Above 1 is the sheen of sand the water has just left: up to 2 under
+  // Wet sand: wets at once, dries over a minute or two (τ 80 s since beach2l, was 120: the director's "slight faster").
+  // Above 1 is the sheen of sand the water has just left: up to 2 under
   // water on the beach face, back down to 1 over a few seconds once it's gone.
   float wetTop = 1.0 + smoothstep(0.0, 0.006, bed(p));   // the sheen is for the sand above the still water line
   wet = wp > 0.0 ? wet + (wetTop - wet) * min(1.0, uDT / 0.15) * wp : wet;
-  wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / 120.0 * smoothstep(0.0, 0.01, bed(p)));
+  wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / 80.0 * smoothstep(0.0, 0.01, bed(p)));
   if (p.y == 0) { foam = 0.0; glow = 0.0; }   // the inflow edge: the swell comes in unbroken, dark
   o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 2.0));
 }`;

@@ -1,0 +1,482 @@
+{
+ "how": {
+  "window": "2 minutes from the clip start (warm=136 s, as beach2k's clips and table), every frame rendered, sampled 10 a second; swash-test.html?camera=2.8 (crab-body.html's default since beach2l), seeds 7 and 12",
+  "readsDry": "per screen row, the share of cell-samples with no water (drawn coverage under 0.05) whose drawn sand wetness is under 0.3: the pale, grainy dry look (as beach2j, beach2k)",
+  "strip": "the bottom 7 rows, 20.5 cm (the band wet under 5 % of the time in beach2k)",
+  "readsDryHalfCm": "how much of the strip, from the bottom up, reads dry more than half the time",
+  "tau": "the sim's drying time constant for wet sand, seconds (swash-test.html, the dye pass); 120 is beach2k (2c5c851), 80 is built; 60, 70 and 100 were measured on scratch copies only",
+  "wet": "per row, the share of cell-samples under water (drawn coverage over 0.5); the water is the same at every tau"
+ },
+ "clip": {
+  "retries": 0,
+  "fails": [],
+  "pos": {
+   "x": 2.43,
+   "y": 2.417,
+   "mUpBeach": 0.817,
+   "state": "rest"
+  },
+  "cam": 2.8,
+  "view": {
+   "x": 1.1,
+   "y": 0.831555555555556
+  },
+  "ptPerM": 642.8571428571429,
+  "shellPt": 135,
+  "timeIn": {
+   "rest": 30
+  },
+  "states": [
+   [
+    19.92,
+    "rest",
+    2.43,
+    2.417,
+    0.13
+   ]
+  ],
+  "startles": 0,
+  "drawnSpeed": {
+   "p50": 0,
+   "p99": 0.012,
+   "max": 0.035
+  },
+  "final": [
+   2.4299999999999997,
+   2.416666666666667,
+   "rest"
+  ]
+ },
+ "byTau": {
+  "120": {
+   "7": {
+    "readsDryHalfCm": 0.0,
+    "bottomRowReadsDry": 0.3543,
+    "stripMeanReadsDry": 0.1204,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.3543,
+      "wet": 0.00862
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.2758,
+      "wet": 0.01159
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.1337,
+      "wet": 0.01534
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.0775,
+      "wet": 0.0205
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.0012,
+      "wet": 0.02706
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0,
+      "wet": 0.03506
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0,
+      "wet": 0.0451
+     }
+    ]
+   },
+   "12": {
+    "readsDryHalfCm": 2.9,
+    "bottomRowReadsDry": 0.5389,
+    "stripMeanReadsDry": 0.1783,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.5389,
+      "wet": 0.01133
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.3475,
+      "wet": 0.01589
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.1734,
+      "wet": 0.02165
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.0858,
+      "wet": 0.02804
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.0423,
+      "wet": 0.0345
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.0362,
+      "wet": 0.04167
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.0237,
+      "wet": 0.04972
+     }
+    ]
+   }
+  },
+  "100": {
+   "7": {
+    "readsDryHalfCm": 0.0,
+    "bottomRowReadsDry": 0.3654,
+    "stripMeanReadsDry": 0.1286,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.3654,
+      "wet": 0.00862
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.299,
+      "wet": 0.01159
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.1462,
+      "wet": 0.01534
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.0855,
+      "wet": 0.0205
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.0041,
+      "wet": 0.02706
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0,
+      "wet": 0.03506
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0,
+      "wet": 0.0451
+     }
+    ]
+   },
+   "12": {
+    "readsDryHalfCm": 2.9,
+    "bottomRowReadsDry": 0.6046,
+    "stripMeanReadsDry": 0.2667,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.6046,
+      "wet": 0.01135
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.4626,
+      "wet": 0.01585
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.303,
+      "wet": 0.02165
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.2033,
+      "wet": 0.02809
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.1269,
+      "wet": 0.03457
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.0984,
+      "wet": 0.04176
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.0679,
+      "wet": 0.04992
+     }
+    ]
+   }
+  },
+  "80": {
+   "7": {
+    "readsDryHalfCm": 0.0,
+    "bottomRowReadsDry": 0.4141,
+    "stripMeanReadsDry": 0.1564,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.4141,
+      "wet": 0.00862
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.3494,
+      "wet": 0.01159
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.1975,
+      "wet": 0.01534
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.1136,
+      "wet": 0.0205
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.0177,
+      "wet": 0.02706
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.0023,
+      "wet": 0.03506
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.0002,
+      "wet": 0.0451
+     }
+    ]
+   },
+   "12": {
+    "readsDryHalfCm": 5.9,
+    "bottomRowReadsDry": 0.6565,
+    "stripMeanReadsDry": 0.3549,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.6565,
+      "wet": 0.01135
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.5584,
+      "wet": 0.01585
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.4335,
+      "wet": 0.02165
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.3212,
+      "wet": 0.02809
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.2276,
+      "wet": 0.03457
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.1703,
+      "wet": 0.04176
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.117,
+      "wet": 0.04992
+     }
+    ]
+   }
+  },
+  "70": {
+   "7": {
+    "readsDryHalfCm": 0.0,
+    "bottomRowReadsDry": 0.4606,
+    "stripMeanReadsDry": 0.1884,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.4606,
+      "wet": 0.00862
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.397,
+      "wet": 0.01159
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.2537,
+      "wet": 0.01534
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.1523,
+      "wet": 0.0205
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.039,
+      "wet": 0.02706
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.013,
+      "wet": 0.03506
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.0035,
+      "wet": 0.0451
+     }
+    ]
+   },
+   "12": {
+    "readsDryHalfCm": 5.9,
+    "bottomRowReadsDry": 0.6674,
+    "stripMeanReadsDry": 0.3912,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.6674,
+      "wet": 0.01135
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.5866,
+      "wet": 0.01585
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.4777,
+      "wet": 0.02165
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.3739,
+      "wet": 0.02809
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.2791,
+      "wet": 0.03457
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.2087,
+      "wet": 0.04176
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.1448,
+      "wet": 0.04992
+     }
+    ]
+   }
+  },
+  "60": {
+   "7": {
+    "readsDryHalfCm": 2.9,
+    "bottomRowReadsDry": 0.5129,
+    "stripMeanReadsDry": 0.227,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.5129,
+      "wet": 0.00862
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.4466,
+      "wet": 0.01159
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.3191,
+      "wet": 0.01534
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.1982,
+      "wet": 0.0205
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.0696,
+      "wet": 0.02706
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.0304,
+      "wet": 0.03506
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.0121,
+      "wet": 0.0451
+     }
+    ]
+   },
+   "12": {
+    "readsDryHalfCm": 8.8,
+    "bottomRowReadsDry": 0.6773,
+    "stripMeanReadsDry": 0.4429,
+    "rowsBottomUp": [
+     {
+      "mUpBeach": 1.035,
+      "readsDry": 0.6773,
+      "wet": 0.01135
+     },
+     {
+      "mUpBeach": 1.006,
+      "readsDry": 0.6136,
+      "wet": 0.01585
+     },
+     {
+      "mUpBeach": 0.977,
+      "readsDry": 0.5277,
+      "wet": 0.02165
+     },
+     {
+      "mUpBeach": 0.947,
+      "readsDry": 0.4404,
+      "wet": 0.02809
+     },
+     {
+      "mUpBeach": 0.918,
+      "readsDry": 0.3541,
+      "wet": 0.03457
+     },
+     {
+      "mUpBeach": 0.889,
+      "readsDry": 0.2785,
+      "wet": 0.04176
+     },
+     {
+      "mUpBeach": 0.859,
+      "readsDry": 0.2086,
+      "wet": 0.04992
+     }
+    ]
+   }
+  }
+ }
+}
