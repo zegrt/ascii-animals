@@ -27,7 +27,10 @@
    the bottom edge, no hole on screen; it digs itself into the sand where it is (eyes up) and heaves out again; what
    it does to the sand is drawn as sand marks (a churned hump, the pit it leaves, prints that glow on wet sand, sand
    balls where it fed), never black, gone in about 30 s; and the water both ways: its legs are posts the water flows
-   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them.
+   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: the claws apart
+   from the body (a claw is a limb's dim tile with a pale glyph, and a shell cell touching a claw side on is left open,
+   the joint), and digging in is a sinking: the legs working and folding in while sand covers the body from the
+   edges inward, cell by cell, over 1.7 s, never a frame where the body vanishes.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -91,6 +94,7 @@ const CLAW = {
   },
 };
 const ARM_R = 0.068, BIG_SIDE = 1, LEG_FAR = 0.5;
+const DIG_IN = 1.7, DIG_BRACE = 1.0, KICK = [1, 6, 2, 5, 0, 7, 3, 4];               // seconds to sink in (beach2n; beach2m: 1.2 and 0.5)
 // The speed rule: whatever moves it, the drawn body never goes faster than this (m/s).
 const DRAWN_MAX = 0.65;
 // How much the crab is running, 0 to 1, by speed: the walk is about 0.2 m/s, the dash 0.55.
@@ -108,7 +112,7 @@ class Crab {
     this.surge = 0.5; this.surgeA = 0.5; this.stand = 0.45; this.rise = 0.5; this.riseV = 0.5; this.claw = 0.06; this.clawV = 0.5;
     this.pitch = 0.5; this.bob = 0.5; this.swing = 0; this.phase = 0.5; this.frozen = false; this.skid = false;
     this.wet = 0.5; this.pvx = 0.5; this.pvy = 0.5; this.push = 0.5; this.tumble = 0.5; this.farSteps = 0;
-    this.ox = +x; this.oy = +y; this.drawn = 0.5; this.dt = DT; this.dug = 0.5;
+    this.ox = +x; this.oy = +y; this.drawn = 0.5; this.dt = DT; this.dug = 0.5; this.sinking = false; this.kick = 0;
     this.hv = this.ha = this.vx = this.vy = this.ax = this.ay = this.dx = this.dy = this.lx = this.ly = this.lvx = this.lvy = 0;
     this.t = this.speed = this.surgeA = this.rise = this.riseV = this.clawV = this.pitch = this.bob = 0;
     this.wet = this.pvx = this.pvy = this.push = this.tumble = this.drawn = this.dug = 0; this.surge = 1;
@@ -197,9 +201,11 @@ class Crab {
       this.stand += (cmd.stand - this.stand) * (1 - Math.exp(-dt / 0.25));
       for (let s = 0; s < 2; s++) { a = 196 * (cmd.pick[s] - this.pick[s]) - 28 * this.pickV[s]; this.pickV[s] += a * dt; this.pick[s] += this.pickV[s] * dt; }
     }
-    // Dug in (beach2m, the page's 4c): down into the sand where it stands over about 1.2 s (half a second when it
-    // braces against a run-up), only the eyes left up; out again in a heave of about a third of a second.
-    this.dug += clamp(cmd.dug - this.dug, -dt / 0.35, dt / (cmd.dugFast ? 0.5 : 1.2));
+    // Dug in (beach2m, the page's 4c): down into the sand where it stands, only the eyes left up; out again in a
+    // heave of about a third of a second. beach2n: going down is a sinking, 1.7 s (a second when it braces against a
+    // run-up), the legs working and folding in while the sand covers it from the edges inward (the painter's cover).
+    this.dug += clamp(cmd.dug - this.dug, -dt / 0.35, dt / (cmd.dugFast ? DIG_BRACE : DIG_IN));
+    this.sinking = cmd.dug > 0.5;
     // A claw up to an eye.
     for (let s = 0; s < 2; s++) this.groom[s] += (cmd.groom[s] - this.groom[s]) * (1 - Math.exp(-dt / 0.05));
     this.pitch = clamp(this.rise, 0, 1.1) * 30 * DEG;
@@ -286,7 +292,13 @@ class Crab {
           this.lift(l, PX, PY, 0.16, true); any = true;
         }
         if (!any) this.swing = 1 - this.swing;
-        if (!any && shuffle >= 0) {
+        if (!any && this.sinking && this.dug < 0.97) {
+          // Digging in: the legs work, one after another, side to side, each kicking out and back (then tidied in,
+          // closer each time as the legs fold).
+          const n = KICK[this.kick++ % 8], l = L[n]; this.restWorld(n);
+          const ox = PX - this.x, oy = PY - this.y, om = hyp(ox, oy) || 1;
+          this.lift(l, PX + ox / om * 0.12 * l.L, PY + oy / om * 0.12 * l.L, 0.11, true);
+        } else if (!any && shuffle >= 0) {
           const l = L[shuffle]; this.restWorld(shuffle);
           this.lift(l, PX + 0.07 * l.L * Math.sin(this.t * 13.1 + shuffle), PY + 0.07 * l.L * Math.cos(this.t * 7.7 + 2 * shuffle), 0.18, true);
         }
@@ -328,9 +340,13 @@ function geometry(C) {
   const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx + C.lx, by = C.y + C.dy + C.ly;
   // Digging into the sand where it stands: smaller (further down) and dimmer as it goes, then only the eyes, the
   // stalks standing up out of the sand in full light.
+  // beach2n: going in, it sinks: no dimming, and the sand covers it from the edges inward, cell by cell (the
+  // painter's cover), so that by the time only the eyes are left there is nothing left to vanish. The heave out is
+  // beach2m's: up out of the sand, dim at first.
   const scale = (1 + 0.012 * C.bob + 0.04 * C.rise) * (1 - 0.1 * C.dug);
   const hidden = C.dug > 0.97;
-  GEO.scale = scale; GEO.tone = hidden ? 0.92 : 1 - 0.45 * C.dug; GEO.legs = GEO.body = !hidden;
+  GEO.scale = scale; GEO.tone = C.sinking ? 1 : hidden ? 0.92 : 1 - 0.45 * C.dug; GEO.legs = GEO.body = !hidden;
+  COVER.edge = C.sinking && C.dug > 0 ? 1.25 - 1.4 * C.dug : 1e9;
   GEO.bx = bx; GEO.by = by; GEO.c = c; GEO.s = s;
   geoLegs(C);
   NARM = 0;
@@ -427,7 +443,7 @@ function geoTop(C) {
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
   SHADOW.cx = sh.cx + 0.6 * hgt * 0.7; SHADOW.cy = sh.cy + 0.8 * hgt * 0.7; SHADOW.fx = c; SHADOW.fy = s;
-  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : 1 - C.dug;
+  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : C.sinking ? (1 - C.dug) * (1 - C.dug) : 1 - C.dug;
 }
 
 // ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
@@ -497,7 +513,7 @@ function hitShell(q) {                               // the shell: a rounded squ
 function hitAt(list, from) {
   for (let k = from; k >= 0; k--) {
     const q = PR[list[k]];
-    if (q.k === 1 ? hitRod(q) : q.k === 2 ? hitEllipse(q) : q.k === 0 && hitShell(q)) { HIT[7] = k; return HIT; }
+    if (q.k === 1 ? hitRod(q) : q.k === 2 ? hitEllipse(q) : q.k === 0 && hitShell(q)) { HIT[7] = k; HIT[1] = q.part; return HIT; }
   }
   return null;
 }
@@ -676,6 +692,8 @@ function groundBox(c0, c1, r0, r1) {
 //   1, the pit: a shallow hollow, its floor loose and sparse; the wall facing the light (the far side, bottom right)
 //      lit and dense, the near wall in shade, sparse; a heaped rim of thrown sand, lit on its outer face toward the
 //      light; a scatter beyond.
+// beach2n: dug in (0) is stamped as it starts to go down, each cell showing only when the sinking reaches it (its time
+// set ahead): the sand thrown out round it through the dig, the hump from its edge inward as the body goes under.
 function stampDig(kind, x, y, h, t) {
   const cw = CW / PT, ch = CHh / PT, a = 0.5 * W, b = 0.56 * W, fu = 0.07 * W, ca = Math.cos(h), sa = Math.sin(h), R = 1.9 * b;
   const c0 = Math.floor((x - R - VX) / cw), c1 = Math.floor((x + R - VX) / cw), r0 = Math.floor((y - R - VY) / ch), r1 = Math.floor((y + R - VY) / ch);
@@ -691,10 +709,10 @@ function stampDig(kind, x, y, h, t) {
       if (e < 1) {                                   // the hump: its edge lit toward the light, in shade away from it
         const edge = smooth(0.55, 0.85, e), L = smooth(-0.15, 0.6, toL) * edge;
         if (k > 0.5 + 0.1 * edge + 0.35 * L) continue;
-        mark(c, r, L > 0.5 ? (q < 0.5 ? ':' : ';') : q < 0.35 ? ';' : q < 0.7 ? '.' : ',', 0.25 + 0.08 * L, 0.36 + 0.5 * L, t, false);
+        mark(c, r, L > 0.5 ? (q < 0.5 ? ':' : ';') : q < 0.35 ? ';' : q < 0.7 ? '.' : ',', 0.25 + 0.08 * L, 0.36 + 0.5 * L, t + DIG_IN * (0.35 + 0.55 * (1 - e)), false);
       } else if (e < 1.6) {                          // kicked out round it
         if (k > (0.62 - 0.9 * (e - 1)) * (0.65 + 0.35 * side)) continue;
-        mark(c, r, q < 0.3 ? '.' : q < 0.55 ? ',' : q < 0.8 ? "'" : '`', 0.25, 0.3 + 0.2 * (1.6 - e), t, true);
+        mark(c, r, q < 0.3 ? '.' : q < 0.55 ? ',' : q < 0.8 ? "'" : '`', 0.25, 0.3 + 0.2 * (1.6 - e), t + DIG_IN * (0.1 + 0.7 * hash3(c, r, 16)), true);
       }
     } else {
       if (e < 0.5) {                                 // the floor: loose, sparse
@@ -764,8 +782,8 @@ function digStep(C, cm, t) {
   if (cm.dug > 0.5 && C.dug < 0.97 && (DUG.f++ % 5) === 0) {   // going down: a foot flicks sand out
     const l = C.legs[DUG.f % 8], a = Math.atan2(l.fy - C.y, l.fx - C.x); throwSand(l.fx, l.fy, a, 2, 0.45);
   }
-  if (!DUG.on && C.dug > 0.5) { DUG.on = true; DUG.x = C.x; DUG.y = C.y; DUG.h = C.h; stampDig(0, C.x, C.y, C.h, t); }
-  else if (DUG.on && C.dug < 0.5) {                 // the heave: sand thrown off all round, the pit left behind
+  if (!DUG.on && C.sinking && C.dug > 0.02) { DUG.on = true; DUG.x = C.x; DUG.y = C.y; DUG.h = C.h; stampDig(0, C.x, C.y, C.h, t); }
+  else if (DUG.on && !C.sinking && C.dug < 0.5) {                 // the heave: sand thrown off all round, the pit left behind
     DUG.on = false; stampDig(1, DUG.x, DUG.y, DUG.h, t);
     for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + 0.3; throwSand(DUG.x + Math.cos(a) * 0.45 * W, DUG.y + Math.sin(a) * 0.45 * W, a, 1, 0.55); }
   }
@@ -779,6 +797,25 @@ function printStep(C, t) {
   }
 }
 
+// The cover (beach2n): sinking in, a body cell is covered by sand once the edge, closing in from outside the legs to
+// just behind the eyes as it goes down, passes it (a little ragged), so the last of it to go under is below the eyes.
+// Only the eye stalks are never covered. key: how far out the cell is (about 0.7 at the back of the shell, 1 at the
+// legs' tips).
+const COVER = { edge: 1e9, key: 0 };
+function coverAt(i) {
+  if (COVER.edge > 5) return false;
+  const c = i % COLS, r = (i / COLS) | 0, dx = VX + (c + 0.5) * (CW / PT) - GEO.bx, dy = VY + (r + 0.5) * (CHh / PT) - GEO.by;
+  const du = dx * GEO.c + dy * GEO.s - 0.22 * W * GEO.scale, dv = -dx * GEO.s + dy * GEO.c;
+  COVER.key = hyp(du / (0.85 * W), dv / W) + 0.14 * (hash3(c, r, 21) - 0.5);
+  return COVER.key > COVER.edge;
+}
+// A covered cell: sand there, a mark that fades with the rest (unless a mark is there already).
+function coverMark(i) {
+  const t = crab.t; if (markAlpha(i, t) >= 0.25) return;
+  const c = i % COLS, r = (i / COLS) | 0, q = hash3(c, r, 22), inner = COVER.key < 0.75;
+  mark(c, r, inner ? (q < 0.45 ? ':' : q < 0.8 ? ';' : '.') : q < 0.5 ? '.' : ',', inner ? 0.3 : 0.27, inner ? 0.75 : 0.5, t, false);
+}
+
 // ─── The painter: every cell the crab may touch, sampled at 12 points (no motion blur) ─────────────────────────
 let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, VX = 0, VY = 0, PT = 900, GI = {};
 const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
@@ -787,6 +824,10 @@ const RAMP8 = [':', ';', 't', '%', 'S', 'X', '8', '#'];
 let RAMPI = new Uint8Array(8);
 const SX = 3, SY = 4, NS = SX * SY;
 // What each cell is, the last frame painted: 0 empty, 1 tile, 2 bare glyph, 3 leg, 4 eye; and its glyph.
+let GRP = new Uint8Array(0);   // whose each painted cell is: 1 shell, 2 claw, 3 another part, 4 the joint (beach2n)
+// The claws apart from the body (beach2n; ?claws=0 draws them as beach2m did): a claw's tile is dimmer than the shell's
+// (block, the tile's share over the ground) with its glyph pale and a little brighter (lift), the legs' way.
+const CLAWS = Q.get('claws') !== '0', CLAW_LOOK = { block: 0.62, lift: 1.2 };
 let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
 // Hysteresis: a cell keeps what it was until the body's cover is clearly past the threshold, so an edge the bob or
 // the sway moves back and forth over a threshold doesn't flip the cell every frame. Each cell is still one sharp thing.
@@ -812,6 +853,7 @@ function baseCell(i) {
     if (a > 0.01 && MKI[i]) { SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
     else if (a > 0.01) { SV[0] = MKL[i] * BR.v; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
   }
+  if (LEGF[i] === FRAME && GEO.legs && coverAt(i)) { coverMark(i); LEGF[i] = 0; baseCell(i); return; }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
 }
 function signature(C) {
@@ -904,6 +946,7 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const sx = wx - sd.cx, sy = wy - sd.cy, su = (sx * sd.fx + sy * sd.fy) / sd.a, sv = (-sx * sd.fy + sy * sd.fx) / sd.b;
         ov[0][i4 + 2] = Math.max(ov[0][i4 + 2], 0.6 * sd.k * (1 - smooth(0.7, 1.35, Math.pow(Math.pow(Math.abs(su), 3) + Math.pow(Math.abs(sv), 3), 1 / 3))));
       }
+      GRP[i] = 0;
       if (!nr) continue;
       const xa = VX + c * cw, xb = xa + cw;
       let n = 0; for (let m = 0; m < nr; m++) { const q = PR[ORDER[ROWL[m]]]; if (q.x0 < xb && q.x1 > xa) CELL[n++] = ORDER[ROWL[m]]; }
@@ -916,9 +959,15 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const w = h[6];
         ACC[o] += w; ACC[o + 1] += h[0] * w; ACC[o + 2] += h[2] * w; ACC[o + 3] += fy * w;
         if (h[5] >= 0) { ACC[o + 4] += w; ACC[o + 5] = h[5]; }
+        if (h[1] === PART.shell) ACC[o + 7] += w; else if (h[1] <= PART.finger) ACC[o + 6] += w;   // the shell; a claw (arm, palm, finger)
       }
       const hits = ACC[o]; if (!hits) continue;
       const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
+      // Whose cell it is: the claw's (arm, palm, fingers) where they cover more of it than the shell does.
+      const claw = ACC[o + 6] > ACC[o + 7] && ACC[o + 6] >= 0.3 * hits;
+      if (ACC[o + 6] + ACC[o + 7] >= 0.5 * hits && coverAt(i)) {   // sinking in: sand over it (not the stalks)
+        const sh = ov[0][i4 + 2]; coverMark(i); LEGF[i] = 0; baseCell(i); ov[0][i4 + 2] = sh; continue;
+      }
       HXY[0] = wx; HXY[1] = wy;
       const centre = !!hitAt(CELL, n - 1) && HIT[6] >= (was === 1 ? 0.25 : 0.5);
       // Also a tile: a cell the body covers almost wholly though its centre misses (a notch between two parts,
@@ -928,14 +977,29 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const kc = clamp(ACC[o + 2] / hits, 0, 7.99), j = RAMPI.indexOf(LASTG[i]);
         const glyph = RAMPI[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
         const accent = ACC[o + 4] / NS >= 0.3 ? 2 + ACC[o + 5] + 0.99 : 0;
-        SV[0] = level * B; SV[1] = 1; SV[2] = accent; setCell(i, 1, -1, glyph);
+        if (claw && CLAWS) {                             // a claw (beach2n): a limb's dim tile, its glyph pale, as the
+          SV[0] = level * CLAW_LOOK.lift * B; SV[1] = CLAW_LOOK.block; SV[2] = accent;   // legs are; the big claw's spot carved in
+          if (accent) setCell(i, 1, -1, glyph); else setCell(i, 1, glyph, -1);
+          GRP[i] = 2; continue;
+        }
+        SV[0] = level * B; SV[1] = 1; SV[2] = accent; setCell(i, 1, -1, glyph); GRP[i] = ACC[o + 7] > 0 ? 1 : 3;
       } else if (cov >= (was === 1 || was === 2 ? 0.06 : 0.14)) {
         // A bare edge glyph, no tile: : ; where the body covers more, . ' , where less; placed by where it sits.
         const m = ACC[o + 3] / hits, heavyBefore = was === 1 || (was === 2 && (LASTG[i] === GI[':'] || LASTG[i] === GI[';']));
         const glyph = cov >= (heavyBefore ? 0.32 : 0.46) ? (m > 0.6 ? GI[';'] : GI[':']) : (m < 0.42 ? GI["'"] : m > 0.72 ? GI[','] : GI['.']);
-        SV[0] = level * (0.72 + 0.3 * cov) * B; SV[1] = 0; SV[2] = 0; setCell(i, 2, glyph, -1);
+        SV[0] = level * (0.72 + 0.3 * cov) * (claw && CLAWS ? CLAW_LOOK.lift : 1) * B; SV[1] = 0; SV[2] = 0; setCell(i, 2, glyph, -1); GRP[i] = claw ? 2 : ACC[o + 7] > 0 ? 1 : 3;
       }
     }
+  }
+  if (CLAWS) joints(c0, c1, r0, r1);
+}
+// The break between claw and shell (beach2n): a shell cell that touches a claw's cell side on is left open, the
+// ground (in the body's shadow) showing through, so the outline reads as a body and two claws, not one block.
+function joints(c0, c1, r0, r1) {
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * COLS + c; if (GRP[i] !== 1) continue;
+    if (!((c > 0 && GRP[i - 1] === 2) || (c < COLS - 1 && GRP[i + 1] === 2) || (r > 0 && GRP[i - COLS] === 2) || (r < ROWS - 1 && GRP[i + COLS] === 2))) continue;
+    const sh = ov[0][i * 4 + 2]; SV[0] = 0; SV[1] = 0; SV[2] = 0; setCell(i, 0, -1, -1); ov[0][i * 4 + 2] = sh; GRP[i] = 4;
   }
 }
 
@@ -1033,7 +1097,7 @@ function settle() {
 const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HOME, PR, ORDER, LEGJ, JCC, SENSE_N,
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
-  DUG, MBOX, markAlpha, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
+  DUG, MBOX, markAlpha, CLAW_LOOK, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
@@ -1061,7 +1125,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   RAMPI = Uint8Array.from(RAMP8, g => GI[g]);
   G_DASH = GI['-']; G_OVER = GI['¯']; G_UNDER = GI['_']; G_PIPE = GI['|']; G_BACK = GI['\\']; G_SLASH = GI['/'];
   const N = COLS * ROWS;
-  KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
+  KIND = new Uint8Array(N); GRP = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
   S.hook.tint = [1.08, 1.02, 0.9];

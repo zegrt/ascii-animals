@@ -12,6 +12,8 @@
      crabTest.postBench(8), crabTest.markCheck(120, 2), crabTest.cellKinds(60), crabTest.timing(900)
      crabTest.hangOut(855, 150)                    (beach2k: sitting still on the dry strip, facing the sea)
      await crabTest.digStills('dug')              (beach2m stage 1: dug in, the pit, prints on wet sand)
+     await crabTest.clawStills('claws')           (beach2n: at rest, alert, walking; ?dpr=2)
+     crabTest.digDrop(4, 60, 'SIT')               (beach2n: the largest drop in drawn body cells while it digs in)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -245,6 +247,52 @@ T.digStills = async function (name = 'dug', at = { x: 2.43, y: 2.5 }, walk = { x
   out.allGoneAfterHeave = gone; out.marksAt40s = liveMarks();
   return out;
 };
+// ─── beach2n: the claws apart from the body (stills), and digging in without a pop (a measure) ─────────────────
+// The crab on the dry strip, facing the sea, in three poses: at rest (claws tucked), alert (the threat stance, claws
+// held out) and walking sideways (two moments of the step). Each a full frame (look/<name>-<pose>.png); returns where
+// the crab is on the canvas (px), for the crops.
+T.clawStills = async function (name = 'claws', at = { x: 2.4, y: null }) {
+  S.paused = true;
+  const UPH = -Math.PI / 2, y = at.y == null ? L.HOME.edge - 0.16 : at.y, k = S.canvas.width / S.SCR.w, out = {};
+  const shot = async pose => { S.render(); await T.still(`${name}-${pose}`); const C = L.crab;
+    out[pose] = [Math.round((C.x + C.dx + C.lx - S.VIEW.x) * S.PT_PER_M * k), Math.round((C.y + C.dy + C.ly - S.VIEW.y) * S.PT_PER_M * k)]; };
+  put(at.x, y, UPH, 0, 0.2);
+  let pose = 'rest';
+  T.puppet((cmd) => { hold(cmd, UPH); cmd.threat = pose === 'alert' ? 1 : 0; cmd.carry = pose === 'alert' ? 1 : 0.06;
+    if (pose === 'walk') { cmd.vx = 0.2; cmd.acc = 1.2; } });
+  run(2.5); await shot('rest');
+  pose = 'alert'; run(1.6); await shot('alert');
+  pose = 'rest'; run(1.5); pose = 'walk'; run(1.2); await shot('walk'); run(0.13); await shot('walk2');
+  return { k, at: out };
+};
+// The body's drawn cells each frame while it digs in, from the dig scene's moment (DUG.SIT at 1.5 s): tiles, bare
+// glyphs and legs (the eyes are left out: they stay up). The largest drop between two drawn frames, at 60 fps, and
+// at each frame which cells went. secs: how long to follow it after the dig starts; why: SIT (the scene's), or BRACE
+// (the quicker dig against a run-up).
+T.digDrop = function (secs = 4, fps = 60, why = 'SIT') {
+  const sc = T.SCENES.dig; sc.go(); let done = false;
+  const M = L.mind, C = L.crab, n = Math.round(60 / fps), K = L.KIND, F = Math.round((1.5 + secs) * 60);
+  const count = () => { let b = 0, g = 0; for (let i = 0; i < K.length; i++) { const v = K[i]; if (v === 1 || v === 2) b++; else if (v === 3) g++; } return [b, g]; };
+  const rows = []; let prev = null, t0 = S.clipT, worst = { drop: 0 }, worstBody = { drop: 0 }, start = -1, sunk = -1;
+  for (let f = 0; f < F; f++) {
+    const t = S.clipT - t0; if (t >= 1.5 && !done) { done = true; M.digIn(DUG[why]); M.timer = 6; } S.stepFrame();
+    if ((f + 1) % n) continue;
+    S.render(); const [b, g] = count(), all = b + g;
+    if (start < 0 && C.dug > 0.005) start = t;
+    if (sunk < 0 && C.dug >= 0.999) sunk = t;
+    if (start >= 0 && (rows.length < 400)) rows.push([+t.toFixed(3), +C.dug.toFixed(3), b, g]);
+    if (prev && start >= 0 && M.cmd.dug > 0.5) {         // going in (and sitting): the heave out is beach2m's
+      const d = prev[0] + prev[1] - all, db = prev[0] - b;
+      if (d > worst.drop) worst = { drop: d, t: +t.toFixed(3), dug: +C.dug.toFixed(3), from: prev[0] + prev[1], to: all };
+      if (db > worstBody.drop) worstBody = { drop: db, t: +t.toFixed(3), dug: +C.dug.toFixed(3), from: prev[0], to: b };
+    }
+    prev = [b, g];
+  }
+  const first = rows.length ? rows[0] : null;
+  return { fps, digStart: +(start).toFixed(2), sunkAt: sunk < 0 ? null : +(sunk - start).toFixed(2), state: M.name,
+    cellsAtStart: first ? first[2] + first[3] : 0, cellsAtEnd: rows.length ? rows[rows.length - 1][2] + rows[rows.length - 1][3] : 0,
+    largestDrop: worst, largestBodyDrop: worstBody, rows };
+};
 // Live marks now: how many cells, and the strongest.
 function liveMarks() {
   const t = L.crab.t, MKT = L.MKT; let n = 0, top = 0;
@@ -362,7 +410,7 @@ T.markCheck = function (secs, every = 0.5, tick = null) {
 // sand counts as bare.
 T.cellKinds = function (secs, fps = 60) {
   S.paused = true;
-  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, mark: 0, other: 0, ex: [] };
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, claw: 0, eye: 0, mark: 0, other: 0, ex: [] };
   const GI = L.GI(), eyeG = new Set([GI['●'], GI['=']]), COLS = S.COLS;
   for (let f = 0; f < F; f++) {
     for (let k = 0; k < n; k++) S.stepFrame();
@@ -378,6 +426,7 @@ T.cellKinds = function (secs, fps = 60) {
       else if (block === 1 && pale === 0 && carve === 1) kind = eyeG.has(ov[2][i4]) ? 'eye' : 'tile';
       else if (block === 0 && pale === 1 && carve === 0) kind = 'bare';
       else if (Math.abs(block - 0.3) < 1e-6 && pale === 1 && carve === 0) kind = 'leg';
+      else if (Math.abs(block - L.CLAW_LOOK.block) < 1e-6 && pale + carve === 1) kind = 'claw';   // beach2n: a claw's dim tile, its glyph pale (or the big claw's spot carved)
       else kind = 'other';
       out[kind]++; out.cells++;
       if (kind === 'other' && out.ex.length < 10) out.ex.push({ t: +S.clipT.toFixed(3), c, r, block, pale, carve });
