@@ -43,6 +43,7 @@
    True size: a 15 cm shell at the 2 m camera (900 pt per metre). Light from the top left.
    URL: ?seed (the waves and the crab), ?crab=1 brightness, ?screen, ?dpr, ?fps, ?freeze, ?warm as the swash test;
    ?shore (metres of beach from the screen's bottom up to the still water line, 1.43 here);
+   ?camera=2.5 to 2.8 (beach2k): the zoomed-out camera, the crab the same size on screen (bigger in the world);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -56,9 +57,12 @@ const angleDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; 
 const FPS = [60, 30, 15].includes(+Q.get('fps')) ? +Q.get('fps') : 60;
 const DT = 1 / 60;                                  // the sim's fixed step: 60 a second, whatever the drawn rate
 const SEED = +(Q.get('seed') || 7);
+// beach2k: ?camera=2.5 to 2.8 hosts the crab on the swash test's zoomed-out camera. The crab keeps its size on screen,
+// so in the world it grows with the camera: a 15 cm shell at camera 2, 15 × camera / 2 cm wider out (21 cm at 2.8).
+const CAM_Q = parseFloat(Q.get('camera')), CAM = CAM_Q >= 2.5 && CAM_Q <= 2.8 ? CAM_Q : 2;
 
 // ─── The body (metres; x along the shore, y down the screen; u forward, v to the crab's right) ────────────────────
-const W = 0.15;                                     // shell width, the decided 15 cm
+const W = 0.15 * (CAM / 2);                         // shell width, the decided 15 cm (at camera 2)
 const SH = { a: 0.373 * W, bF: 0.5 * W, bB: 0.41 * W, p: 3.2 };   // half length; half widths at the front and back
 const LEG = {
   hu: [0.22, 0.07, -0.08, -0.22], hv: [0.43, 0.46, 0.44, 0.36],   // hips, under the shell's edge (× W)
@@ -947,7 +951,8 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, BU
 const frame = document.getElementById('sw');
 // Framed lower than the swash test's own default (beach2g): 1.43 m of beach from the screen's bottom edge up to the
 // still water line, so the highest run-up in 4 minutes (both seeds) stops about 30 cm above the bottom: the dry band.
-const pass = new URLSearchParams({ debug: '1', camera: '2', seed: String(SEED), shore: Q.get('shore') || '1.43' });
+const pass = new URLSearchParams({ debug: '1', camera: String(CAM), seed: String(SEED), shore: Q.get('shore') || '1.43' });
+if (CAM !== 2 && !Q.has('shore')) pass.delete('shore');   // the zoomed-out camera's own framing (swash-test.html)
 for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.set(k, Q.get(k));
 frame.src = 'swash-test.html?' + pass;
 if (Q.get('ui') === '0') document.getElementById('ui').style.display = 'none';

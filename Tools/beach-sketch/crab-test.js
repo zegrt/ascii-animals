@@ -8,6 +8,7 @@
      await crabTest.scene('late-wave')            (also tumble, cursor-rush, cursor-between, burrow-cycle, dig)
      await crabTest.burrowStills('burrow')         (the burrow at viewing size: empty, the crab peeking, mid-dig)
      crabTest.cellKinds(20), crabTest.legRuns(20), crabTest.measureCrab(60, 10), crabTest.clipMode()
+     crabTest.hangOut(855, 150)                    (beach2k: sitting still on the dry strip, facing the sea)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -103,6 +104,16 @@ function put(x, y, h, state, nerve) {
   const M = L.mind; L.crab.place(x, y, h); M.x = x; M.y = y; M.set(state); M.nerve = nerve; M.moving = false;
   M.refr.fill(-99); M.t = Math.max(M.t, 0);
 }
+// beach2k: the crab sitting still in its hang-out state, x pt from the screen's left and up pt from its bottom (the
+// same place on screen whatever the camera), facing the sea. Its rest goes on (eyes turning, settling lower, a wipe,
+// leg shuffles, small turns), but nothing sets it off and it never picks another task: no walking. Clips only.
+T.hangOut = function (xPt = 855, upPt = 150) {
+  const M = L.mind, REST = CrabMind.S.REST;
+  const x = S.VIEW.x + xPt / S.PT_PER_M, y = S.VIEW.y + (S.SCR.h - upPt) / S.PT_PER_M;
+  put(x, y, -Math.PI / 2, REST, 0.2);
+  M.event = () => false; M.choose = function () { this.set(REST); };
+  return { x: +x.toFixed(3), y: +y.toFixed(3), mUpBeach: +(y - S.Y_SHORE).toFixed(3), state: M.name };
+};
 // When the water first reaches (x, y) (deeper than 2 mm, running up faster than vmin) within 30 s after time t.
 function waterAt(x, y, t, depth = 0.002, vmin = 0.05) {
   stepTo(t);
