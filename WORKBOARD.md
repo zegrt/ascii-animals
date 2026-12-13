@@ -634,6 +634,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     2 to 3 minutes to dry back (`suggestion`: faster drying, or a camera of 2.9 to 3.4 m); the crab is taller than the
     strip, its front in the swash. Manager's check: option 1 keeps the breaking waves and the crab reads the same;
     option 2 loses the sea. Shown to the director to play.
+    The director: "ok slight faster drying tho" (2026-12-13): option 1 chosen (2.8 m, shore 1.05 m); sand dries a
+    little faster, not 30 s.
+  - beach2l, the frame settled, sand dries slightly faster (`briefs/beach2l.md`): building (the same builder thread,
+    fresh context). `crab-body.html` opens at 2.8 m; drying τ about 80 s instead of 120 s; a clip and a
+    side-by-side against beach2k, the dry share of the strip. Then the crab plan (no hole, digs in, bottom edge,
+    lives with the waves, chill time after feeding) in words to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
