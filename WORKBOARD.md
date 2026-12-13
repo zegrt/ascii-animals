@@ -626,6 +626,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     builder thread, fresh context). 1: zoom out to about 2.5 to 2.8 m wide (a strip of about 20 cm wet under 5 %,
     5 % or fewer breaks above the screen, sea at least a third); 2: camera 2 with the still water line at about 20 %.
     The crab sitting on the dry strip in both. Clips and a side-by-side, wet share, frame time.
+    Built: beach-sketch @ 2c5c851 (done with concerns, `reports/beach2k.md`, clips `dry-zoom.mp4`, `dry-shore-20.mp4`,
+    `dry-zoom-side-by-side.mp4`, `stills/dry-zoom-sheet.png`). 1: `?camera=2.8`, still water line 1.05 m above the
+    bottom; the crab 21 cm in the world, 135 pt on screen as before; bottom band wet under 5 % 20.5 cm; sea 31 to 32 %
+    always water; breaks above the screen 0.3 %; frame time +0.35 ms (2.5 ms median). 2: sea 5 to 8 %, 54 to 57 %
+    of breaks above the screen. Concerns: in both the strip is rarely wet but doesn't read dry, because wet sand takes
+    2 to 3 minutes to dry back (`suggestion`: faster drying, or a camera of 2.9 to 3.4 m); the crab is taller than the
+    strip, its front in the swash. Manager's check: option 1 keeps the breaking waves and the crab reads the same;
+    option 2 loses the sea. Shown to the director to play.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
