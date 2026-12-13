@@ -32,3 +32,8 @@ wallpaper, ~/Applications or the app's defaults. No local paths, names or emails
 
 ## Output and done when
 Commit and push on `beach-sketch`; end with `report in: beach2o, stills, beach-sketch @ <hash>`.
+
+## After the stills (the director: "bone", 2026-12-13)
+Make `bone` the default (keep `tan` and `cream` behind `?claws=`). Then a short clip, 15 s, true brightness, walking
+and feeding with a run-up reaching it: `clips/crab2o-bone.mp4`. Commit, push,
+`report in: beach2o, <status>, beach-sketch @ <hash>`.
