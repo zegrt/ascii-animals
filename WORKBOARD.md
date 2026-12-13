@@ -559,6 +559,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction 2026-12-13 (the director: "show em aastill of how itd look first"): a rough first pass and
     `stills/break-first.png` only, then stop for the director; clips, shore tuning and measurements after. Brief
     updated; sent to the builder as a steer (it had just started).
+    Stills built: beach-sketch @ 351fefa (`reports/beach2i.md`, `stills/break-first.png`): smooth swell in, breaks
+    at H/d 0.7 to 0.9 in the top 5 to 15 %, the crest peels with the wave's angle and lights in clumps, the bore stays
+    lit on its way in; swell water 0.7 x the bore's so a quick check holds the shore within 2 to 7 % (not the agreed
+    measurement). Builder's concerns: the break is not yet brighter than the bore; pieces come from the peel and
+    clumps more than from breaking at different distances (two `suggestion`s, unbuilt). Manager's check: the top of
+    the screen now has life where today's is dark; the break reads; it is dim at true brightness. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
