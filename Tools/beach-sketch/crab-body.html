@@ -27,10 +27,10 @@
    the bottom edge, no hole on screen; it digs itself into the sand where it is (eyes up) and heaves out again; what
    it does to the sand is drawn as sand marks (a churned hump, the pit it leaves, prints that glow on wet sand, sand
    balls where it fed), never black, gone in about 30 s; and the water both ways: its legs are posts the water flows
-   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: the claws apart
-   from the body (a claw is a limb's dim tile with a pale glyph, and a shell cell touching a claw side on is left open,
-   the joint), and digging in is a sinking: the legs working and folding in while sand covers the body from the
-   edges inward, cell by cell, over 1.7 s, never a frame where the body vanishes.
+   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: digging in is a
+   sinking: the legs working and folding in while sand covers the body from the edges inward, cell by cell, over
+   1.7 s, never a frame where the body vanishes. beach2o: the claws drawn as the shell is (beach2m's tiles, shape and
+   poses), only in their own shade (?claws=).
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -824,10 +824,19 @@ const RAMP8 = [':', ';', 't', '%', 'S', 'X', '8', '#'];
 let RAMPI = new Uint8Array(8);
 const SX = 3, SY = 4, NS = SX * SY;
 // What each cell is, the last frame painted: 0 empty, 1 tile, 2 bare glyph, 3 leg, 4 eye; and its glyph.
-let GRP = new Uint8Array(0);   // whose each painted cell is: 1 shell, 2 claw, 3 another part, 4 the joint (beach2n)
-// The claws apart from the body (beach2n; ?claws=0 draws them as beach2m did): a claw's tile is dimmer than the shell's
-// (block, the tile's share over the ground) with its glyph pale and a little brighter (lift), the legs' way.
-const CLAWS = Q.get('claws') !== '0', CLAW_LOOK = { block: 0.62, lift: 1.2 };
+// The claws in their own shade (beach2o): drawn exactly as the shell is, only their colour differs. A cell takes the
+// claw's tint by how much of it is claw (arm, palm, fingers) rather than shell, in 16ths, so a cell where the claw
+// meets the shell is between the two and a claw moving over the shell doesn't flick a cell from one colour to the
+// other. ?claws=0 draws beach2m's claws (the shell's tint); tan (the default), cream, bone the three shades. Each is
+// the tint the level is multiplied by (the shell's is 1.08, 1.02, 0.9).
+const CLAW_SHADES = {
+  '0': null,
+  tan: [1.14, 0.9, 0.66],       // warmer, deeper: a sandy tan, a little darker than the shell
+  cream: [1.4, 1.36, 1.24],     // paler: a ghost crab's pale claws, brighter than the shell
+  bone: [0.9, 0.91, 0.88],      // greyer: bone, the warmth taken out, a little darker
+};
+const CLAW_SHADE = { name: CLAW_SHADES.hasOwnProperty(Q.get('claws')) ? Q.get('claws') : 'tan' };
+CLAW_SHADE.tint = CLAW_SHADES[CLAW_SHADE.name];
 let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
 // Hysteresis: a cell keeps what it was until the body's cover is clearly past the threshold, so an edge the bob or
 // the sway moves back and forth over a threshold doesn't flip the cell every frame. Each cell is still one sharp thing.
@@ -946,7 +955,6 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const sx = wx - sd.cx, sy = wy - sd.cy, su = (sx * sd.fx + sy * sd.fy) / sd.a, sv = (-sx * sd.fy + sy * sd.fx) / sd.b;
         ov[0][i4 + 2] = Math.max(ov[0][i4 + 2], 0.6 * sd.k * (1 - smooth(0.7, 1.35, Math.pow(Math.pow(Math.abs(su), 3) + Math.pow(Math.abs(sv), 3), 1 / 3))));
       }
-      GRP[i] = 0;
       if (!nr) continue;
       const xa = VX + c * cw, xb = xa + cw;
       let n = 0; for (let m = 0; m < nr; m++) { const q = PR[ORDER[ROWL[m]]]; if (q.x0 < xb && q.x1 > xa) CELL[n++] = ORDER[ROWL[m]]; }
@@ -963,8 +971,8 @@ function paintBody(c0, c1, r0, r1, shadow) {
       }
       const hits = ACC[o]; if (!hits) continue;
       const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
-      // Whose cell it is: the claw's (arm, palm, fingers) where they cover more of it than the shell does.
-      const claw = ACC[o + 6] > ACC[o + 7] && ACC[o + 6] >= 0.3 * hits;
+      // How much of it is claw rather than shell (beach2o), in 16ths, as the ink's tens (swash-test.html, uOvTint2).
+      const cs = ACC[o + 6] + ACC[o + 7], tens = CLAW_SHADE.tint && ACC[o + 6] > 0 ? 10 * Math.round(16 * smooth(0.2, 0.8, ACC[o + 6] / cs)) : 0;
       if (ACC[o + 6] + ACC[o + 7] >= 0.5 * hits && coverAt(i)) {   // sinking in: sand over it (not the stalks)
         const sh = ov[0][i4 + 2]; coverMark(i); LEGF[i] = 0; baseCell(i); ov[0][i4 + 2] = sh; continue;
       }
@@ -977,29 +985,14 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const kc = clamp(ACC[o + 2] / hits, 0, 7.99), j = RAMPI.indexOf(LASTG[i]);
         const glyph = RAMPI[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
         const accent = ACC[o + 4] / NS >= 0.3 ? 2 + ACC[o + 5] + 0.99 : 0;
-        if (claw && CLAWS) {                             // a claw (beach2n): a limb's dim tile, its glyph pale, as the
-          SV[0] = level * CLAW_LOOK.lift * B; SV[1] = CLAW_LOOK.block; SV[2] = accent;   // legs are; the big claw's spot carved in
-          if (accent) setCell(i, 1, -1, glyph); else setCell(i, 1, glyph, -1);
-          GRP[i] = 2; continue;
-        }
-        SV[0] = level * B; SV[1] = 1; SV[2] = accent; setCell(i, 1, -1, glyph); GRP[i] = ACC[o + 7] > 0 ? 1 : 3;
+        SV[0] = level * B; SV[1] = 1; SV[2] = accent + tens; setCell(i, 1, -1, glyph);
       } else if (cov >= (was === 1 || was === 2 ? 0.06 : 0.14)) {
         // A bare edge glyph, no tile: : ; where the body covers more, . ' , where less; placed by where it sits.
         const m = ACC[o + 3] / hits, heavyBefore = was === 1 || (was === 2 && (LASTG[i] === GI[':'] || LASTG[i] === GI[';']));
         const glyph = cov >= (heavyBefore ? 0.32 : 0.46) ? (m > 0.6 ? GI[';'] : GI[':']) : (m < 0.42 ? GI["'"] : m > 0.72 ? GI[','] : GI['.']);
-        SV[0] = level * (0.72 + 0.3 * cov) * (claw && CLAWS ? CLAW_LOOK.lift : 1) * B; SV[1] = 0; SV[2] = 0; setCell(i, 2, glyph, -1); GRP[i] = claw ? 2 : ACC[o + 7] > 0 ? 1 : 3;
+        SV[0] = level * (0.72 + 0.3 * cov) * B; SV[1] = 0; SV[2] = tens; setCell(i, 2, glyph, -1);
       }
     }
-  }
-  if (CLAWS) joints(c0, c1, r0, r1);
-}
-// The break between claw and shell (beach2n): a shell cell that touches a claw's cell side on is left open, the
-// ground (in the body's shadow) showing through, so the outline reads as a body and two claws, not one block.
-function joints(c0, c1, r0, r1) {
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const i = r * COLS + c; if (GRP[i] !== 1) continue;
-    if (!((c > 0 && GRP[i - 1] === 2) || (c < COLS - 1 && GRP[i + 1] === 2) || (r > 0 && GRP[i - COLS] === 2) || (r < ROWS - 1 && GRP[i + COLS] === 2))) continue;
-    const sh = ov[0][i * 4 + 2]; SV[0] = 0; SV[1] = 0; SV[2] = 0; setCell(i, 0, -1, -1); ov[0][i * 4 + 2] = sh; GRP[i] = 4;
   }
 }
 
@@ -1097,7 +1090,7 @@ function settle() {
 const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HOME, PR, ORDER, LEGJ, JCC, SENSE_N,
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
-  DUG, MBOX, markAlpha, CLAW_LOOK, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
+  DUG, MBOX, markAlpha, CLAW_SHADE, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
@@ -1125,10 +1118,11 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   RAMPI = Uint8Array.from(RAMP8, g => GI[g]);
   G_DASH = GI['-']; G_OVER = GI['¯']; G_UNDER = GI['_']; G_PIPE = GI['|']; G_BACK = GI['\\']; G_SLASH = GI['/'];
   const N = COLS * ROWS;
-  KIND = new Uint8Array(N); GRP = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
+  KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
   S.hook.tint = [1.08, 1.02, 0.9];
+  if (CLAW_SHADE.tint) S.hook.tint2 = CLAW_SHADE.tint;
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
     175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half

@@ -14,6 +14,8 @@
      await crabTest.digStills('dug')              (beach2m stage 1: dug in, the pit, prints on wet sand)
      await crabTest.clawStills('claws')           (beach2n: at rest, alert, walking; ?dpr=2)
      crabTest.digDrop(4, 60, 'SIT')               (beach2n: the largest drop in drawn body cells while it digs in)
+     crabTest.waterTimes(), then on a fresh load await crabTest.waterStills('w', times)
+                                                  (beach2o: the claw-still poses over lit water; ?claws=, ?dpr=2)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -265,6 +267,33 @@ T.clawStills = async function (name = 'claws', at = { x: 2.4, y: null }) {
   pose = 'rest'; run(1.5); pose = 'walk'; run(1.2); await shot('walk'); run(0.13); await shot('walk2');
   return { k, at: out };
 };
+// beach2o: the same three poses over lit water, one run-up each. First load: crabTest.waterTimes() gives when three
+// run-ups in a row reach the spot (the crab off at home); a fresh load: crabTest.waterStills(name, times). Each pose is
+// set up on the spot ahead of its run-up and shot `lag` seconds after the water reaches it (the bright front just past).
+T.waterTimes = function (x = 2.45, y = 2.25, t = 14, n = 3) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const w = waterAt(x, y, t, 0.003, 0.1); if (!w) break; out.push(+w.t.toFixed(4));
+    while (S.probe(x, y).h > 0.0005) S.stepFrame();   // drained
+    t = S.clipT;
+  }
+  return out;
+};
+T.waterStills = async function (name, times, x = 2.45, y = 2.25, lag = 0.12) {
+  S.paused = true;
+  const UPH = -Math.PI / 2, k = S.canvas.width / S.SCR.w, out = {}, poses = ['rest', 'alert', 'walk'];
+  let pose = 'rest';
+  T.puppet((cmd) => { hold(cmd, UPH); cmd.threat = pose === 'alert' ? 1 : 0; cmd.carry = pose === 'alert' ? 1 : 0.06;
+    if (pose === 'walk') { cmd.vx = 0.2; cmd.acc = 1.2; } });
+  for (let i = 0; i < poses.length && i < times.length; i++) {
+    const w = times[i]; pose = 'rest';
+    stepTo(w - 3.2); put(poses[i] === 'walk' ? x - 0.26 : x, y, UPH, 0, 0.2);
+    stepTo(w - 1.6); pose = poses[i]; stepTo(w + lag);
+    S.render(); await T.still(`${name}-${poses[i]}`); const C = L.crab;
+    out[poses[i]] = [Math.round((C.x + C.dx + C.lx - S.VIEW.x) * S.PT_PER_M * k), Math.round((C.y + C.dy + C.ly - S.VIEW.y) * S.PT_PER_M * k)];
+  }
+  return { k, at: out };
+};
 // The body's drawn cells each frame while it digs in, from the dig scene's moment (DUG.SIT at 1.5 s): tiles, bare
 // glyphs and legs (the eyes are left out: they stay up). The largest drop between two drawn frames, at 60 fps, and
 // at each frame which cells went. secs: how long to follow it after the dig starts; why: SIT (the scene's), or BRACE
@@ -410,7 +439,7 @@ T.markCheck = function (secs, every = 0.5, tick = null) {
 // sand counts as bare.
 T.cellKinds = function (secs, fps = 60) {
   S.paused = true;
-  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, claw: 0, eye: 0, mark: 0, other: 0, ex: [] };
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, mark: 0, other: 0, ex: [] };
   const GI = L.GI(), eyeG = new Set([GI['●'], GI['=']]), COLS = S.COLS;
   for (let f = 0; f < F; f++) {
     for (let k = 0; k < n; k++) S.stepFrame();
@@ -426,7 +455,6 @@ T.cellKinds = function (secs, fps = 60) {
       else if (block === 1 && pale === 0 && carve === 1) kind = eyeG.has(ov[2][i4]) ? 'eye' : 'tile';
       else if (block === 0 && pale === 1 && carve === 0) kind = 'bare';
       else if (Math.abs(block - 0.3) < 1e-6 && pale === 1 && carve === 0) kind = 'leg';
-      else if (Math.abs(block - L.CLAW_LOOK.block) < 1e-6 && pale + carve === 1) kind = 'claw';   // beach2n: a claw's dim tile, its glyph pale (or the big claw's spot carved)
       else kind = 'other';
       out[kind]++; out.cells++;
       if (kind === 'other' && out.ex.length < 10) out.ex.push({ t: +S.clipT.toFixed(3), c, r, block, pale, carve });
