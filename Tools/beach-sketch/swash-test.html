@@ -372,24 +372,38 @@ const BREAK_GLSL = `
 // water line. A fresh break (no foam behind it yet) is the brightest moment of the wave.
 // A tall, steep stretch breaks hard and makes foam; a low stretch rolls in as dark water. The foam comes off it in
 // clumps (a slow noise along the crest), so the white water is thick in places, thin or gone in others, and trails.
-// x: how hard it breaks here (face × broken), y: a fresh break, z: the wave's height here (m), w: height / depth.
+// Pieces at different distances: the height a stretch must reach to break is scaled by a slow noise along the shore
+// (pieces about 0.5 m long, changing about once a wave), from 1 × to uBrkV × the base H/d, so one stretch of a crest
+// breaks out in the deeper water while its neighbour rolls on dark and breaks much closer in.
+// x: how hard it breaks here (face × broken), y: a fresh break, z: the wave's height here (m), w: the wave's height
+// (front and body) / depth over this stretch's threshold scale (1 is where it breaks at the base threshold). wide: the whole front of a broken wave
+// and its body up to 25 cm behind, scaled by the wave's height), for the flash.
 uniform vec2 uBrk;                  // the share of the wave's height dropping across its face where it starts and is fully breaking
 uniform vec2 uBrkH;                 // wave height over still depth where a swell starts and is fully breaking
 uniform vec2 uBrkD;                 // and the drop across its face (m) where it starts and is fully breaking
-vec4 breaking(ivec2 p, vec2 v, float spd, float h) {
-  float brk = 0.0, onset = 0.0, H = 0.0, ratio = 0.0;
+uniform float uBrkV;                // the most a stretch's threshold is scaled up
+float brkScale(vec2 xy, float t) {
+  float n = vnoise(vec2(xy.x / (DOMAIN_W / 10.0), t / 8.0), 10);
+  return mix(1.0, uBrkV, smoothstep(0.3, 0.7, n));
+}
+vec4 breaking(ivec2 p, vec2 v, float spd, float h, float t, out float wide) {
+  float brk = 0.0, onset = 0.0, H = 0.0, ratio = 0.0; wide = 0.0;
   float sand = smoothstep(-0.01, 0.0, bed(p));          // the beach face, about the still water line and up
   if (spd > 0.1 && h > 0.003) {
     vec2 dir = v / max(length(v), 1e-4), q = vec2(p) + 0.5;
     ivec2 pa = ivec2(floor(q - 3.0 * dir)), pb = ivec2(floor(q + 3.0 * dir));
     float drop = (st(pa).r + bed(pa)) - (st(pb).r + bed(pb));
-    // The wave's height here: its crest (up to 30 cm behind) over the water just ahead of it (up to 7.5 cm).
-    float crest = st(p).r + bed(p), trough = crest;
+    // The wave's height here: its crest (up to 30 cm behind) over the water just ahead of it (up to 7.5 cm); and,
+    // for the flash, over the water up to 15 cm ahead, so the body of the wave just behind its front counts too.
+    float crest = st(p).r + bed(p), trough = crest, troughW;
     for (int k = 4; k <= 48; k += 4) { ivec2 pk = ivec2(floor(q - float(k) * dir)); crest = max(crest, st(pk).r + bed(pk)); }
     for (int k = 3; k <= 12; k += 3) { ivec2 pk = ivec2(floor(q + float(k) * dir)); trough = min(trough, st(pk).r + bed(pk)); }
+    troughW = trough;
+    for (int k = 15; k <= 24; k += 3) { ivec2 pk = ivec2(floor(q + float(k) * dir)); troughW = min(troughW, st(pk).r + bed(pk)); }
     H = crest - trough;
-    ratio = H / max(-bed(p), 1e-3);
-    float tall = smoothstep(uBrkH.x, uBrkH.y, ratio);
+    float scale = brkScale((vec2(p) + 0.5) * DX, t), depth = max(-bed(p), 1e-3), HW = crest - troughW;
+    float tall = smoothstep(uBrkH.x, uBrkH.y, H / depth / scale);
+    ratio = HW / depth / scale;
     float behind = 0.0;
     for (int k = 3; k <= 9; k += 3) behind = max(behind, dye(ivec2(floor(q - float(k) * dir))).r);
     float carried = smoothstep(0.04, 0.25, behind);
@@ -397,17 +411,29 @@ vec4 breaking(ivec2 p, vec2 v, float spd, float h) {
     // A steep face: out at sea, a good share of the wave's height dropping across 3.75 cm (a bore's front, not a
     // swell's slope) by at least a centimetre or so, so the tall stretches break first and the low ones later, closer
     // in, or not before the sand; on the sand, as before beach2i.
-    float faceSea = smoothstep(uBrk.x, uBrk.y, drop / max(H, 1e-3)) * smoothstep(uBrkD.x, uBrkD.y, drop);
+    float rel = drop / max(H, 1e-3);
+    float faceSea = smoothstep(uBrk.x, uBrk.y, rel) * smoothstep(uBrkD.x, uBrkD.y, drop);
     float face = mix(faceSea, smoothstep(0.02, 0.04, drop), sand);
     brk = face * broken;
     onset = face * tall * (1.0 - carried) * (1.0 - sand);
+    // The flash's reach: a steep front here or up to 25 cm ahead (the body of the wave just behind its front lights
+    // with it, fading with the distance), so the band is deep enough for the cells to follow. Only a wave coming in:
+    // the backwash running out into the next swell makes a steep front too, and is no break. Only where this stretch has
+    // broken (by its own threshold, or foam behind it from the break): a stretch still rolling in dark stays dark.
+    for (int k = 0; k <= 40; k += 4) {
+      vec2 qk = q + float(k) * dir; ivec2 ka = ivec2(floor(qk - 3.0 * dir)), kb = ivec2(floor(qk + 3.0 * dir));
+      float dk = (st(ka).r + bed(ka)) - (st(kb).r + bed(kb));
+      wide = max(wide, smoothstep(0.2, 0.45, dk / max(HW, 1e-3)) * smoothstep(0.006, 0.014, dk) * (1.0 - 0.6 * float(k) / 40.0));
+    }
+    wide *= max(tall, carried) * (1.0 - sand) * smoothstep(0.05, 0.15, v.y) * min(HW / 0.03, 1.5);
   }
   return vec4(brk, onset, H, ratio);
 }
 // Just broken: the first stretch after the break, while the wave is still about as high as the water is deep
-// (H/d up to about 1.0 to 1.7; it rises past 2 as the bore runs into the shallows). The brightest part of the wave's life.
+// (H/d up to about 1.2 to 2.2 of its threshold; it rises past 2 as the bore runs into the shallows). The brightest
+// part of the wave's life: the flash.
 float fresh(float ratio) {
-  return smoothstep(uBrkH.x, uBrkH.y, ratio) * (1.0 - smoothstep(1.0, 1.7, ratio));
+  return smoothstep(uBrkH.x, uBrkH.y, ratio) * (1.0 - smoothstep(1.2, 2.2, ratio));
 }
 `;
 const FS_DYE2 = HEAD + WAVES_GLSL + `
@@ -415,6 +441,7 @@ uniform sampler2D D, F, C;          // original dye, forward-advected dye, curl/
 uniform float uDT, uT, uFrame;
 uniform vec4 uFinger; uniform vec2 uFingerV;
 uniform vec4 uK;                    // foam at the run-up's front, foam from breaking, glow gain, sparkle rate in water
+uniform float uFlash;               // the flash: glow per second over the front of a just-broken wave
 uniform vec4 uBrkL;                 // a fresh break's extra foam, the breaking crest's glow, a fresh break's extra glow,
                                     // the swell's share of the stirred glow and flashes before it breaks
 uniform vec2 uPace;                 // ?wave and ?drain: water coming in and going back moves this much slower
@@ -465,7 +492,7 @@ void main() {
   }
   front *= 1.0 - fw; frontWide *= 1.0 - fw;   // a finger parts the water; it doesn't make foam
   float stir = (1.0 - fw) * spd * (1.0 + 4.0 * front);
-  vec4 bk = breaking(p, v, spd, h);
+  float wide; vec4 bk = breaking(p, v, spd, h, uT, wide);
   float brk = bk.x, onset = bk.y, waveH = bk.z, sand = smoothstep(-0.01, 0.0, bed(p)), young = fresh(bk.w);
   float clump = smoothstep(0.3, 0.8, vnoise(vec2(xy.x, 0.6 * xy.y + 0.25 * uT) / (DOMAIN_W / 32.0), 32));
   // Foam: made by breaking, and piled up at the run-up's front where the water there is already churned; it frays.
@@ -489,7 +516,10 @@ void main() {
   float lit = faint + (1.0 - faint) * smoothstep(0.03, 0.35, foam);
   float spdN = v.y < 0.0 ? spd / mix(1.0, uPace.y, smoothstep(0.0, 0.012, bed(p))) : spd;
   glow += uDT * wp * uK.z * (1.0 - fw) * (seaLit * max(0.0, spdN - 0.1) + 4.0 * frontWide * spd * lit
-        + (1.0 - sand) * brk * uBrkL.y * min(waveH / 0.03, 1.5) * (0.4 + 0.9 * clump) * (1.0 + uBrkL.z * young));
+        + (1.0 - sand) * brk * uBrkL.y * min(waveH / 0.03, 1.5) * (0.4 + 0.9 * clump) * (1.0 + uBrkL.z * young)
+        + uFlash * wide * young * (0.6 + 0.6 * clump));
+  // (the flash: just after the break the whole front lights up, its steep part and the slope ahead of it, a band
+  // deep enough for the cells to follow, brighter than anything the wave does later)
   glow -= uDT * glow / 0.35;
   float stirred = 0.0;                // feet on wet sand or in the water stir the glow where they land
   for (int k = 0; k < 8; k++) {
@@ -529,7 +559,7 @@ void main() {
 // × the wave's height; a is the broken water's trace (1 where water is breaking or broken, or on the wet beach face,
 // fading over 4 s).
 const FS_ONSET = HEAD + `
-uniform sampler2D D, A; uniform float uDT;
+uniform sampler2D D, A; uniform float uDT, uT;
 out vec4 o;
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
 ` + BREAK_GLSL + `
@@ -537,7 +567,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 s = st(p), acc = texelFetch(A, p, 0);
   vec2 v = vec2(0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b));
-  vec4 bk = breaking(p, v, length(v), s.r);
+  float wide; vec4 bk = breaking(p, v, length(v), s.r, uT, wide);
   float lit = max(max(bk.x, smoothstep(0.02, 0.2, dye(p).r)), smoothstep(-0.01, 0.0, bed(p)) * step(0.0003, s.r));
   o = vec4(acc.r + bk.y, acc.g + bk.y * bk.w, acc.b + bk.y * bk.z, max(lit, acc.a - uDT / 4.0));
 }`;
@@ -868,6 +898,8 @@ const K = {
   foamFront: 10, foamBreak: 18, brkLo: 0.3, brkHi: 0.6, glowGain: 2.0, sparkWater: 120,
   brkHLo: 0.7, brkHHi: 0.9,       // a swell breaks where its height is this share of the still depth (H ≈ 0.8 d)
   brkDLo: 0.006, brkDHi: 0.016,   // and its face drops this much (m) across 3.75 cm
+  brkVary: 2.2,                   // stretches of the crest need up to this many times that height to break (pieces)
+  flash: 20,                      // the flash over the front of a just-broken wave (glow per second)
   onsetFoam: 2.0, glowBreak: 4.0, onsetGlow: 5.0,   // the break: extra foam and glow where it has just broken
   swellLit: 0.1,                  // the unbroken swell's share of the glow and flashes stirred water makes
   sparkWet: 3, sparkFinger: 1800, sparkWake: 6000, foamLifeWater: 3.0, foamLifeSand: 2.2,
@@ -989,14 +1021,14 @@ function stepFrame() {
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
   if (ONS.on) {                          // debug: where the waves break (the same breaks the dye pass is about to see)
-    run(ONS.prog, ONS.B, { S: SA.t, B: BED.t, D: DA.t, A: ONS.A.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi); gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); });
+    run(ONS.prog, ONS.B, { S: SA.t, B: BED.t, D: DA.t, A: ONS.A.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi); gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform1f(u.uBrkV, K.brkVary); gl.uniform1f(u.uT, simT); });
     [ONS.A, ONS.B] = [ONS.B, ONS.A];
   }
   run(P.dye1, DT1, { S: SA.t, B: BED.t, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
   run(P.dye2, DB, { S: SA.t, B: BED.t, D: DA.t, F: DT1.t, C: CURL.t }, u => {
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
     gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
-    gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
+    gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform1f(u.uBrkV, K.brkVary); gl.uniform1f(u.uFlash, K.flash); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
     gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);

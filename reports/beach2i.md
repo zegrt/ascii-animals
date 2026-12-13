@@ -49,6 +49,25 @@ same times) shown the same two ways. Every panel is a real frame, rendered every
   rendered only every 15 to 30 frames overstate the light. The sheet is rendered every frame.
 - Before it breaks, the swell is a dark band with a faint rising ridge and the odd sparkle.
 
+## Second still: the two suggestions (approved 2026-12-13, brief at c808561)
+
+`stills/break-first.png` is redone with the same three moments and the same layout. Today's panels are unchanged.
+- **Pieces at different distances.** The height a stretch must reach before it breaks is scaled along the shore by a
+  slow noise, from 1 × to 2.2 × the base H/d (`K.brkVary`).
+  - The pieces are about 0.5 m long and change about once a wave.
+  - So one stretch breaks out in the deeper water while its neighbour rolls on dark and breaks closer in. In the sheet
+    the right stretch breaks first, at about 10 % down, and the left ones break later, near the still water line.
+- **The break is a flash.** Just after a stretch breaks, its whole front and the body of the wave up to 25 cm behind
+  it light up (`K.flash` 20), fading with distance.
+  - The band is now deep enough for the cells' 0.2 s ramp to follow. The first pass lit only a 5 cm line, which the
+    cells averaged away.
+  - The flash fades as the bore runs into the shallows (H/d past about 1.2 to 2.2 of the stretch's threshold), so
+    the break is the brightest moment and the bore after it is dimmer, flickering light.
+  - Only a stretch that has broken flashes, and only water coming in. The backwash running out into the next swell
+    makes a steep front too; it lit a still patch until I excluded it.
+- No clips, sheet, row count, shore measurement or frame time yet, per the brief. Today's shore numbers in the first
+  section were measured before these changes.
+
 Checks run: none of the agreed checks (stills only, per the correction). The page loads and runs at 45 %. The frames
 were rendered in Chrome headless (ANGLE Metal) through `?debug=1`.
 Target check: not run (stills only).
@@ -58,9 +77,9 @@ Rulings:
 - **The swell's water is 0.7 × the bore's, so the shore stays as approved.** Cost if wrong: a fuller-looking swell
   needs the shore re-tuned some other way.
 Suggestions:
-- `suggestion`: so pieces read as distinct, the crest variation could break at clearly different distances, for
+- (built in the second still) so pieces read as distinct, the crest variation could break at clearly different distances, for
   example the break threshold varying slowly along the crest. That would be a change in look, so it is left unbuilt.
-- `suggestion`: so the break reads as the brightest moment, a wider lit band at the break, so the cells can follow it.
+- (built in the second still) so the break reads as the brightest moment, a wider lit band at the break, so the cells can follow it.
 Noticed:
 - `crab-body.html` hosts `swash-test.html` (its iframe), so its water changes too.
 - The `?rise` and `?vol` URL parameters are kept as tuning knobs. `__swash.onsetStart`/`onsetRead` (debug only) add up
