@@ -27,6 +27,7 @@
    beach face slope                      tan β 0.08 (est.)       -                  -
    still water depth at the inflow edge  12.8 cm                 -                  -
    incoming bore (inner surf, broken)    2.5 to 6 cm high        -                  -
+   since beach2i: a smooth swell (same peak, 0.7 x the water) that breaks where H reaches about 0.8 of the depth
    swash front, start of the run-up      1 to 1.5 m/s            900 to 1350 pt/s   360 to 540 pt/s
    run-up length (small swash)           0.5 to 1 m              450 to 900 pt      180 to 360 pt
    run-up time / drain time              1 to 2 s / 2 to 4 s     -                  -
@@ -146,11 +147,35 @@ const VERT = `#version 300 es
 const vec2 P[3] = vec2[3](vec2(-1, -1), vec2(3, -1), vec2(-1, 3));
 void main() { gl_Position = vec4(P[gl_VertexID], 0, 1); }`;
 
+// The incoming waves come in as smooth swells and break where the water gets shallow enough (beach2i). SWELL_RISE:
+// seconds the swell takes to rise (at ?wave=1), ?rise to try others.
+const qNum = (k, d, lo, hi) => { const v = parseFloat(Q.get(k)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const SWELL_VOL = qNum('vol', 0.7, 0.3, 1.5);   // a swell carries this share of the old bore's water (the bore lost the rest on the way in)
+const SWELL_RISE = (() => { const v = parseFloat(Q.get('rise')); return Number.isFinite(v) ? Math.min(3, Math.max(0.1, v)) : 0.9; })();
+// One wave's pulse at the inflow edge, per metre of height: its peak and its volume (m·s). The old bore rose in
+// 0.15 s and decayed over T; the swell rises over SWELL_RISE and decays over Td. Each swell gets the bore's peak
+// height and the bore's volume (Td picked to match), so the same water reaches the beach (the shore as approved).
+function pulse(T, swell, Td) {
+  let peak = 0, vol = 0;
+  for (let tau = 0.005; tau < 6 * T + 4; tau += 0.005) {
+    const q = tau / (SWELL_RISE / WAVE), v = swell ? (1 - Math.exp(-q * q)) * Math.exp(-tau / Td) : (1 - Math.exp(-tau / (0.15 / WAVE))) * Math.exp(-tau / T);
+    peak = Math.max(peak, v); vol += v * 0.005;
+  }
+  return { peak, vol };
+}
+function swellOf(T) {
+  const old = pulse(T, false), want = SWELL_VOL * old.vol / old.peak;
+  let lo = 0.1 * T, hi = 2 * T;
+  for (let k = 0; k < 30; k++) { const m = 0.5 * (lo + hi), n = pulse(T, true, m); if (n.vol / n.peak < want) lo = m; else hi = m; }
+  const Td = 0.5 * (lo + hi);
+  return { Td, scale: old.peak / pulse(T, true, Td).peak };
+}
 // The incoming waves, the same function on the GPU and here.
 const WAVES_GLSL = `
 uniform vec4 uWA[4];   // t0 (s), height (m), decay (s), skew (s: how much later one side arrives, signed)
 uniform vec4 uWB[4];   // phases of the alongshore envelope and crest, envelope depth
 const float PACE = ${(1 / WAVE).toFixed(4)};   // inflow timings stretch as the water slows
+const float RISE = ${SWELL_RISE.toFixed(4)};
 float etaIn(float x, float t) {
   float e = 0.0, X = 6.2831853 * x / DOMAIN_W, XC = 6.2831853 * (x - 0.5 * DOMAIN_W) / DOMAIN_W;
   for (int k = 0; k < 4; k++) {
@@ -167,7 +192,11 @@ float etaIn(float x, float t) {
     float env = 1.0 + b.w * (sin(X + b.x) + 0.7 * sin(3.0 * X + b.y) + 0.6 * sin(5.0 * X + b.z))
               + 0.2 * sin(7.0 * X + 3.1 * b.x) + 0.12 * sin(13.0 * X + 2.2 * b.y) + 0.08 * sin(29.0 * X + 1.3 * b.z);
     env = max(env, 0.15);
-    e += a.y * env * (1.0 - exp(-tau / (0.15 * PACE))) * exp(-tau / a.z);
+    // A smooth swell, not a bore: the rise starts flat and takes about RISE s (scaled with the pace), so the front is
+    // gentle at the inflow edge and steepens on its own as the water shoals; a.y is scaled on the CPU so the peak is
+    // the same as the old pulse's.
+    float q = tau / (RISE * PACE);
+    e += a.y * env * (1.0 - exp(-q * q)) * exp(-tau / a.z);
   }
   return e;
 }`;
@@ -335,12 +364,59 @@ void main() {
   vec4 a = samp(back);
   o = vec4(a.rg, d.b, d.a);
 }`;
+const BREAK_GLSL = `
+// Breaking (beach2i). The swell comes in unbroken and steepens as the water shoals; it breaks where its crest stands
+// about 0.8 of the still depth above the still water (H ≈ 0.8 d), and the face is steep. The height varies along the
+// crest, so it breaks in pieces, at different moments and distances. Once broken it stays broken: foam just behind
+// the face (made by the break a moment ago) keeps the bore breaking all the way in, as does the sand above the still
+// water line. A fresh break (no foam behind it yet) is the brightest moment of the wave.
+// A tall, steep stretch breaks hard and makes foam; a low stretch rolls in as dark water. The foam comes off it in
+// clumps (a slow noise along the crest), so the white water is thick in places, thin or gone in others, and trails.
+// x: how hard it breaks here (face × broken), y: a fresh break, z: the wave's height here (m), w: height / depth.
+uniform vec2 uBrk;                  // the share of the wave's height dropping across its face where it starts and is fully breaking
+uniform vec2 uBrkH;                 // wave height over still depth where a swell starts and is fully breaking
+uniform vec2 uBrkD;                 // and the drop across its face (m) where it starts and is fully breaking
+vec4 breaking(ivec2 p, vec2 v, float spd, float h) {
+  float brk = 0.0, onset = 0.0, H = 0.0, ratio = 0.0;
+  float sand = smoothstep(-0.01, 0.0, bed(p));          // the beach face, about the still water line and up
+  if (spd > 0.1 && h > 0.003) {
+    vec2 dir = v / max(length(v), 1e-4), q = vec2(p) + 0.5;
+    ivec2 pa = ivec2(floor(q - 3.0 * dir)), pb = ivec2(floor(q + 3.0 * dir));
+    float drop = (st(pa).r + bed(pa)) - (st(pb).r + bed(pb));
+    // The wave's height here: its crest (up to 30 cm behind) over the water just ahead of it (up to 7.5 cm).
+    float crest = st(p).r + bed(p), trough = crest;
+    for (int k = 4; k <= 48; k += 4) { ivec2 pk = ivec2(floor(q - float(k) * dir)); crest = max(crest, st(pk).r + bed(pk)); }
+    for (int k = 3; k <= 12; k += 3) { ivec2 pk = ivec2(floor(q + float(k) * dir)); trough = min(trough, st(pk).r + bed(pk)); }
+    H = crest - trough;
+    ratio = H / max(-bed(p), 1e-3);
+    float tall = smoothstep(uBrkH.x, uBrkH.y, ratio);
+    float behind = 0.0;
+    for (int k = 3; k <= 9; k += 3) behind = max(behind, dye(ivec2(floor(q - float(k) * dir))).r);
+    float carried = smoothstep(0.04, 0.25, behind);
+    float broken = max(max(tall, carried), sand);
+    // A steep face: out at sea, a good share of the wave's height dropping across 3.75 cm (a bore's front, not a
+    // swell's slope) by at least a centimetre or so, so the tall stretches break first and the low ones later, closer
+    // in, or not before the sand; on the sand, as before beach2i.
+    float faceSea = smoothstep(uBrk.x, uBrk.y, drop / max(H, 1e-3)) * smoothstep(uBrkD.x, uBrkD.y, drop);
+    float face = mix(faceSea, smoothstep(0.02, 0.04, drop), sand);
+    brk = face * broken;
+    onset = face * tall * (1.0 - carried) * (1.0 - sand);
+  }
+  return vec4(brk, onset, H, ratio);
+}
+// Just broken: the first stretch after the break, while the wave is still about as high as the water is deep
+// (H/d up to about 1.0 to 1.7; it rises past 2 as the bore runs into the shallows). The brightest part of the wave's life.
+float fresh(float ratio) {
+  return smoothstep(uBrkH.x, uBrkH.y, ratio) * (1.0 - smoothstep(1.0, 1.7, ratio));
+}
+`;
 const FS_DYE2 = HEAD + WAVES_GLSL + `
 uniform sampler2D D, F, C;          // original dye, forward-advected dye, curl/strain
 uniform float uDT, uT, uFrame;
 uniform vec4 uFinger; uniform vec2 uFingerV;
 uniform vec4 uK;                    // foam at the run-up's front, foam from breaking, glow gain, sparkle rate in water
-uniform vec2 uBrk;                  // the drop across a bore's face (m) where it starts and is fully breaking
+uniform vec4 uBrkL;                 // a fresh break's extra foam, the breaking crest's glow, a fresh break's extra glow,
+                                    // the swell's share of the stirred glow and flashes before it breaks
 uniform vec2 uPace;                 // ?wave and ?drain: water coming in and going back moves this much slower
 uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
@@ -349,6 +425,7 @@ uniform vec4 uStir[8];              // a hosted creature's feet: x, y (m), radiu
 uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
 out vec4 o;
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
+` + BREAK_GLSL + `
 vec4 fwd(ivec2 p) { return texelFetch(F, W(p), 0); }
 vec4 sampF(vec2 q) { ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
   return mix(mix(fwd(i), fwd(i + ivec2(1, 0)), f.x), mix(fwd(i + ivec2(0, 1)), fwd(i + ivec2(1, 1)), f.x), f.y); }
@@ -388,19 +465,12 @@ void main() {
   }
   front *= 1.0 - fw; frontWide *= 1.0 - fw;   // a finger parts the water; it doesn't make foam
   float stir = (1.0 - fw) * spd * (1.0 + 4.0 * front);
-  // Breaking: how far the surface drops across the face of the bore, along the flow. A tall, steep stretch of the
-  // wave breaks hard and makes foam; a low stretch rolls in as dark water. The foam comes off it in clumps (a slow
-  // noise along the crest), so the white water is thick in places, thin or gone in others, and trails behind.
-  float brk = 0.0;
-  if (spd > 0.1 && h > 0.003) {
-    vec2 dir = v / max(length(v), 1e-4);
-    ivec2 pa = ivec2(floor(vec2(p) + 0.5 - 3.0 * dir)), pb = ivec2(floor(vec2(p) + 0.5 + 3.0 * dir));
-    brk = smoothstep(uBrk.x, uBrk.y, (st(pa).r + bed(pa)) - (st(pb).r + bed(pb)));
-  }
+  vec4 bk = breaking(p, v, spd, h);
+  float brk = bk.x, onset = bk.y, waveH = bk.z, sand = smoothstep(-0.01, 0.0, bed(p)), young = fresh(bk.w);
   float clump = smoothstep(0.3, 0.8, vnoise(vec2(xy.x, 0.6 * xy.y + 0.25 * uT) / (DOMAIN_W / 32.0), 32));
   // Foam: made by breaking, and piled up at the run-up's front where the water there is already churned; it frays.
   float churn = smoothstep(0.05, 1.2, foam);
-  foam += uDT * wp * (uK.x * front * spd * (0.05 + 0.95 * churn) + uK.y * brk * spd * (0.15 + 1.6 * clump));
+  foam += uDT * wp * (uK.x * front * spd * (0.05 + 0.95 * churn) + uK.y * brk * spd * (0.15 + 1.6 * clump) * (1.0 + uBrkL.x * young));
   // Foam that reaches the top stays on the thin film and goes back down with the drain, thinning as it goes.
   float film = wp * (1.0 - smoothstep(0.004, 0.012, h));
   float life = mix(mix(uK2.w, uK2.z, wp), uFilm.x, film);
@@ -411,10 +481,15 @@ void main() {
   // Unbroken water still glows dimly along its front as it moves over the sand (stirred plankton).
   // The drain's speed is taken at the beach1c pace, so the slower draining film (water going back down the sand
   // above the still water line) lights up about as much as it did then.
+  // Out at sea only broken water lights up: the swell before it breaks is dark (a tenth of the stirred glow), and the
+  // breaking crest is the light, brightest where it has just broken, the bore's face staying lit as it comes in and
+  // thinning as it loses height.
+  float seaLit = mix(uBrkL.w, 1.0, max(sand, smoothstep(0.02, 0.2, foam)));
   float faint = mix(0.1, 0.3, smoothstep(0.0, 0.01, bed(p)));   // on the sand, above the still water line
   float lit = faint + (1.0 - faint) * smoothstep(0.03, 0.35, foam);
   float spdN = v.y < 0.0 ? spd / mix(1.0, uPace.y, smoothstep(0.0, 0.012, bed(p))) : spd;
-  glow += uDT * wp * uK.z * (1.0 - fw) * (max(0.0, spdN - 0.1) + 4.0 * frontWide * spd * lit);
+  glow += uDT * wp * uK.z * (1.0 - fw) * (seaLit * max(0.0, spdN - 0.1) + 4.0 * frontWide * spd * lit
+        + (1.0 - sand) * brk * uBrkL.y * min(waveH / 0.03, 1.5) * (0.4 + 0.9 * clump) * (1.0 + uBrkL.z * young));
   glow -= uDT * glow / 0.35;
   float stirred = 0.0;                // feet on wet sand or in the water stir the glow where they land
   for (int k = 0; k < 8; k++) {
@@ -429,7 +504,7 @@ void main() {
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
   else {
     float area = DX * DX;
-    float rate = uK.w * wp * max(0.0, stir - 0.12) + uK2.x * min(wet, 1.0) * (1.0 - wp);
+    float rate = uK.w * wp * max(0.0, stir - 0.12) * seaLit + uK2.x * min(wet, 1.0) * (1.0 - wp);
     rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
     if (stirred > 0.0) rate += uStirK.y * stirred * wetHere;
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
@@ -445,13 +520,26 @@ void main() {
   float wetTop = 1.0 + smoothstep(0.0, 0.006, bed(p));   // the sheen is for the sand above the still water line
   wet = wp > 0.0 ? wet + (wetTop - wet) * min(1.0, uDT / 0.15) * wp : wet;
   wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / 120.0 * smoothstep(0.0, 0.01, bed(p)));
-  if (p.y == 0) {                        // the inflow edge: the bore's broken face brings foam, only while it arrives
-    float e = etaIn(xy.x, uT), rise = smoothstep(0.0, 0.006, e - etaIn(xy.x, uT - 0.05));
-    vec2 q = vec2(xy.x, -uT * 1.1);
-    foam = rise * smoothstep(0.03, 0.07, e) * (0.2 + 0.6 * vnoise(q / (DOMAIN_W / 12.0), 12));
-    glow = rise * smoothstep(0.012, 0.045, e) * 0.3;
-  }
+  if (p.y == 0) { foam = 0.0; glow = 0.0; }   // the inflow edge: the swell comes in unbroken, dark
   o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 2.0));
+}`;
+
+// Debug only (?debug=1, while a check asks for it): where the waves break. Run just before the dye pass on the same
+// state, so it sees the same breaks. Adds up per texel: r fresh breaks, g fresh breaks × height / depth, b fresh breaks
+// × the wave's height; a is the broken water's trace (1 where water is breaking or broken, or on the wet beach face,
+// fading over 4 s).
+const FS_ONSET = HEAD + `
+uniform sampler2D D, A; uniform float uDT;
+out vec4 o;
+vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
+` + BREAK_GLSL + `
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 s = st(p), acc = texelFetch(A, p, 0);
+  vec2 v = vec2(0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b));
+  vec4 bk = breaking(p, v, length(v), s.r);
+  float lit = max(max(bk.x, smoothstep(0.02, 0.2, dye(p).r)), smoothstep(-0.01, 0.0, bed(p)) * step(0.0003, s.r));
+  o = vec4(acc.r + bk.y, acc.g + bk.y * bk.w, acc.b + bk.y * bk.z, max(lit, acc.a - uDT / 4.0));
 }`;
 
 // The cells: each cell samples the sim by coverage (exact box filter over the sim texels under it).
@@ -777,7 +865,11 @@ const K = {
   backDrag: 2.0,       // the backwash's extra drag (1/s) per unit of wave/drain above 1
   runnel: 0.0025,      // drifting runnels on the beach face (m, peak about 1.1 x this)
   VC: 7.0,             // vorticity confinement
-  foamFront: 10, foamBreak: 18, brkLo: 0.02, brkHi: 0.04, glowGain: 2.0, sparkWater: 120,
+  foamFront: 10, foamBreak: 18, brkLo: 0.3, brkHi: 0.6, glowGain: 2.0, sparkWater: 120,
+  brkHLo: 0.7, brkHHi: 0.9,       // a swell breaks where its height is this share of the still depth (H ≈ 0.8 d)
+  brkDLo: 0.006, brkDHi: 0.016,   // and its face drops this much (m) across 3.75 cm
+  onsetFoam: 2.0, glowBreak: 4.0, onsetGlow: 5.0,   // the break: extra foam and glow where it has just broken
+  swellLit: 0.1,                  // the unbroken swell's share of the glow and flashes stirred water makes
   sparkWet: 3, sparkFinger: 1800, sparkWake: 6000, foamLifeWater: 3.0, foamLifeSand: 2.2,
   foamLifeFilm: 5.0,   // foam on the thin film at the top of the run-up lasts through the drain
   sheen: 4.0,          // seconds the sand the water just left stays lighter
@@ -800,6 +892,7 @@ function scheduleWaves(t) {
       t0: nextWave, A: between(0.03, 0.055), T: between(0.9, 1.9) / WAVE, D: skewOf(rand()),
       p1: rand() * 6.283, p2: rand() * 6.283, p3: rand() * 6.283, env: between(0.28, 0.45),
     });
+    { const w = waves[waves.length - 1], sw = swellOf(w.T); w.amp = w.A * sw.scale; w.Td = sw.Td; }
     nextWave += between(6.5, 9.5);
   }
   while (waves.length && t - waves[0].t0 > 8 * waves[0].T + 1) waves.shift();
@@ -807,7 +900,7 @@ function scheduleWaves(t) {
 const WA = new Float32Array(16), WB = new Float32Array(16);
 function packWaves() {
   WA.fill(0); WB.fill(0);
-  waves.slice(-4).forEach((w, k) => { WA.set([w.t0, w.A, w.T, w.D], k * 4); WB.set([w.p1, w.p2, w.p3, w.env], k * 4); });
+  waves.slice(-4).forEach((w, k) => { WA.set([w.t0, w.amp, w.Td, w.D], k * 4); WB.set([w.p1, w.p2, w.p3, w.env], k * 4); });
 }
 
 // ─── The finger ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -841,6 +934,19 @@ function scriptAt(t) {
   return [x0 + (x1 - x0) * e, y0 + (y1 - y0) * e];
 }
 let clipT0 = 0;
+
+// Debug: the breaks, added up from onsetStart() until onsetRead() (the whole NX × NY field, FS_ONSET's layout).
+const ONS = { on: false, prog: null, A: null, B: null };
+function onsetStart() {
+  if (!ONS.prog) { ONS.prog = compile(FS_ONSET); ONS.A = target(NX, NY); ONS.B = target(NX, NY); }
+  for (const t of [ONS.A, ONS.B]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+  ONS.on = true;
+}
+function onsetRead(x0, y0, w, h) {       // texels, a window of the field
+  const a = new Float32Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ONS.A.fb); gl.readPixels(x0, y0, w, h, gl.RGBA, gl.FLOAT, a);
+  return a;
+}
 
 // ─── Stepping ──────────────────────────────────────────────────────────────────────────────────────────────────
 let simT = 0, frameN = 0;
@@ -882,10 +988,15 @@ function stepFrame() {
   simT += DT_FRAME; frameN++;
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
+  if (ONS.on) {                          // debug: where the waves break (the same breaks the dye pass is about to see)
+    run(ONS.prog, ONS.B, { S: SA.t, B: BED.t, D: DA.t, A: ONS.A.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi); gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); });
+    [ONS.A, ONS.B] = [ONS.B, ONS.A];
+  }
   run(P.dye1, DT1, { S: SA.t, B: BED.t, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
   run(P.dye2, DB, { S: SA.t, B: BED.t, D: DA.t, F: DT1.t, C: CURL.t }, u => {
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
     gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
+    gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
     gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
@@ -1043,7 +1154,7 @@ function bench(frames) {
     const t0 = performance.now(); stepFrame(); render(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0);
   }
   ts.sort((a, b) => a - b);
-  return { median: +ts[ts.length >> 1].toFixed(2), p90: +ts[Math.floor(ts.length * 0.9)].toFixed(2), max: +ts[ts.length - 1].toFixed(2) };
+  return { median: +ts[ts.length >> 1].toFixed(2), p90: +ts[Math.floor(ts.length * 0.9)].toFixed(2), p95: +ts[Math.floor(ts.length * 0.95)].toFixed(2), max: +ts[ts.length - 1].toFixed(2) };
 }
 // Frame capture for the clips: deterministic 60 fps frames, posted to the capture server as PNGs.
 async function capture(frames, startIndex) {
@@ -1089,7 +1200,7 @@ async function start() {
   render();
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
-    measure, jumpCauses, _cells: readCellTex, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
+    measure, jumpCauses, _cells: readCellTex, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
     hook: HOOK, GLYPHS, DX, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
   };
