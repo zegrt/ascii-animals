@@ -21,13 +21,13 @@
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
    One ghost crab living on the approved swash test. The body and its look are beach2b to beach2e (spec:
    docs/plans/2026-12-12-crab-fundamentals.md); its life is beach2f (spec: docs/plans/2026-12-12-crab-life.md, step 1):
-   a small mind (crab-mind.js) instead of a script, a burrow in the dry band, the water reaching the crab (depth and
-   flow read back from the sim one frame late: it feels a run-up coming, is pushed or tumbled, stays wet a while),
-   the live pointer, one speed rule, and a still pose for settle(). beach2g (the page's 4b): framed lower, so a dry
-   band of sand at the bottom that no run-up reaches; the burrow there, redrawn as a hole in sand; the sand it digs,
-   carries out under its body and flings on the fan. beach2m (the page's 4c), so far: it can dig itself into the sand
-   where it stands (eyes up) and heave out again; what it does to the sand is drawn as sand marks (a churned hump, the
-   pit it leaves, prints that glow on wet sand), never black, fading out in about 30 s.
+   a small mind (crab-mind.js) instead of a script, the water reaching the crab (depth and flow read back from the
+   sim one frame late: it feels a run-up coming, is pushed or tumbled, stays wet a while), the live pointer, one speed
+   rule, and a still pose for settle(). beach2m (the page's 4c), for the 2.8 m frame: home is off screen just below
+   the bottom edge, no hole on screen; it digs itself into the sand where it is (eyes up) and heaves out again; what
+   it does to the sand is drawn as sand marks (a churned hump, the pit it leaves, prints that glow on wet sand, sand
+   balls where it fed), never black, gone in about 30 s; and the water both ways: its legs are posts the water flows
+   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -106,14 +106,14 @@ class Crab {
     this.x = +x; this.y = +y; this.h = +h; this.hv = 0.5; this.ha = 0.5; this.vx = 0.5; this.vy = 0.5; this.ax = 0.5; this.ay = 0.5;
     this.dx = 0.5; this.dy = 0.5; this.lx = 0.5; this.ly = 0.5; this.lvx = 0.5; this.lvy = 0.5; this.t = 0.5; this.speed = 0.5;
     this.surge = 0.5; this.surgeA = 0.5; this.stand = 0.45; this.rise = 0.5; this.riseV = 0.5; this.claw = 0.06; this.clawV = 0.5;
-    this.pitch = 0.5; this.bob = 0.5; this.swing = 0; this.phase = 0.5; this.frozen = false; this.skid = false; this.sink = 0.5;
-    this.peek = 0.5; this.wet = 0.5; this.pvx = 0.5; this.pvy = 0.5; this.push = 0.5; this.tumble = 0.5; this.farSteps = 0;
+    this.pitch = 0.5; this.bob = 0.5; this.swing = 0; this.phase = 0.5; this.frozen = false; this.skid = false;
+    this.wet = 0.5; this.pvx = 0.5; this.pvy = 0.5; this.push = 0.5; this.tumble = 0.5; this.farSteps = 0;
     this.ox = +x; this.oy = +y; this.drawn = 0.5; this.dt = DT; this.dug = 0.5;
     this.hv = this.ha = this.vx = this.vy = this.ax = this.ay = this.dx = this.dy = this.lx = this.ly = this.lvx = this.lvy = 0;
-    this.t = this.speed = this.surgeA = this.rise = this.riseV = this.clawV = this.pitch = this.bob = this.sink = this.peek = 0;
+    this.t = this.speed = this.surgeA = this.rise = this.riseV = this.clawV = this.pitch = this.bob = 0;
     this.wet = this.pvx = this.pvy = this.push = this.tumble = this.drawn = this.dug = 0; this.surge = 1;
     this.eyeUp = new Float64Array([1, 1]); this.look = new Float64Array(2); this.pick = new Float64Array(2); this.pickV = new Float64Array(2);
-    this.groom = new Float64Array(2); this.load = 0.5; this.loadSide = 1; this.load = 0;
+    this.groom = new Float64Array(2);
     this.legs = [];
     for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
       const l = { side, i, L: LEG.L[i] * W, group: (i + (side > 0 ? 1 : 0)) % 2,
@@ -127,9 +127,8 @@ class Crab {
   fore(u) { return -SH.a + (u + SH.a) * Math.cos(this.pitch); }      // rising on the back legs: shorter from above
   restWorld(n) {
     const l = this.legs[n], hu = this.fore(LEG.hu[l.i] * W), hv = l.side * LEG.hv[l.i] * W;
-    // Running, the legs fold in close to the body; going into the burrow, they fold in further; tumbling, splayed.
-    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * running(this.speed)) * (1 - 0.6 * Math.max(this.sink, this.dug)) * (1 + 0.25 * this.tumble)
-      * (l.side === this.loadSide ? 1 - 0.12 * this.load : 1);   // the legs on the load's side close round it
+    // Running, the legs fold in close to the body; digging in, they fold in further; tumbling, splayed.
+    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * running(this.speed)) * (1 - 0.6 * this.dug) * (1 + 0.25 * this.tumble);
     // In the threat stance the back legs brace further back and the front ones splay forward.
     const A = (LEG.rest[l.i] + this.rise * LEG.brace[l.i]) * DEG;
     this.toWorld(hu + Math.cos(A) * reach, hv + l.side * Math.sin(A) * reach);
@@ -174,7 +173,7 @@ class Crab {
     } else { this.vx = this.vy = 0; this.hv = 0; this.ha = 0; this.ax = this.ay = 0; }
     // The water: drag above its grip pushes it; tumbling it has none and slides down the slope with the flow.
     const urx = water.fx, ury = water.fy, ur2 = urx * urx + ury * ury;   // (its feet hold it; the water's own flow drags)
-    const F = 0.5 * 1000 * WATER.cd * WATER.width * Math.min(water.wet, WATER.depthMax) * ur2, grip = WATER.grip * (1 - 0.8 * this.tumble);
+    const F = 0.5 * 1000 * WATER.cd * WATER.width * Math.min(water.wet, WATER.depthMax) * ur2, grip = WATER.grip * (1 - 0.8 * this.tumble) * (1 + 30 * this.dug);   // dug in: anchored
     this.push = F / WATER.grip;
     if (F > grip && ur2 > 1e-6) { const a = (F - grip) / WATER.mass / Math.sqrt(ur2); this.pvx += urx * a * dt; this.pvy += ury * a * dt; }
     else { const k = Math.exp(-dt / 0.08); this.pvx *= k; this.pvy *= k; }
@@ -191,21 +190,17 @@ class Crab {
       this.lvx += (w * w * (tx - this.lx) - 2 * z * w * this.lvx) * dt; this.lvy += (w * w * (ty - this.ly) - 2 * z * w * this.lvy) * dt;
       this.lx += this.lvx * dt; this.ly += this.lvy * dt;
     }
-    // Height, rise, claws and the burrow on springs (critically damped; the claws a little quicker than the body).
+    // Height, rise and claws on springs (critically damped; the claws a little quicker than the body).
     if (!this.frozen) {
       let a = 49 * ((cmd.threat ? 1 : 0) - this.rise) - 14 * this.riseV; this.riseV += a * dt; this.rise += this.riseV * dt;
       a = 81 * (cmd.carry - this.claw) - 18 * this.clawV; this.clawV += a * dt; this.claw += this.clawV * dt;
       this.stand += (cmd.stand - this.stand) * (1 - Math.exp(-dt / 0.25));
       for (let s = 0; s < 2; s++) { a = 196 * (cmd.pick[s] - this.pick[s]) - 28 * this.pickV[s]; this.pickV[s] += a * dt; this.pick[s] += this.pickV[s] * dt; }
-      this.sink += clamp(cmd.sink - this.sink, -dt / 0.9, dt / 0.7);
     }
-    this.peek += clamp(cmd.peek - this.peek, -dt / 0.3, dt / 0.4);
-    // Dug in (beach2m, the page's 4c): down into the sand where it stands over about 1.2 s, only the eyes left up;
-    // out again in a heave of about a third of a second.
-    this.dug += clamp(cmd.dug - this.dug, -dt / 0.35, dt / 1.2);
-    // A load of sand held under the body, on the side toward the burrow as it comes out; a claw up to an eye.
-    if (cmd.load && this.load < 0.05) { const rx = -Math.sin(this.h), ry = Math.cos(this.h); this.loadSide = (BUR.x - this.x) * rx + (BUR.y - this.y) * ry >= 0 ? 1 : -1; }
-    this.load += (cmd.load - this.load) * (1 - Math.exp(-dt / (cmd.load ? 0.25 : 0.05)));
+    // Dug in (beach2m, the page's 4c): down into the sand where it stands over about 1.2 s (half a second when it
+    // braces against a run-up), only the eyes left up; out again in a heave of about a third of a second.
+    this.dug += clamp(cmd.dug - this.dug, -dt / 0.35, dt / (cmd.dugFast ? 0.5 : 1.2));
+    // A claw up to an eye.
     for (let s = 0; s < 2; s++) this.groom[s] += (cmd.groom[s] - this.groom[s]) * (1 - Math.exp(-dt / 0.05));
     this.pitch = clamp(this.rise, 0, 1.1) * 30 * DEG;
     // Eyes: up or down per side, and a small swivel. They move even when the rest is frozen.
@@ -238,10 +233,6 @@ class Crab {
     let ax = this.vx * lead, ay = this.vy * lead; const am = hyp(ax, ay), cap = 0.33 * l.L;
     if (am > cap) { ax *= cap / am; ay *= cap / am; }
     PX = this.x + ax + ox * c - oy * s; PY = this.y + ay + ox * s + oy * c;
-  }
-  kick() {                                           // the legs on the load's side flick out and back: the fling
-    for (let n = 0; n < 8; n++) { const l = this.legs[n]; if (l.side !== this.loadSide || l.i === 0 || !l.planted) continue;
-      this.restWorld(n); this.lift(l, PX + (PX - this.x) * 0.35, PY + (PY - this.y) * 0.35, 0.14, true); }
   }
   lift(l, tx, ty, dur, tidy) { l.sx = l.fx; l.sy = l.fy; l.tx = tx; l.ty = ty; l.t = 0; l.planted = false; l.dur = dur; l.tidy = tidy; }
   stepLegs(cmd) {
@@ -318,14 +309,13 @@ class Crab {
 
 // ─── What the painter reads: the body as shapes in the world, this frame (a fixed pool, filled in place) ─────────
 const LIGHT = [-0.6, -0.8];                         // towards the light: top left
-const PART = { arm: 0, palm: 1, finger: 2, stalk: 3, shell: 4, eye: 5, load: 6 };
+const PART = { arm: 0, palm: 1, finger: 2, stalk: 3, shell: 4, eye: 5 };
 const TONE = { shell: 0.61, leg: 0.6 };             // × 255 at ?crab=1: the shell's highlight the brightest
-const PTONE = [0.53, 0.62, 0.57, 0.53, 0.61, 0, 0.4]; // by PART
+const PTONE = [0.53, 0.62, 0.57, 0.53, 0.61, 0];     // by PART
 const mkPrim = () => ({ k: 0, part: 0, ax: 0, ay: 0, bx: 0, by: 0, ra: 0, rb: 0, jx: 0, jy: 0, kx: 0, ky: 0, tone: 1,
   cx: 0, cy: 0, ux: 0, uy: 0, p: 2, acc: -1, fx: 0, fy: 0, a: 0, ac: 0, bF: 0, bB: 0, rise: 0, up: 0, x0: 0, x1: 0, y0: 0, y1: 0 });
-// The pool: arms 0-3, the small claw (palm, two fingers) 4-6, the big one 7-9, the shell 10, stalks 11-12, eyes 13-14,
-// a load of sand 15.
-const PR = Array.from({ length: 16 }, mkPrim), ORDER = new Int8Array(16);
+// The pool: arms 0-3, the small claw (palm, two fingers) 4-6, the big one 7-9, the shell 10, stalks 11-12, eyes 13-14.
+const PR = Array.from({ length: 15 }, mkPrim), ORDER = new Int8Array(15);
 let NORD = 0;
 const LEGJ = new Float64Array(8 * 6);               // each leg's hip, knee, foot (world)
 const ARMJ = new Float64Array(2 * 6); let NARM = 0; // the raised arms' shoulder, elbow, wrist
@@ -336,11 +326,11 @@ function P(u, v) { PX = GEO.bx + (u * GEO.c - v * GEO.s) * GEO.scale; PY = GEO.b
 function put(k) { ORDER[NORD++] = k; }
 function geometry(C) {
   const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx + C.lx, by = C.y + C.dy + C.ly;
-  // Sunk into the burrow or dug into the sand where it stands: smaller (further down) and dimmer as it goes, then only
-  // the eyes. Dug in, the stalks stand up out of the sand in full light.
-  const sk = Math.max(C.sink, C.dug), scale = (1 + 0.012 * C.bob + 0.04 * C.rise) * (1 - 0.25 * C.sink - 0.1 * C.dug);
-  const hidden = sk > 0.97;
-  GEO.scale = scale; GEO.tone = hidden && C.dug > 0.97 ? 0.92 : 1 - 0.75 * C.sink - 0.45 * C.dug; GEO.legs = GEO.body = !hidden;
+  // Digging into the sand where it stands: smaller (further down) and dimmer as it goes, then only the eyes, the
+  // stalks standing up out of the sand in full light.
+  const scale = (1 + 0.012 * C.bob + 0.04 * C.rise) * (1 - 0.1 * C.dug);
+  const hidden = C.dug > 0.97;
+  GEO.scale = scale; GEO.tone = hidden ? 0.92 : 1 - 0.45 * C.dug; GEO.legs = GEO.body = !hidden;
   GEO.bx = bx; GEO.by = by; GEO.c = c; GEO.s = s;
   geoLegs(C);
   NARM = 0;
@@ -411,7 +401,7 @@ function geoClaw(C, si) {                           // the palm and fingers, on 
 }
 function geoTop(C) {
   const c = GEO.c, s = GEO.s, scale = GEO.scale;
-  const hidden = Math.max(C.sink, C.dug) > 0.97;
+  const hidden = C.dug > 0.97;
   // The shell, over the legs' and arms' roots.
   P(0, 0); const sh = PR[10];
   sh.k = 0; sh.part = PART.shell; sh.cx = PX; sh.cy = PY; sh.fx = c; sh.fy = s; sh.a = SH.a * Math.cos(C.pitch) * scale; sh.ac = -SH.a * (1 - Math.cos(C.pitch)) * scale;
@@ -419,33 +409,25 @@ function geoTop(C) {
   // Eyes: a dark bead on a pale stalk at each front corner when up; lying in its groove along the front edge when down.
   for (let si = 0; si < 2; si++) {
     const side = si ? 1 : -1, e = clamp(C.eyeUp[si], 0, 1), lk = C.look[si];
-    // Sunk in the burrow, the stalks come up close together out of the hole, not where a whole crab's would be.
-    const inHole = smooth(0.9, 0.97, C.sink), k = 1 - 0.65 * inHole, toHole = 0.8 * inHole;   // (the shell shows below 0.97)
-    P(C.fore(lerp(0.335, 0.41, e) * W + lk * 0.3 * W) * k, side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side) * k);
-    PX += (BUR.x - C.x) * toHole; PY += (BUR.y - C.y) * toHole;
+    P(C.fore(lerp(0.335, 0.41, e) * W + lk * 0.3 * W), side * (lerp(0.33, 0.405, e) * W + lk * 0.12 * W * side));
     const rr = 0.068 * W * smooth(0.15, 0.8, e);
     const st = PR[11 + si];
     st.k = 2; st.part = PART.stalk; st.cx = PX; st.cy = PY; st.ux = c; st.uy = s; st.ra = st.rb = rr * scale; st.tone = 0.86; st.acc = -1; st.p = 2;
     const q = PR[13 + si]; q.k = 3; q.part = PART.eye; q.cx = PX; q.cy = PY; q.up = e;
   }
   // Order, bottom to top: with the claws tucked the raised eyes stand above them; held up in the threat stance the
-  // claws are above. In the burrow only the eyes show, when it peeks.
-  // The load: a ball of sand held under the body's edge on one side, half out between the legs.
-  const ld = PR[15];
-  if (C.load > 0.03) { P(-0.12 * W, C.loadSide * 0.6 * W); ld.k = 2; ld.part = PART.load; ld.cx = PX; ld.cy = PY; ld.ux = c; ld.uy = s;
-    ld.ra = 0.3 * W * scale * C.load; ld.rb = 0.24 * W * scale * C.load; ld.tone = 1; ld.acc = -1; ld.p = 2; }
+  // claws are above. Dug in only the eyes show.
   NORD = 0;
   if (!hidden) {
-    if (C.load > 0.03) put(15);
     put(0); put(1); put(2); put(3); put(10);
     if (C.claw > 0.5) { put(11); put(13); put(12); put(14); }
     put(4); put(5); put(6); put(7); put(8); put(9);
     if (C.claw <= 0.5) { put(11); put(13); put(12); put(14); }
-  } else if (C.peek > 0.3 || C.dug > 0.97) { put(11); put(13); put(12); put(14); }
+  } else { put(11); put(13); put(12); put(14); }
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
   SHADOW.cx = sh.cx + 0.6 * hgt * 0.7; SHADOW.cy = sh.cy + 0.8 * hgt * 0.7; SHADOW.fx = c; SHADOW.fy = s;
-  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : 1 - Math.max(C.sink, C.dug);
+  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : 1 - C.dug;
 }
 
 // ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
@@ -611,83 +593,11 @@ function armSpine() {
   }
 }
 
-// ─── The burrow (beach2g): one round dark opening about the shell's width, in the dry band ─────────────────────
-// Read as a hole in sand at a glance, in grey: the opening black (the grain gone), its lip lit on the side toward the
-// light (top left) and in shade on the far side, a fan of thrown-out sand on one side only (seaward, a little to the
-// right: downhill), a few sand balls on it. The fan grows a little with each load flung on it (fresh) and settles
-// back slowly; the cells are redone only when it has changed enough to show (a box round the burrow, not the screen).
-const BUR = { x: 2.45, y: 2.9, r: 0.07, my: 2.9 - 0.075, fan: UP + 0.3, fresh: 0.3, drawn: -1 };
-let BURX = new Int16Array(0); const NBMAX = 512, BLV = new Float32Array(NBMAX), BG = new Uint8Array(NBMAX), BSH = new Float32Array(NBMAX), BBK = new Uint8Array(NBMAX); let NB = 0;
-// The sand balls: where they lie on the fan (along it from the lip, 0 to 1; across it, -1 to 1), the first three always.
-const BALLS = [0.3, -0.75, 0.55, 0.7, 0.8, -0.35, 0.2, 0.95, 0.68, 0.15, 0.45, -1.05];
-const BBOX = new Int32Array(4);
+// ─── Home (beach2m, the page's 4c): off screen, just below the bottom edge; no hole on screen ────────────────────
+const HOME = { x: 2.45, y: 0, edge: 0 };              // y, edge: set at start (25 cm below the bottom edge; the edge)
 const hash3 = (c, r, k) => { const s = Math.sin(c * 127.1 + r * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-function burrowCells() {
-  const cw = CW / PT, ch = CHh / PT, R = BUR.r, fresh = BUR.fresh, fx = Math.cos(BUR.fan), fy = Math.sin(BUR.fan);
-  const len = 0.12 + 0.06 * fresh;                    // the fan, from the lip
-  BBOX[0] = clamp(Math.floor((BUR.x - 0.32 - VX) / cw), 0, COLS - 1); BBOX[1] = clamp(Math.floor((BUR.x + 0.32 - VX) / cw), 0, COLS - 1);
-  BBOX[2] = clamp(Math.floor((BUR.y - 0.34 - VY) / ch), 0, ROWS - 1); BBOX[3] = clamp(Math.floor((BUR.y + 0.14 - VY) / ch), 0, ROWS - 1);
-  NB = 0;
-  for (let r = BBOX[2]; r <= BBOX[3]; r++) for (let c = BBOX[0]; c <= BBOX[1]; c++) {
-    const i = r * COLS + c; BURX[i] = 0;
-    const x = VX + (c + 0.5) * cw, y = VY + (r + 0.5) * ch, dx = x - BUR.x, dy = y - BUR.y, d = hyp(dx, dy), e = d / R;
-    let lv = 0, g = 0, sh = 0, bk = 0;
-    // The opening: how much of the cell it covers (4 × 4 samples), so its outline is round in cells too.
-    let cov = 0;
-    if (e < 1.6) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const sx = dx + (a - 1.5) * cw / 4, sy = dy + (b - 1.5) * ch / 4; if (sx * sx + sy * sy < R * R) cov++; }
-    cov /= 16;
-    const toL = d > 1e-6 ? -(dx * LIGHT[0] + dy * LIGHT[1]) / d : 0;   // > 0: this side of the hole faces away from the light
-    if (cov > 0.45) sh = 0.97 * smooth(0.45, 0.85, cov);   // black, the sand's grain gone
-    else if (e < 1.7) {
-      // The lip: lit where it faces the light (top left), a solid lit crest next to the opening and loose bright sand
-      // beyond it; in shade on the far side; nothing in between.
-      const lip = 1 - smooth(1.0, 1.7, e);
-      if (toL < -0.2) {
-        const k = smooth(0.2, 0.8, -toL) * lip, k1 = smooth(0.2, 0.7, -toL);
-        if (cov > 0 || (e < 1.3 && k1 > 0.4)) { bk = 1; lv = 0.17 + 0.15 * k1; g = GI[hash3(c, r, 1) < 0.6 ? ':' : ';']; }
-        else if (k > 0.1) { lv = 0.3 + 0.3 * k; g = GI[k > 0.4 ? (hash3(c, r, 1) < 0.5 ? ':' : ';') : hash3(c, r, 1) < 0.5 ? '.' : ','] ; }
-      } else if (toL > 0.3) sh = 0.5 * smooth(0.3, 0.9, toL) * lip;
-      if (cov > 0.05 && !bk) sh = Math.max(sh, 0.6 * cov);
-    }
-    if (!lv && sh < 0.2) {
-      // The fan: a wedge widening seaward from the lip, densest near it; its face toward the light a little brighter.
-      const along = dx * fx + dy * fy - R * 0.85, across = -dx * fy + dy * fx, wid = 0.06 + 0.6 * Math.max(0, along);
-      const u = along / len, v = across / wid;
-      if (along > 0 && u < 1 && Math.abs(v) < 1) {
-        const dens = (1 - u * u) * (1 - v * v) * (0.75 + 0.35 * fresh), k = hash3(c, r, 2);
-        if (k < 0.3 + 0.8 * dens) {
-          const lit = -v * 0.5;                       // the side of the mound toward the light
-          lv = 0.18 + 0.26 * dens + 0.06 * fresh + 0.08 * lit + 0.03 * (hash3(c, r, 3) - 0.5); const q = hash3(c, r, 4);
-          g = GI[dens > 0.5 ? (q < 0.5 ? ':' : ';') : q < 0.35 ? '.' : q < 0.6 ? ',' : q < 0.8 ? "'" : '`'];
-        }
-      }
-    }
-    if (!lv && sh <= 0) continue;
-    if (NB >= NBMAX) break;
-    BURX[i] = NB + 1; BLV[NB] = lv; BG[NB] = g; BSH[NB] = sh; BBK[NB] = bk; NB++;
-  }
-  // A few sand balls round the fan's edges, the size of a cell's dot: more of them while it is fresh.
-  for (let k = 0; k < 6; k++) {
-    if (k >= 3 + 3 * fresh) break;
-    const along = R * 0.85 + len * BALLS[k * 2], across = BALLS[k * 2 + 1] * 0.5 * (0.045 + 0.55 * len * BALLS[k * 2]);
-    const x = BUR.x + fx * along - fy * across, y = BUR.y + fy * along + fx * across;
-    const c = Math.floor((x - VX) / cw), r = Math.floor((y - VY) / ch), i = r * COLS + c;
-    if (c < 0 || r < 0 || c >= COLS || r >= ROWS || NB >= NBMAX) continue;
-    const b = BURX[i] - 1, j = b >= 0 ? b : NB++;
-    if (b >= 0 && BSH[b] > 0.2) continue;
-    BURX[i] = j + 1; BLV[j] = 0.34 + 0.04 * fresh; BG[j] = GI['●']; BSH[j] = 0; BBK[j] = 0;
-  }
-  BUR.drawn = fresh;
-}
-// The burrow's cells back on the ground after a change (not those the crab covers: it repaints them in full next).
-function burrowRefresh() {
-  burrowCells();
-  for (let r = BBOX[2]; r <= BBOX[3]; r++) for (let c = BBOX[0]; c <= BBOX[1]; c++) { const i = r * COLS + c; if (!KIND[i]) baseCell(i); }
-  SNAP[0] = NaN;
-  const d = S.hook.dirty; if (d[1] < d[0]) { d[0] = BBOX[2]; d[1] = BBOX[3]; } else { d[0] = Math.min(d[0], BBOX[2]); d[1] = Math.max(d[1], BBOX[3]); }
-}
 
-// ─── Thrown sand: a few grains, flicked out of the hole while it digs or flung with a load (a fixed pool) ────────
+// ─── Thrown sand: a few grains, flicked out as it digs in or heaves out (a fixed pool) ────────────────────────────
 const NGR = 16, GR = new Float64Array(NGR * 6), GRC = new Int32Array(NGR).fill(-1);   // x, y, vx, vy, age, life
 let grSeed = (SEED * 2654435761) >>> 0;
 const grand = () => { grSeed = (grSeed * 1664525 + 1013904223) >>> 0; return grSeed / 4294967296; };
@@ -718,8 +628,8 @@ function grainsDraw() {
     const o = k * 6, age = GR[o + 4], life = GR[o + 5]; if (age >= life) continue;
     const c = Math.floor((GR[o] - VX) / cw), r = Math.floor((GR[o + 1] - VY) / ch);
     if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
-    const i = r * COLS + c, b = BURX[i] - 1;
-    if (KIND[i] || (b >= 0 && BSH[b] > 0.5)) continue;
+    const i = r * COLS + c;
+    if (KIND[i]) continue;
     const flying = age < 0.2;
     SV[0] = (0.36 * Math.sqrt(1 - age / life) + 0.06) * BR.v; SV[1] = 0; SV[2] = 0;
     setCell(i, 0, GI[flying ? (k & 1 ? "'" : '`') : k % 3 ? '.' : ','], -1); KIND[i] = 0; GLY[i] = 0;
@@ -861,7 +771,7 @@ function digStep(C, cm, t) {
   }
 }
 function printStep(C, t) {
-  const ok = C.dug < 0.1 && C.sink < 0.1 && C.tumble < 0.1;
+  const ok = C.dug < 0.1 && C.tumble < 0.1;
   for (let n = 0; n < 8; n++) {
     const l = C.legs[n]; if (!l.landed) continue; l.landed = false;
     if (!ok || !wetAt(l.fx, l.fy, t) || hyp(l.fx - l.px, l.fy - l.py) < 0.012) continue;
@@ -893,26 +803,22 @@ function setCell(i, kind, pale, carve) {
   ov[2][i4] = ov[2][i4 + 1] = carve >= 0 ? carve : 0; ov[2][i4 + 2] = 0; ov[2][i4 + 3] = carve >= 0 ? 1 : 0;
   KIND[i] = kind; GLY[i] = carve >= 0 ? carve : pale >= 0 ? pale : 0;
 }
-// A cell back to the ground: the burrow's sand where it is, else nothing; and a leg over it, if one runs there.
+// A cell back to the ground: a sand mark where there is one (beach2m), as strong as it still is, else nothing; and a
+// leg over it, if one runs there.
 function baseCell(i) {
-  const b = BURX[i] - 1, bk = b >= 0 && BBK[b];
-  SV[0] = b >= 0 && BLV[b] > 0 ? BLV[b] * BR.v : 0; SV[1] = bk ? 1 : 0; SV[2] = 0;
-  setCell(i, 0, b >= 0 && BLV[b] > 0 && !bk ? BG[b] : -1, bk ? BG[b] : -1);
-  KIND[i] = 0; GLY[i] = 0;
-  ov[0][i * 4 + 2] = b >= 0 ? BSH[b] : 0;
-  // Else a sand mark (beach2m), as strong as it is still.
-  if (b < 0 && MKT[i] > NEVER && crab) {
+  SV[0] = 0; SV[1] = 0; SV[2] = 0; setCell(i, 0, -1, -1); KIND[i] = 0; GLY[i] = 0; ov[0][i * 4 + 2] = 0;
+  if (MKT[i] > NEVER && crab) {
     const a = markAlpha(i, crab.t);
-    if (a > 0.01 && MKI[i]) { SV[0] = 0; SV[1] = 0; SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
-    else if (a > 0.01) { SV[0] = MKL[i] * BR.v; SV[1] = 0; SV[2] = 0; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
+    if (a > 0.01 && MKI[i]) { SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
+    else if (a > 0.01) { SV[0] = MKL[i] * BR.v; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
   }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
 }
 function signature(C) {
   let k = 0;
   SIG[k++] = C.x + C.dx + C.lx; SIG[k++] = C.y + C.dy + C.ly; SIG[k++] = C.h * 0.05; SIG[k++] = C.bob * 0.01; SIG[k++] = C.rise * 0.01;
-  SIG[k++] = C.claw * 0.01; SIG[k++] = C.stand * 0.01; SIG[k++] = C.sink * 0.01; SIG[k++] = C.wet * 0.01; SIG[k++] = C.pick[0] * 0.01;
-  SIG[k++] = C.pick[1] * 0.01; SIG[k++] = BR.v * 0.01; SIG[k++] = C.load * 0.01; SIG[k++] = C.groom[0] * 0.01; SIG[k++] = C.groom[1] * 0.01;
+  SIG[k++] = C.claw * 0.01; SIG[k++] = C.stand * 0.01; SIG[k++] = C.dug * 0.01; SIG[k++] = C.wet * 0.01; SIG[k++] = C.pick[0] * 0.01;
+  SIG[k++] = C.pick[1] * 0.01; SIG[k++] = BR.v * 0.01; SIG[k++] = C.groom[0] * 0.01; SIG[k++] = C.groom[1] * 0.01;
   for (let n = 0; n < 8; n++) { const l = C.legs[n]; SIG[k++] = l.fx; SIG[k++] = l.fy; SIG[k++] = l.lift * 0.01; }
   let same = true; for (let j = 0; j < k; j++) if (Math.abs(SIG[j] - SNAP[j]) > 2e-5) { same = false; break; }
   return same;
@@ -973,7 +879,7 @@ function paint(C) {
     const c = Math.floor((q.cx - VX) / cw), r = Math.floor((q.cy - VY) / ch);
     if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
     const i = r * COLS + c, under = KIND[i] === 1 ? ov[0][i * 4] : 0.53 * 0.9 * BR.v * GEO.tone;
-    SV[0] = Math.max(under, 0.53 * 0.8 * BR.v * (C.sink > 0.97 ? 0.7 : 1)); SV[1] = 1; SV[2] = 0.99;
+    SV[0] = Math.max(under, 0.53 * 0.8 * BR.v); SV[1] = 1; SV[2] = 0.99;
     setCell(i, 4, -1, GI[q.up >= 0.5 ? '●' : '=']);
   }
   // The rows to upload.
@@ -1010,15 +916,9 @@ function paintBody(c0, c1, r0, r1, shadow) {
         const w = h[6];
         ACC[o] += w; ACC[o + 1] += h[0] * w; ACC[o + 2] += h[2] * w; ACC[o + 3] += fy * w;
         if (h[5] >= 0) { ACC[o + 4] += w; ACC[o + 5] = h[5]; }
-        if (PR[CELL[h[7]]].part === PART.load) ACC[o + 6] += w;
       }
       const hits = ACC[o]; if (!hits) continue;
       const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
-      if (ACC[o + 6] >= 0.5 * hits) {                 // the load: a clump of sand, dimmer than the shell, carved grainy
-        if (cov >= 0.45) { SV[0] = level * B; SV[1] = 1; SV[2] = 0; setCell(i, 1, -1, GI[hash3(c, r, 7) < 0.5 ? ':' : ';']); }
-        else if (cov >= 0.15) { SV[0] = level * 0.9 * B; SV[1] = 0; SV[2] = 0; setCell(i, 2, GI[cov > 0.3 ? ',' : '.'], -1); }
-        continue;
-      }
       HXY[0] = wx; HXY[1] = wy;
       const centre = !!hitAt(CELL, n - 1) && HIT[6] >= (was === 1 ? 0.25 : 0.5);
       // Also a tile: a cell the body covers almost wholly though its centre misses (a notch between two parts,
@@ -1071,45 +971,73 @@ function think(t, dt) {
     lastSense = senseQ.n; mind.sense(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.x, crab.y);
     wetMap(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.t);
   }
+  // How long since the water covered the sand under it (the food is in freshly wetted sand).
+  const c = Math.floor((crab.x - VX) / (CW / PT)), r = Math.floor((crab.y - VY) / (CHh / PT));
+  mind.wetAge = c >= 0 && r >= 0 && c < COLS && r < ROWS ? crab.t - MKW[r * COLS + c] : 999;
   mind.update(crab);
   crab.update(mind.cmd, mind);
 }
+// Its legs in the water (beach2m): the lower end of each, from the foot about 45 % of the way up to the knee, is a
+// post the water flows round in the sim (swash-test.html, legs()), moving with the foot; a foot in the air, or buried
+// (dug in), is none. Dug in, its eye stalks are the posts instead. The box round them keeps the sim's work to them.
+const LEG_POST = 0.009, PF = new Float64Array(16);   // post radius (m); each foot's place last frame
+function legPosts(dt) {
+  if (L.posts) { L.posts(S.hook, dt); return; }     // a test's own posts (crab-test.js, the obstacle test)
+  const A = S.hook.legA, B = S.hook.legB, X = S.hook.legBox, C = crab;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let n = 0; n < 8; n++) {
+    const o = n * 6, l = C.legs[n], fx = LEGJ[o + 4], fy = LEGJ[o + 5];
+    let ex = fx + 0.45 * (LEGJ[o + 2] - fx), ey = fy + 0.45 * (LEGJ[o + 3] - fy), on = (1 - l.lift) * (1 - C.dug);
+    let vx = clamp((fx - PF[n * 2]) / dt, -1, 1), vy = clamp((fy - PF[n * 2 + 1]) / dt, -1, 1);
+    PF[n * 2] = fx; PF[n * 2 + 1] = fy;
+    let px = fx, py = fy;
+    if (C.dug > 0.97 && n < 2) { const q = PR[11 + n]; px = ex = q.cx; py = ey = q.cy; on = 1; vx = vy = 0; }   // the stalks
+    A[n * 4] = px; A[n * 4 + 1] = py; A[n * 4 + 2] = ex; A[n * 4 + 3] = ey;
+    B[n * 4] = LEG_POST; B[n * 4 + 1] = on > 0.05 ? on : 0; B[n * 4 + 2] = vx; B[n * 4 + 3] = vy;
+    if (on > 0.05) { x0 = Math.min(x0, px, ex); x1 = Math.max(x1, px, ex); y0 = Math.min(y0, py, ey); y1 = Math.max(y1, py, ey); }
+  }
+  if (x1 < x0) { X[0] = X[1] = 1; X[2] = X[3] = 0; }
+  else { X[0] = x0 - 0.03; X[1] = y0 - 0.03; X[2] = x1 + 0.03; X[3] = y1 + 0.03; }
+}
+// A sand ball (beach2m): every few picks, a pellet of sifted sand left in front of it, its own glyph.
+function stampBall(C, t) {
+  const a = C.h + (grand() - 0.5) * 1.2, d = 0.55 * W + 0.06 * W * grand();
+  const c = Math.floor((C.x + Math.cos(a) * d - VX) / (CW / PT)), r = Math.floor((C.y + Math.sin(a) * d - VY) / (CHh / PT));
+  mark(c, r, '•', 0.3, 0.85, t, false); groundBox(c, c, r, r);
+}
 function onStep(t, dt) {
   L.think(t, dt);
-  // Sand: flicked out of the hole while it digs, flung with a load (the fan grows), settling back over minutes.
+  // The sand: digging in and heaving out, prints, sand balls.
   const cm = mind.cmd;
-  if (cm.spray) { const a = BUR.fan + (grand() - 0.5) * 0.6; throwSand(BUR.x + Math.cos(a) * BUR.r * 0.8, BUR.y + Math.sin(a) * BUR.r * 0.8, a, 3, 0.5); }
-  if (cm.fling) {
-    const l = PR[15], ax = l.cx - BUR.x, ay = l.cy - BUR.y;
-    throwSand(l.cx, l.cy, Math.atan2(ay, ax), 6, 0.6); crab.kick(); BUR.fresh = Math.min(1, BUR.fresh + 0.1);
-  }
-  BUR.fresh += (0.3 - BUR.fresh) * (1 - Math.exp(-dt / 150));
   digStep(crab, cm, crab.t); printStep(crab, crab.t);
+  if (cm.ball) stampBall(crab, crab.t);
   grainsStep(dt);
   senseQ.wx = crab.x - SENSE_N / 2 * SENSE_SX * S.DX; senseQ.wy = crab.y - SENSE_SEA;
-  const st = S.hook.stir, hid = Math.max(crab.sink, crab.dug) > 0.5;
+  const st = S.hook.stir, hid = crab.dug > 0.5;
   for (let k = 0; k < 8; k++) { const l = crab.legs[k]; st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = hid ? 0 : l.stir; }
   geometry(crab);
+  legPosts(dt);
 }
-function onDraw() { if (!crab) return; if (Math.abs(BUR.fresh - BUR.drawn) > 0.04) burrowRefresh(); marksFade(crab.t); L.paint(crab); grainsDraw(); }
-// The still frame: a resting pose (at the mouth if it is near home or in the burrow, else crouched where it is).
+function onDraw() { if (!crab) return; marksFade(crab.t); L.paint(crab); grainsDraw(); }
+// The still frame: a resting pose where it is (crouched; dug in it stays dug in; at home, off screen, it stays there).
 function settle() {
-  const home = mind.settle();
-  if (home) crab.place(BUR.x, BUR.my, UP); else crab.place(crab.x, crab.y, crab.h);
-  Object.assign(crab, { stand: 0.38, rise: 0, riseV: 0, claw: 0.06, clawV: 0, sink: 0, peek: 0, tumble: 0, dx: 0, dy: 0, lx: 0, ly: 0, lvx: 0, lvy: 0, bob: 0, pitch: 0, surge: 1, surgeA: 0, speed: 0, load: 0 });
+  const was = mind.settle();
+  crab.place(crab.x, crab.y, was === 'crouch' ? UP : crab.h);
+  Object.assign(crab, { stand: 0.38, rise: 0, riseV: 0, claw: 0.06, clawV: 0, tumble: 0, dx: 0, dy: 0, lx: 0, ly: 0, lvx: 0, lvy: 0, bob: 0, pitch: 0, surge: 1, surgeA: 0, speed: 0, dug: was === 'dug' ? 1 : 0 });
   crab.eyeUp.fill(1); crab.look.fill(0); crab.pick.fill(0); crab.pickV.fill(0); crab.groom.fill(0);
   for (let k = 0; k < NGR; k++) GR[k * 6 + 4] = GR[k * 6 + 5];
   for (let n = 0; n < 8; n++) { crab.restWorld(n); const l = crab.legs[n]; l.fx = PX; l.fy = PY; l.planted = true; l.lift = 0; }
   geometry(crab); S.render();
 }
 // The page's parts, so the test file (crab-test.js) can drive and time them.
-const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, BUR, PR, ORDER, LEGJ, JCC, SENSE_N,
+const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HOME, PR, ORDER, LEGJ, JCC, SENSE_N,
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
-  DUG, MBOX, markAlpha, get prints() { return PRINTS; }, wetAt, get MKT() { return MKT; }, get MKW() { return MKW; },
+  DUG, MBOX, markAlpha, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
-    crab = new Crab(x, y, h); mind = new CrabMind(SEED, BUR.x, BUR.y, BUR.my, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, VY + S.SCR.h / PT - 0.13], FPS, DT); geometry(crab); },
+    crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
+    geometry(crab); for (let n = 0; n < 8; n++) { PF[n * 2] = LEGJ[n * 6 + 4]; PF[n * 2 + 1] = LEGJ[n * 6 + 5]; } },
 };
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1134,19 +1062,18 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   G_DASH = GI['-']; G_OVER = GI['¯']; G_UNDER = GI['_']; G_PIPE = GI['|']; G_BACK = GI['\\']; G_SLASH = GI['/'];
   const N = COLS * ROWS;
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
-  LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N); BURX = new Int16Array(N);
+  LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
   S.hook.tint = [1.08, 1.02, 0.9];
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
     175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half
-  S.hook.stirK = [2.2, 150];
+  S.hook.stirK = [2.2, 150]; S.hook.legK = [6, 1500];
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array(SENSE_N * SENSE_N * 4), x0: 0, y0: 0, n: 0, wait: false };
-  burrowCells();
-  ov = S.hook.ov; for (let i = 0; i < N; i++) if (BURX[i]) baseCell(i);
-  S.hook.dirty[0] = 0; S.hook.dirty[1] = ROWS - 1;
-  // It starts resting at its burrow's mouth, facing the sea.
-  L.reset(BUR.x, BUR.my, UP);
+  ov = S.hook.ov;
+  HOME.edge = VY + S.SCR.h / PT; HOME.y = HOME.edge + 0.25;
+  // It starts hanging out on the strip, facing the sea.
+  L.reset(HOME.x, HOME.edge - 0.13, UP);
   S.hook.step = onStep; S.hook.draw = onDraw; S.hook.on = true;
   if (Q.get('test') === '1') { const s = document.createElement('script'); s.src = 'crab-test.js'; document.body.appendChild(s); }
   const stEl = document.getElementById('st');

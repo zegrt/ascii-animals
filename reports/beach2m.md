@@ -1,99 +1,133 @@
 # Report beach2m
 
-Status: stage 1 (stills) done, with concerns. Stopped for the director, as the brief says. Stage 2 not started.
-Board commit: 8661133 (brief)
-Work commit: the commit that adds this report on `beach-sketch` (parent a263c2a)
-Files changed: `Tools/beach-sketch/crab-body.html`, `crab-mind.js` (one field), `crab-test.js`,
-  `stills/crab-dug-in.png`, all under `Tools/beach-sketch/`, and this report.
-Observed before editing: a263c2a. `crab-body.html` opens at 2.8 m. The crab's only way down is the burrow, now just
-  below the frame: it sinks into a black hole there. Nothing marks the sand except the burrow's fan. Feet only light
-  the water (`HOOK.stir`).
+Status: stage 2 done with concerns. Every check in the brief passed. Two budgets are missed (allocation not zero,
+  the mind's size), and I could not watch the clips at full speed.
+Board commit: 59d124f (brief, stage 2 go)
+Work commit: the commit that adds this report on `beach-sketch` (parent f589fee)
+Files changed: all under `Tools/beach-sketch/`, plus this report:
+  - `crab-body.html`, `crab-mind.js`, `crab-test.js`, `swash-test.html`;
+  - `clips/crab2m-*` (7 clips and their logs; the two 2-minute logs).
+Observed before editing: f589fee, stage 1's still. The crab had a burrow just below the frame and sank into it. The
+  water pushed the crab, but its feet only lit the water.
 
-## What was built (stage 1)
+## Stage 1 (f589fee, unchanged)
+`stills/crab-dug-in.png`: dug in, the pit, prints. The hump and pit are kept as they were and are now judged in
+motion (`crab2m-dig.mp4`).
 
-- **Digging in where it stands:** a new `dug` amount on the body, driven by `cmd.dug`.
-  - Going down takes about 1.2 s. The body gets smaller and dimmer, the legs fold in, and a foot flicks out a grain or
-    two every few frames.
-  - Once it is down, only the eye stalks stay up, in full light at their usual place.
-  - The heave out takes about a third of a second and throws grains all round.
-  - Nothing in the mind drives it yet; that is stage 2. The stills use a puppet: `crabTest.puppet`, a script in place
-    of the mind's choices, for stills only.
-- **Sand marks:** everything the crab does to the sand, one cell each (glyph, level, strength, birth time).
-  - All marks are drawn in glyphs with no shadow, so no mark is ever black.
-  - Each fades out over 30 s; at 30 s it is gone (a hard limit).
-  - Water deeper than 2 mm running over a mark clears it.
-  - Cells are redone 4 times a second, only in the box round live marks, and at once where a mark is made.
-- **What the marks look like:**
-  - **Dug in:** a low hump over the body. Its edge toward the light (top left) is churned and lit (`: ;`); the far
-    edge is sparse and dim; the top is a little denser than plain sand. Sand is kicked out round it, more to the
-    sides.
-  - **The pit:** a shallow hollow with a loose, sparse floor. The wall facing the light (the far side, bottom right)
-    is lit and dense. The near wall is in shade, sparse but never empty. A heaped rim is lit on its outer face toward
-    the light, with a scatter beyond.
-  - **Prints:** a foot set down on wet sand leaves one dot (`· . ,`) in the glow's colour (the sparkles' colour at
-    half). It glints as the foot lands, settles to a faint glow within about 2 s, then fades with the rest. This is
-    the page's "sparkling prints that fade". The colour uses a free accent slot; the shader is unchanged.
-- **Knowing the sand is wet:** a per-cell time when the water last covered each cell, filled from the window the crab
-  already reads back (no new GPU read). Sand covered less than 90 s ago counts as wet, matching beach2l's 96 s to
-  read dry. A foot prints only there, and only once it has moved 1.2 cm from its last print.
+## What was built (stage 2)
 
-## The still: `stills/crab-dug-in.png`
+- **Feet in the flow (`swash-test.html`):** up to 8 posts, each the lower end of a leg (the foot to 45 % of the way
+  to the knee, radius 9 mm).
+  - In the velocity pass the water inside a post moves with the foot. Only a box round the legs is touched.
+  - In the dye pass, water running past a post stirs a little glow and flashes, drawn out downstream: a wake.
+  - Only legs with the foot on the ground count. Dug in, the eye stalks are the posts.
+- **Life for the frame (`crab-mind.js`, rewritten; page 4c):**
+  - Home is just off the bottom edge. It goes there now and then, and flees there when scared on the strip.
+  - With no hole: elsewhere it digs in where it is, eyes up, and heaves out.
+  - Feeding follows the waves. It goes down behind a drain and picks, and each pick on fresh wet sand is food. As a
+    run-up comes it steps back or flees uphill, or 3 times in 10 (when calm) digs in and braces. Then it goes back
+    to the feed. A thick run-up can tumble it.
+  - After a meal it is full and chills: it hangs out, grooms, strolls, sits dug in. Hunger comes back over 55 to
+    170 s, different each time.
+  - Every 3 to 5 picks it leaves a sand ball, with its own glyph `•`.
+  - The pointer is as before (the eyes follow, a freeze, home or dug in when it is near and fast).
+- **The test file (`crab-test.js`):**
+  - **Scenes:** dig, feed, tumble, chill, pointer.
+  - **The obstacle test:** `obstacleFind`, then `obstacle`.
+  - **Measures:**
+    - `postBench`: frame time with posts in the water;
+    - `markCheck`: brightness of marked cells and how old the oldest mark is;
+    - each run's log: time shares, meals, braces, sand balls, frames in water with the posts on.
+  - The burrow's scenes and stills are gone.
 
-Seed 7, 2.8 m camera, 1800 × 1169 pt at 2×, warm-up 136 s, one run. Three rows (dug in at 5.9 s; 1.5 s after the
-heave at 7.75 s; prints at 36.1 s). Each row has the full frame at true brightness, then a 560 × 320 pt crop at
-viewing size, at true brightness and lifted × 2.5.
+## Clips (`Tools/beach-sketch/clips/`, 1800 × 1170, 60 fps, true brightness, x264 crf 16, BT.709)
 
-- **Dug in:** on the strip, 15 cm above the bottom edge. Two eyes on stalks, a lit edge of churned sand along the top
-  and left, sparse sand on top.
-- **After the heave:** the pit reads as a ragged oval of sand glyphs; the crab is one and a half bodies along the strip.
-- **Prints:** a run-up reached the path at 26.9 s and drained by 30.6 s. The crab ran down, walked 40 cm across and
-  on past. 53 prints were made, and they read as a band of faint cool dots behind it, clearly apart from the warm dry
-  grain.
+| Clip | s | MB | What happens (from its log) |
+|---|---|---|---|
+| `crab2m-obstacle` | 16 | 10.6 | one foot (pink ring) dragged through a run-up's film, held in the backwash, dragged through the sea |
+| `crab2m-dig` | 14 | 7.9 | a startle, digs in at 1.5 s, sits, heaves out at 10.3 s, grooms |
+| `crab2m-feed` | 18 | 8.2 | down after a drain, picks; a run-up: freeze, dash up; back down, picks; the next one: dash up again |
+| `crab2m-tumble` | 10 | 7.0 | picking low, a 3 cm run-up at 0.47 m/s: spun and slid, flees up, rights itself |
+| `crab2m-chill` | 20 | 12.5 | the last pick, full; up onto the strip, rests, grooms, strolls, rests, grooms |
+| `crab2m-pointer` | 16 | 7.2 | a slow pass in front (eyes follow, no reaction); a rush to about 10 cm: freeze, flees home |
+| `crab2m-life-seed12-30s` | 30 | 18.7 | unscripted, 23 to 53 s of the seed-12 run: feeding through four run-ups, a far pointer pass |
+
+**Not watched at full speed:** I looked at crops of frames, not motion; the director will need to watch them.
 
 ## Checks run
 
-- **No black at the dig:** mean brightness per cell (0 to 255, true brightness), at the dig against plain strip sand
-  in the same rows (78 cells each):
+- **Moving-obstacle test (`crab2m-obstacle.log.json`):** seed 7, 16 s.
+  - **No leak:** at the post's centre, the flow relative to the foot is 0 at p50, 0.006 m/s at p95 and 0.019 m/s at
+    max, over 512 frames in water. Beside it the flow is 0.28 at p50 and 0.70 m/s at p95.
+  - **No blow-up:** no NaN. Peak speed is 0.745 m/s, the same with and without the foot. Total water differs from
+    the no-foot run by at most 0.06 %, checked every 0.5 s.
+  - **A wake:** lit cells trail downstream of the moving foot (seen in crops).
+- **Never still in water without flow round its legs:** in both 2-minute runs and every scene, every frame where it
+  stands still in water (not dug in) has its posts on. Seed 7: 23 of 23 frames; seed 12: 8 of 8. Frames in water
+  with 4 or more posts on: seed 7, 174 of 174; seed 12, 76 of 76.
+- **No black from digging:** `markCheck`, mean luma per cell at true brightness. Every cell with a live mark was
+  compared with plain dry sand on the same rows:
+  - dig scene, 45 s, every 0.5 s: marks at least 1.8, plain sand at least 1.8;
+  - seed 7, 120 s, every 2 s: marks at least 1.9, plain sand at least 1.8.
+- **Nothing dug stays past about 30 s:** the oldest live mark seen was 28 s, in both runs.
+- **`cellKinds(60)`** (seed 12): 1,241,556 cells, 0 other.
+- **The 2-minute runs** (`crab2m-life-seed7.log.json`, `crab2m-life-seed12.log.json`, pointer passes at 28 and 74 s):
 
-  | Frame | Dig: min / median / max | Plain sand: min / median / max |
+  | Seed | hang out | chill | feed | dug in | home | busy | reactions | in view | meals | braces | sand balls | startles/min |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | 7 | 3 % | 27 % | 37 % | 21 % | 0 % | 0 % | 12 % | 100 % | 1 | 2 | 5 | 7 |
+  | 12 | 22 % | 28 % | 18 % | 10 % | 14 % | 0 % | 7 % | 90 % | 1 | 0 | 4 | 3 |
+
+  Hanging out (hang out plus chill) is 30 % and 50 %. Drawn speed peaks at 0.65 m/s, as in beach2g (the body's
+  lean on top of the 0.55 m/s top speed).
+- **`swash-test.html` alone:** 600 frames at seed 7: 4 of 2,104,200 pixels differ by 1/255 from f589fee. This is the
+  new `•` in the glyph atlas. Without the glyph the new shaders were byte-identical; the last wake change after that
+  runs only inside the legs' box, which is empty here.
+
+## Target check and budgets (page section 8)
+
+Headless Chrome (WebGL over Metal) on this Mac; not the app.
+- **Frame time at 2560 × 1440,** GPU flushed each frame, 900 frames, 3 rounds alternated (median / p95, ms):
+  - the water alone: 2.6 / 3.2–3.3;
+  - beach2l: 2.7 / 3.4;
+  - now: 2.7–2.8 / 3.4–3.5.
+
+  The crab adds 0.1–0.2 ms to the water: **met** (budget 1 ms).
+- **8 feet in the water against none:** 2.7 / 3.4 both ways, so no measurable cost.
+- **The mind's CPU time,** 900 frames, seeds 7 and 12: mind 0.039–0.045 ms mean, plus read-back 0.096–0.117 ms per
+  sim frame, for 0.14–0.16 ms. **Met** (budget 0.2). beach2l: 0.040 and 0.095.
+- **Read-back:** 32 × 32, unchanged. **Met.**
+- **Allocation, missed (not zero):** V8 heap sampling, after 3,000 warm frames, 6,000 frames, seed 7, bytes a frame:
+
+  | | Page and painter | Mind |
   |---|---|---|
-  | Dug in | 4.0 / 4.8 / 61 | 4.0 / 4.0 / 4.4 |
-  | Pit | 4.0 / 4.6 / 9.2 | 4.0 / 4.0 / 4.4 |
+  | now | 1,280 | 310 |
+  | beach2l | 1,006 | 331 |
 
-  No cell at the dig is darker than plain sand.
-- **Nothing stays past about 30 s:** after the scene the marks were counted every 0.5 s. All were gone at 64.1 s, about
-  30 s after the last print (at about 34 s); none were left at 40 s after the prints shot.
-- **Repeatable:** a second run gave byte-identical frames (dug, pit, prints).
-- **The live page unscripted:** 90 s at seed 12, mind as before, rendered every other frame: no errors.
-  `cellKinds(10)`: 187,481 crab cells, 0 other. The test now counts marks as their own kind (19,564 mark cells), since
-  faded sand under the crab's box would otherwise count as other.
-- **Target:** headless Chrome (WebGL, Metal), not the app. I looked at the frames and crops, not motion.
-- **Not checked:** marks cleared by water (the code is in, but no frame shows it); frame time (that is stage 2's budget
-  pass; marks cost one box redraw 4 times a second).
+  The increase is the leg posts (88 B) and the body's update (about 200 B): V8 boxing doubles, as before. The water's
+  own code is about 2 KB.
+- **Size, missed:** the mind is 493 lines (430 without comment lines) against the weaver's ~400. The page is 1,084
+  lines and the test file 527. No leftover paths are left.
 
 ## Rulings
-
-- **Prints are drawn in the glow's colour, not as pale sand:** pale sand dents read as loose grain in the first try.
-  The page asks for sparkling prints. Cost if wrong: one line.
-- **Wetness comes from the crab's own water window,** so it only knows sand it has seen wet: the window is 40 cm wide
-  and reaches 68 cm seaward. For feeding after a drain that is the sand it walks on. Cost if wrong: stage 2 adds
-  wetness to the read-back.
-- **The burrow and the old mind are left as they are,** to be replaced in stage 2 (life for the frame).
+- **The crab doesn't sense its own wake:** flashes it reacts to are 16 to 25 cm away, fresh ones only, half the time,
+  6 s apart. Before this it startled at the sparkles behind its own feet. Cost if wrong: the 16 cm limit.
+- **A run-up counts once felt 3 frames running:** a jet at a draining edge set off a freeze. Cost: one counter.
+- **Scared on the strip** (within 25 cm of the bottom edge), it runs home; lower down it digs in.
+- **The new clips are named `crab2m-*`,** so beach2g's `crab-scene-*` clips are not overwritten.
 
 ## Concerns
-
-- **The dug-in hump is faint:** at true brightness it reads mostly as two eyes and a lit edge of sand. A denser, more
-  uniform hump read as a flat rectangle of glyphs, so I kept it light. Your call on how much hump.
-- **The unscripted page makes a lot of prints:** 588 in 90 s with today's mind, which forages on wet sand a lot. Stage
-  2's feeding rhythm will change this; I'll measure it there.
+- **The parting round its legs is hard to see at viewing size** in my crops: legs are one cell wide. The measured
+  flow is right; the director should judge it in motion.
+- **Run-ups reach the strip** more than beach2l's "wet under 5 %" suggests in seed 7 around 50 s. Some chill and dig
+  frames have water over the strip.
+- Reactions vary by seed: seed 7 startles 7 times a minute, seed 12 three.
 
 ## Suggestions
-
 None.
 
 ## Noticed
-
-- The scratch tools are not committed, as in beach2h to 2l: the save server, the headless driver, the crop, the
-  sheet and the brightness check.
+- Another session's server also listens on port 8765 over IPv6, so `localhost:8765` went to it. My two stray test
+  files there were removed. My scratch server ran on 127.0.0.1:8766. Scratch tools are not committed.
 
 Pushed and clean: yes (see the push line).

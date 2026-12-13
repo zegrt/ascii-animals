@@ -4,12 +4,14 @@
    Served over http beside the page, with a server that takes POST /frame (PNG frames), /enc (an x264 encode the
    frames are piped into) and /save (a file).
 
-     await crabTest.run({ secs: 120, enc: 'crab-life-seedA', log: 'crab-life-seedA', passes: crabTest.PASSES })
-     await crabTest.scene('late-wave')            (also tumble, cursor-rush, cursor-between, burrow-cycle, dig)
-     await crabTest.burrowStills('burrow')         (the burrow at viewing size: empty, the crab peeking, mid-dig)
-     crabTest.cellKinds(20), crabTest.legRuns(20), crabTest.measureCrab(60, 10), crabTest.clipMode()
+     await crabTest.run({ secs: 120, log: 'crab2m-life-seed7', passes: crabTest.PASSES() })   (?seed=7&warm=136)
+     await crabTest.run({ secs: 53, passes: crabTest.PASSES(), enc: 'crab2m-life-seed12-30s', encFrom: 23, encSecs: 30 })
+     await crabTest.scene('dig')        (also chill, pointer; feed and tumble: crabTest.findWater(name), then on a
+                                          fresh load crabTest.sceneAt(name, w))
+     crabTest.obstacleFind(), then on a fresh load await crabTest.obstacle(w, { enc: 'crab2m-obstacle' })
+     crabTest.postBench(8), crabTest.markCheck(120, 2), crabTest.cellKinds(60), crabTest.timing(900)
      crabTest.hangOut(855, 150)                    (beach2k: sitting still on the dry strip, facing the sea)
-     await crabTest.digStills('dug')              (beach2m: dug in, the heave and its pit, prints on wet sand; ?warm=136)
+     await crabTest.digStills('dug')              (beach2m stage 1: dug in, the pit, prints on wet sand)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -51,6 +53,8 @@ function arrow(ctx, x, y, s) {
 function composite() {
   const cv = S.canvas; comp.width = cv.width; comp.height = cv.height;
   const ctx = comp.getContext('2d'); ctx.drawImage(cv, 0, 0);
+  if (T.marker) { const k = cv.width / S.SCR.w, x = (T.marker[0] - S.VIEW.x) * S.PT_PER_M * k, y = (T.marker[1] - S.VIEW.y) * S.PT_PER_M * k;
+    ctx.beginPath(); ctx.arc(x, y, (L.LEG_POST * S.PT_PER_M + 7) * k, 0, 2 * Math.PI); ctx.strokeStyle = 'rgba(255,80,200,0.85)'; ctx.lineWidth = 1.5 * k; ctx.stroke(); }
   if (L.PTR.on) { const k = cv.width / S.SCR.w; arrow(ctx, (L.PTR.x - S.VIEW.x) * S.PT_PER_M * k, (L.PTR.y - S.VIEW.y) * S.PT_PER_M * k, k); }
   return comp;
 }
@@ -60,23 +64,32 @@ const save = (name, text) => fetch('/save?name=' + encodeURIComponent(name), { m
 // ─── A run: n seconds of life, optionally encoded, with a log ───────────────────────────────────────────────────
 // Logged: every state change with its time and place, startles and scares per minute, the drawn speed (p50, p99,
 // max over sim frames, and over the frames drawn at the page's fps), nerves.
-T.run = async function ({ secs, enc, log, passes, every = 1, from = null }) {
+// encFrom, encSecs: record only that part of the run (an excerpt of the same unscripted run).
+T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFrom = 0, encSecs = 1e9 }) {
   S.paused = true; L.PTR.scripted = true;
   const M = L.mind, C = L.crab, fps = L.FPS, n = Math.round(60 / fps), F = Math.round(secs * 60);
   const states = [], speeds = [], drawnFps = [], t0 = S.clipT;
   let px = C.x + C.dx + C.lx, py = C.y + C.dy + C.ly;
   M.onState = (st, t) => states.push([+(S.clipT - t0).toFixed(2), M.name, +M.x.toFixed(3), +M.y.toFixed(3), +M.nerve.toFixed(2)]);
-  const s0 = M.startles, c0 = M.scares, d0 = M.ducks, time = {}, flings = [];
+  const s0 = M.startles, c0 = M.scares, b0 = M.braces, m0 = M.meals, time = {}, cat = {}, hunger = [], balls = [], track = [];
+  let wetStill = 0, wetStillFlow = 0, inWater = 0, inWaterPosts = 0;
   if (enc) await fetch(`/enc?name=${enc}&fps=${60 / every}`, { method: 'POST' });
   for (let f = 0; f < F; f++) {
+    if (tick) tick(S.clipT - t0);
     cursorStep(S.clipT - t0, passes);
     S.stepFrame(); speeds.push(C.drawn);
     const nm = M.name; time[nm] = (time[nm] || 0) + 1 / 60;
-    if (M.cmd.fling) flings.push(+(S.clipT - t0).toFixed(2));
+    const k = CrabMind.category(M); cat[k] = (cat[k] || 0) + 1 / 60;
+    if (f % 60 === 0) hunger.push(+M.hunger.toFixed(2));
+    if (f % 15 === 0) track.push([+(S.clipT - t0).toFixed(2), +(C.x + C.dx + C.lx).toFixed(3), +(C.y + C.dy + C.ly).toFixed(3), +C.dug.toFixed(2)]);
+    if (M.cmd.ball) balls.push(+(S.clipT - t0).toFixed(2));
+    // Standing still in water (not dug in): the water must flow round its legs (posts on, in the box).
+    if (M.wet > 0.0008 && C.dug < 0.5) { inWater++; const B = S.hook.legB; let on = 0; for (let n = 0; n < 8; n++) if (B[n * 4 + 1] > 0.05) on++; if (on >= 4) inWaterPosts++; }
+    if (M.wet > 0.0008 && C.speed < 0.01 && C.dug < 0.5) { wetStill++; const B = S.hook.legB; let on = 0; for (let n = 0; n < 8; n++) if (B[n * 4 + 1] > 0.05) on++; if (on >= 4 && S.hook.legBox[2] > S.hook.legBox[0]) wetStillFlow++; }
     if ((f + 1) % n === 0) {
       const x = C.x + C.dx + C.lx, y = C.y + C.dy + C.ly; drawnFps.push(Math.hypot(x - px, y - py) * fps); px = x; py = y;
     }
-    if (enc && f % every === 0) { S.render(); await post(composite(), `enc=${enc}`); }
+    if (enc && f % every === 0 && f >= encFrom * 60 && f < (encFrom + encSecs) * 60) { S.render(); await post(composite(), `enc=${enc}`); }
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
@@ -84,14 +97,15 @@ T.run = async function ({ secs, enc, log, passes, every = 1, from = null }) {
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },
     cellsPerFrameMax: +(q(drawnFps, 1) / fps / (S.CELL_W / S.PT_PER_M)).toFixed(2),
-    // Time per state (s), and the shares the brief asks for: hanging out in view (rest), busy (feeding, digging,
-    // hauling, wandering, grooming, going home, stepping back), hidden or peeking, the rest (startles, freezes, flight,
-    // watching after a scare, threat, tumble); and ducks from water at the mouth.
+    // Time per state (s), and the shares the brief asks for (CrabMind.category): hang out (resting in view, not full),
+    // chill (resting, grooming or strolling while full), feed (feeding and its steps back from the water), dug in
+    // (sitting, hiding or braced), home (going home or away off screen), busy (strolls and grooming while hungry),
+    // reactions (startles, freezes, flight, threat, tumbles).
     timeIn: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, +v.toFixed(1)])),
-    share: (() => { const g = (...k) => +(k.reduce((a, n) => a + (time[n] || 0), 0) / secs).toFixed(3);
-      return { hangOut: g('rest'), busy: g('forage', 'dig', 'haul', 'fling', 'wander', 'groom', 'home', 'step back'),
-        hiddenOrPeek: g('hide', 'peek'), reactions: g('startle', 'freeze', 'flee', 'watch', 'threat', 'tumble') }; })(),
-    waterDucks: M.ducks - d0, flings };
+    share: Object.fromEntries(['hang out', 'chill', 'feed', 'dug in', 'home', 'busy', 'reaction'].map(k => [k, +((cat[k] || 0) / secs).toFixed(3)])),
+    inView: +(1 - (time['away'] || 0) / secs).toFixed(3),
+    meals: M.meals - m0, braces: M.braces - b0, sandBalls: balls.length, hungerEverySecond: hunger,
+    stillInWater: { frames: wetStill, withPosts: wetStillFlow }, inWater: { frames: inWater, withPosts: inWaterPosts }, track };
   if (log) await save(`clips/${log}.log.json`, JSON.stringify(out, null, 1));
   M.onState = null;
   return out;
@@ -102,7 +116,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, from = null }) {
 // and records a few seconds.
 function stepTo(t) { S.paused = true; while (S.clipT < t - 1e-6) S.stepFrame(); }
 function put(x, y, h, state, nerve) {
-  const M = L.mind; L.crab.place(x, y, h); M.x = x; M.y = y; M.set(state); M.nerve = nerve; M.moving = false;
+  const M = L.mind; L.crab.place(x, y, h); L.crab.dug = state === CrabMind.S.DUGIN ? 1 : 0; M.x = x; M.y = y; M.set(state); M.nerve = nerve; M.moving = false;
   M.refr.fill(-99); M.t = Math.max(M.t, 0);
 }
 // beach2k: the crab sitting still in its hang-out state, x pt from the screen's left and up pt from its bottom (the
@@ -122,38 +136,45 @@ function waterAt(x, y, t, depth = 0.002, vmin = 0.05) {
   return null;
 }
 T.waterAt = waterAt;
+// beach2m stage 2: the life for the new frame, each scene 10 to 20 s. Each puts the crab somewhere in a state and lets
+// its mind run (a scene's tick only starts a thing at a moment: the dig, the pointer); the rest is its own doing.
+const DUG = CrabMind.DUG, ST = CrabMind.S, UPH = -Math.PI / 2;
 T.SCENES = {
-  // A wave catching it late: picking low in the wet band when a run-up comes fast; it freezes, then dashes uphill.
-  'late-wave': { secs: 7, async setup() { return waterAt(2.3, 2.12, 20); },
-    go(w) { stepTo(w.t - 0.8); put(2.3, 2.12, -Math.PI / 2, 1, 0.1); L.mind.pickOn = 1; }, lead: 1.0 },
-  // A tumble: caught low down by a thick, fast run-up (3 cm deep at 0.5 m/s, several times its grip): spun
-  // round and slid down, then it rights itself and runs.
-  'tumble': { secs: 8, async setup() { return waterAt(2.9, 1.85, 40, 0.02, 0.4); },
-    go(w) { stepTo(w.t - 0.1); put(2.9, 1.85, -Math.PI / 2, 1, 0.3); L.mind.pickOn = 1; }, lead: 0.8 },
-  // The pointer rushing it: from 60 cm away at about 1 m/s to just short of it, then held there.
-  'cursor-rush': { secs: 14, go() { stepTo(30); put(2.35, 2.3, -Math.PI / 2, 1, 0.2);
-    const c = L.crab; T.cursorPath({ x0: c.x + 0.6, y0: c.y - 0.25, x1: c.x + 0.08, y1: c.y - 0.06, dur: 0.6, hold: 1.5 }); } },
-  // The pointer between it and its burrow, close: the threat stance facing it, then it backs off sideways.
-  'cursor-between': { secs: 12, go() { stepTo(30); put(2.3, 2.2, -Math.PI / 2, 1, 0.2);
-    const c = L.crab, bx = L.BUR.x, by = L.BUR.y; T.cursorPath({ x0: c.x + 0.5, y0: c.y + 0.3, x1: c.x + (bx - c.x) * 0.45, y1: c.y + (by - c.y) * 0.45, dur: 2.5, hold: 5 }); } },
-  // The full burrow cycle: something scares it while foraging: freeze, run home, watch from the mouth, go in,
-  // the eyes come up, watch, come out.
-  'burrow-cycle': { secs: 34, go() { stepTo(30); put(2.2, 2.22, -Math.PI / 2, 1, 0.3); L.mind.event(7, true); } },
-  // Digging (beach2g): resting at the mouth, it goes in to dig, comes out with a load under the body, flings it on
-  // the fan, and again, three loads.
-  'dig': { secs: 26, go() { stepTo(30); const B = L.BUR; put(B.x, B.my, -Math.PI / 2, 0, 0.1); L.mind.want[1] = 1; L.mind.last = 2; L.mind.more = 3; L.mind.dig(); } },
+  // Digging in and heaving out: hanging out on the strip, it digs in to sit a while (eyes up), then heaves out.
+  'dig': { secs: 14, go() { stepTo(20); put(2.35, L.HOME.edge - 0.14, UPH, ST.REST, 0.15); L.mind.timer = 99; },
+    tick(t) { const M = L.mind; if (t >= 1.5 && !this.done) { this.done = true; M.digIn(DUG.SIT); M.timer = 6; } } },
+  // Feeding through two waves: hungry, it waits on the strip for a drain, runs down to pick behind the water, and
+  // gets back (or digs in and braces) as each run-up comes. Set from the moment a run-up reaches its feeding spot.
+  'feed': { secs: 18, async setup() {
+      const w = waterAt(2.45, 2.25, 14, 0.003, 0.1); if (!w) return null;
+      while (S.probe(2.45, 2.25).h > 0.0005 || S.probe(2.45, 2.42).h > 0.0005) S.stepFrame();   // drained
+      return { t: S.clipT, came: w.t }; },
+    go(w) { stepTo(w.t); put(2.45, L.HOME.edge - 0.13, UPH, ST.REST, 0.1); const M = L.mind; M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.feedLeft = 60; M.timer = 0.6; M.reach = 2.3; } },
+  // Caught and tumbled: picking low down as a thick, fast run-up comes (2 cm deep at 0.4 m/s, several times its
+  // grip): spun round and slid down, then it rights itself and runs up.
+  'tumble': { secs: 10, async setup() { return waterAt(2.9, 1.95, 20, 0.02, 0.4); },
+    go(w) { stepTo(w.t - 0.25); put(2.9, 1.95, UPH, ST.FORAGE, 0.3); const M = L.mind; M.hunger = 1; M.food = 0; M.task = ST.FORAGE; M.pickOn = 1; M.timer = 30; } },
+  // Chilling after a feed: one pick short of full on the wet sand; it eats, goes up onto the strip and chills.
+  'chill': { secs: 20, at: 52, go() { stepTo(this.at); put(2.3, 2.38, UPH, ST.FORAGE, 0.1); const M = L.mind; M.hunger = 0.9; M.task = ST.FORAGE; M.timer = 30; },
+    tick(t) { if (t >= 1.2 && !this.done) { this.done = true; L.mind.fed(); } } },   // the last pick: full
+  // The pointer: hanging out, a slow pass across the beach in front of it (the eyes follow), then the pointer rushes
+  // in at about 1 m/s to just short of it and stays.
+  'pointer': { secs: 16, go() { stepTo(30); put(2.2, L.HOME.edge - 0.14, UPH, ST.REST, 0.2); L.mind.timer = 99; },
+    tick(t) { const c = L.crab;
+      if (t >= 0.5 && !this.a) { this.a = true; T.cursorPath({ x0: c.x - 0.7, y0: c.y - 0.45, x1: c.x + 0.7, y1: c.y - 0.4, dur: 6 }); }
+      if (t >= 8 && !this.b) { this.b = true; T.cursorPath({ x0: c.x + 0.6, y0: c.y - 0.3, x1: c.x + 0.09, y1: c.y - 0.06, dur: 0.6, hold: 6 }); } } },
 };
-T.scene = async function (name, enc = 'crab-scene-' + name) {
+T.scene = async function (name, enc = 'crab2m-' + name) {
   const sc = T.SCENES[name];
   let w = null;
   if (sc.setup) { w = await sc.setup(); if (!w) return { name, error: 'no water' }; await save(`look/${name}.json`, JSON.stringify(w)); return { name, needsReload: true, w }; }
   sc.go(w);
-  return T.run({ secs: sc.secs, enc, log: enc });
+  return T.run({ secs: sc.secs, enc, log: enc, tick: sc.tick ? t => sc.tick(t) : null });
 };
 // The water scenes need the water's time from one load and the clip from a fresh one (the sim only goes forward):
 // crabTest.findWater(name) then, after a reload, crabTest.sceneAt(name, w).
 T.findWater = async name => T.SCENES[name].setup();
-T.sceneAt = async (name, w, enc = 'crab-scene-' + name) => { T.SCENES[name].go(w); return T.run({ secs: T.SCENES[name].secs, enc, log: enc }); };
+T.sceneAt = async (name, w, enc = 'crab2m-' + name) => { const sc = T.SCENES[name]; sc.go(w); return T.run({ secs: sc.secs, enc, log: enc, tick: sc.tick ? t => sc.tick(t) : null }); };
 
 // ─── Looking: crops round the crab at times from now ────────────────────────────────────────────────────────────
 T.strip = async function (times, name, cols = 4, w = 470, h = 420) {
@@ -173,31 +194,11 @@ T.strip = async function (times, name, cols = 4, w = 470, h = 420) {
   return post(s, `dir=look&name=${name}.png`);
 };
 T.still = async name => { S.render(); return post(composite(), `dir=look&name=${name}.png`); };
-// The burrow at viewing size (a crop round it, as on screen): empty with the crab away, the crab peeking, mid-dig
-// (a load coming out, then the fling), each also in grey (made from these by the encoder's tools).
-T.burrowStills = async function (name = 'burrow', w = 520, h = 420) {
-  S.paused = true; const B = L.BUR, M = L.mind, k = S.canvas.width / S.SCR.w, cw = Math.round(w * k), chh = Math.round(h * k);
-  const crop = async (label) => {
-    S.render(); const cv = composite(), c = document.createElement('canvas'); c.width = cw; c.height = chh;
-    const x = Math.round((B.x - S.VIEW.x) * S.PT_PER_M * k - cw / 2), y = Math.round((B.y - 0.1 - S.VIEW.y) * S.PT_PER_M * k - chh / 2);
-    c.getContext('2d').drawImage(cv, x, y, cw, chh, 0, 0, cw, chh); return post(c, `dir=look&name=${name}-${label}.png`);
-  };
-  const go = (f) => { for (let i = 0; i < f; i++) S.stepFrame(); };
-  // Empty: the crab sent off along the band, well away.
-  put(B.x + 0.75, B.y - 0.05, -Math.PI / 2, 15, 0.1); M.goTo(B.x + 0.85, B.y - 0.05, 0.1, false); go(30); await crop('empty');
-  // Peeking: hidden a while, then the eyes up.
-  put(B.x, B.y, -Math.PI / 2, 8, 0.6); M.timer = 2; go(60 * 2.6); await crop('peek');
-  // Mid-dig: in the hole digging (sand flicked out), then out with the load, then the fling.
-  put(B.x, B.my, -Math.PI / 2, 0, 0.1); M.more = 2; M.dig(); go(60 * 1.6); await crop('dig-in');
-  let f = 0; while (M.state !== 13 && f++ < 600) go(1); go(50); await crop('dig-haul');
-  f = 0; while (M.state !== 14 && f++ < 600) go(1); go(6); await crop('dig-fling');
-};
-
 // ─── beach2m stage 1: the crab dug in, the pit it heaves out of, prints on wet sand (stills) ────────────────────
 // A puppet: the mind's choices replaced by a script, for stills only. fn(cmd, t) fills the command every frame.
 T.puppet = function (fn) {
   const M = L.mind, cmd = M.cmd;
-  M.update = function () { this.t += this.dt; cmd.freeze = 0; cmd.skid = 0; cmd.shuffle = -1; cmd.fling = 0; cmd.spray = 0; fn(cmd, this.t); };
+  M.update = function () { this.t += this.dt; cmd.freeze = 0; cmd.skid = 0; cmd.shuffle = -1; cmd.ball = 0; fn(cmd, this.t); };
 };
 const hold = (cmd, h) => { cmd.vx = cmd.vy = 0; cmd.heading = h; cmd.acc = 1.2; cmd.turnK = 55; cmd.stand = 0.42; cmd.eyes[0] = cmd.eyes[1] = 1; };
 const walkTo = (cmd, x, y, h, v) => {
@@ -250,6 +251,111 @@ function liveMarks() {
   for (let i = 0; i < MKT.length; i++) if (MKT[i] > -1e8) { const a = L.markAlpha(i, t); if (a > 0.01) { n++; top = Math.max(top, a); } }
   return { n, top: +top.toFixed(2) };
 }
+
+// ─── beach2m stage 2: the moving-obstacle test (one foot in the flow, no crab) ──────────────────────────────────
+// The crab sent home (off screen, nothing reaches it); one post of a foot's size (L.LEG_POST) scripted through the
+// water instead of its legs: dragged along through a run-up's film, held still in the backwash, then dragged through
+// the sea beyond the break. Drawn with a marker (a thin ring) so it can be seen in the clip.
+// First load: crabTest.obstacleFind() gives the time a run-up reaches the path; a fresh load: crabTest.obstacle(w).
+const OB = { y: 1.97, x0: 1.95, x1: 2.75, ySea: 1.36, on: true, x: 0, y1: 0 };
+T.obstacleFind = () => waterAt(2.25, OB.y, 12, 0.003, 0.1);
+function obstaclePath(t) {           // t: seconds from the clip's start → foot (x, y)
+  if (t < 7) return [OB.x0 + (OB.x1 - OB.x0) * smooth(0, 7, t) , OB.y];
+  if (t < 10) return [OB.x1, OB.y];
+  if (t < 11.5) return [OB.x1, OB.y + (OB.ySea - OB.y) * smooth(10, 11.5, t)];
+  return [OB.x1 - (t - 11.5) * 0.14, OB.ySea];
+}
+function hideCrab() {
+  const M = L.mind; L.crab.place(L.HOME.x, L.HOME.y, -Math.PI / 2); M.x = L.HOME.x; M.y = L.HOME.y; M.set(CrabMind.S.AWAY, 1e6); M.moving = false;
+}
+T.marker = null;   // [x, y] metres: a ring drawn into the frame
+T.obstacle = async function (w, { enc = null, foot = true, secs = 16, lead = 1.5, log = null, k = null } = {}) {
+  S.paused = true; hideCrab(); if (k) S.hook.legK = k;
+  stepTo(w.t - lead);
+  const t0 = S.clipT, r = L.LEG_POST, A = S.hook.legA, B = S.hook.legB, X = S.hook.legBox, DXg = 0.00625;
+  let px = null, py = null;
+  L.posts = (hook, dt) => {
+    const [x, y] = obstaclePath(S.clipT - t0);
+    const vx = px === null ? 0 : (x - px) / dt, vy = py === null ? 0 : (y - py) / dt; px = x; py = y;
+    A.fill(0); B.fill(0);
+    if (foot) { A[0] = A[2] = x; A[1] = y; A[3] = y; B[0] = r; B[1] = 1; B[2] = vx; B[3] = vy; X[0] = x - 0.03; X[1] = y - 0.03; X[2] = x + 0.03; X[3] = y + 0.03; }
+    else { X[0] = X[1] = 1; X[2] = X[3] = 0; }
+    T.marker = [x, y, vx, vy];
+  };
+  const F = Math.round(secs * 60), rel = [], amb = [], checks = [];
+  if (enc) await fetch(`/enc?name=${enc}&fps=60`, { method: 'POST' });
+  for (let f = 0; f < F; f++) {
+    S.stepFrame();
+    const [x, y, vx, vy] = T.marker, p = S.probe(x, y);
+    if (p.h > 0.002) {
+      // A leak: water going through the post. At its centre the flow should move with the foot; beside it (5 r off
+      // to the side of its motion, or seaward when still) the water's own flow, for scale.
+      rel.push(Math.hypot(p.u - vx, p.v - vy));
+      const q = S.probe(x, y - 5 * r); amb.push(Math.hypot(q.u - vx, q.v - vy));
+    }
+    if (f % 30 === 0) {
+      const st = S.stateAll(); let vol = 0, nan = 0, um = 0;
+      for (let i = 0; i < st.length; i += 4) { const h = st[i]; if (!Number.isFinite(h) || !Number.isFinite(st[i + 1]) || !Number.isFinite(st[i + 2])) { nan++; continue; } vol += h; um = Math.max(um, Math.abs(st[i + 1]), Math.abs(st[i + 2])); }
+      checks.push([+(S.clipT - t0).toFixed(2), +(vol * DXg * DXg * 1000).toFixed(4), nan, +um.toFixed(3)]);   // litres
+    }
+    if (enc) { S.render(); await post(composite(), `enc=${enc}`); }
+  }
+  if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
+  L.posts = null; T.marker = null;
+  const q = (a, p) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(4); };
+  const out = { foot, t0: +t0.toFixed(2), framesInWater: rel.length, relAtPost: { p50: q(rel, 0.5), p95: q(rel, 0.95), max: q(rel, 1) },
+    relBeside: { p50: q(amb, 0.5), p95: q(amb, 0.95) }, checks };
+  if (log) await save(`look/${log}.json`, JSON.stringify(out));
+  return out;
+};
+// Frame time (GPU flushed, as the swash test's bench) with n posts set in the swash zone, against none: the posts
+// spread over a crab's span (20 cm) where a run-up covers them.
+T.postBench = function (n = 8, frames = 600) {
+  hideCrab();
+  const A = S.hook.legA, B = S.hook.legB, X = S.hook.legBox, cx = 2.4, cy = 2.0;
+  L.posts = () => {
+    A.fill(0); B.fill(0);
+    for (let k = 0; k < n; k++) { const x = cx - 0.1 + 0.2 * (k % 4) / 3, y = cy - 0.05 + 0.1 * (k >> 2); A[k * 4] = x; A[k * 4 + 1] = y; A[k * 4 + 2] = x + 0.01; A[k * 4 + 3] = y - 0.02; B[k * 4] = L.LEG_POST; B[k * 4 + 1] = 1; }
+    if (n) { X[0] = cx - 0.13; X[1] = cy - 0.08; X[2] = cx + 0.13; X[3] = cy + 0.08; } else { X[0] = X[1] = 1; X[2] = X[3] = 0; }
+  };
+  const r = S.bench(frames); L.posts = null; return r;
+};
+
+// beach2m stage 2 checks on the marks over a run: every `every` s, the rendered brightness (mean luma per cell, 0 to
+// 255) of each cell with a live mark and not under the crab, against plain sand cells on the same rows (no mark, no
+// crab, no water); and the oldest live mark (s). tick: as T.run's (a scene's).
+T.markCheck = function (secs, every = 0.5, tick = null) {
+  S.paused = true;
+  const gl = S.canvas.getContext('webgl2'), w = S.canvas.width, h = S.canvas.height, px = new Uint8Array(w * h * 4), k = w / S.SCR.w, COLS = S.COLS;
+  const t0 = S.clipT, n = Math.round(every * 60), F = Math.round(secs * 60), C = L.crab;
+  const cellLuma = (c, r) => {
+    const x0 = Math.ceil(c * S.CELL_W * k), x1 = Math.floor((c + 1) * S.CELL_W * k), y0 = Math.ceil(r * S.CELL_H * k), y1 = Math.floor((r + 1) * S.CELL_H * k);
+    let sum = 0, m = 0;
+    for (let y = y0; y < y1; y++) { const row = (h - 1 - y) * w; for (let x = x0; x < x1; x++) { const o = (row + x) * 4; sum += 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2]; m++; } }
+    return sum / m;
+  };
+  let markMin = 1e9, plainMin = 1e9, samples = 0, markCells = 0, oldest = 0; const lowest = [];
+  for (let f = 0; f < F; f++) {
+    if (tick) tick(S.clipT - t0);
+    S.stepFrame();
+    if (f % n) continue;
+    S.render(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); samples++;
+    const MKT = L.MKT, rows = new Set();
+    for (let i = 0; i < MKT.length; i++) {
+      if (MKT[i] <= -1e8) continue; const a = L.markAlpha(i, C.t); if (a <= 0.01) continue;
+      oldest = Math.max(oldest, C.t - MKT[i]);
+      if (L.KIND[i]) continue;
+      const c = i % COLS, r = (i / COLS) | 0, v = cellLuma(c, r); markCells++; rows.add(r);
+      if (v < markMin) { markMin = v; lowest.push([+(S.clipT - t0).toFixed(1), c, r, +v.toFixed(1)]); }
+    }
+    for (const r of rows) for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c; if (L.KIND[i] || (MKT[i] > -1e8 && L.markAlpha(i, C.t) > 0.01)) continue;
+      const m = S.probe(S.VIEW.x + (c + 0.5) * S.CELL_W / S.PT_PER_M, S.VIEW.y + (r + 0.5) * S.CELL_H / S.PT_PER_M); if (m.h > 0.0005) continue;
+      plainMin = Math.min(plainMin, cellLuma(c, r));
+    }
+  }
+  return { secs, samples, markCells, markLumaMin: +markMin.toFixed(1), plainSandLumaMin: +plainMin.toFixed(1), oldestLiveMark: +oldest.toFixed(1), lowest: lowest.slice(-3) };
+};
 
 // ─── Measures ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Every crab cell of every frame is one of the sharp kinds (tile, bare glyph, leg, eye) or empty; the burrow's
@@ -390,7 +496,7 @@ T.hold = function (kind) {
   L.think = (t, dt) => {
     tt += dt;
     if (kind !== 'rest' && (tt > (kind === 'dash' ? 1.1 : 2.5))) { tt = 0; dir = -dir; }
-    M.state = kind === 'dash' ? 6 : kind === 'walk' ? 5 : 0; M.timer = 9; M.moving = kind !== 'rest';
+    M.state = kind === 'dash' ? ST.FLEE : kind === 'walk' ? ST.WANDER : ST.REST; M.timer = 9; M.moving = kind !== 'rest';
     M.gx = M.x + dir; M.gy = M.y; M.spd = kind === 'dash' ? 0.55 : 0.2; M.run = kind === 'dash';
     th(t, dt);
   };
@@ -400,7 +506,7 @@ T.hold = function (kind) {
 T.clipMode = function () {
   const C = L.crab, UP = -Math.PI / 2, DEG = Math.PI / 180;
   const cmd = { vx: 0, vy: 0, acc: 1.2, heading: UP, turnK: 55, stand: 0.45, threat: 0, carry: 0.06, freeze: 0, skid: 0,
-    eyes: new Float64Array([1, 1]), look: new Float64Array(2), pick: new Float64Array(2), sink: 0, peek: 0, shuffle: -1, tumble: 0 };
+    eyes: new Float64Array([1, 1]), look: new Float64Array(2), pick: new Float64Array(2), shuffle: -1, tumble: 0, groom: new Float64Array(2), dug: 0, dugFast: 0, ball: 0 };
   const dry = { wet: 0, fx: 0, fy: 0 };
   C.place(2.1, 2.3, UP); const t0 = S.clipT;
   const env = (a, b, x, r = 0.35) => smooth(a, a + r, x) * (1 - smooth(b - r, b, x));

@@ -237,6 +237,7 @@ uniform sampler2D VC;
 uniform float uDT, uT, uCF, uKLIN, uUMAX, uG; uniform vec2 uBack;   // the backwash's extra friction: × bottom friction, + drag (1/s)
 uniform vec4 uFinger;      // grid x, grid y, radius (m), strength 0..1
 uniform vec2 uFingerV;     // m/s
+uniform vec4 uLegA[8], uLegB[8], uLegBox;   // a hosted creature's legs: see legs()
 out vec4 o;
 float sampU(vec2 pos) { vec2 q = pos - vec2(0.5, 0.0); ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q);
   return mix(mix(st(i).g, st(i + ivec2(1, 0)).g, f.x), mix(st(i + ivec2(0, 1)).g, st(i + ivec2(1, 1)).g, f.x), f.y); }
@@ -253,7 +254,24 @@ vec2 fingerPush(vec2 pos) {
   float ahead = 0.35 + 0.65 * max(0.0, dot(out_, dir));
   return w * (0.9 * sp * ahead * out_ + 0.15 * uFingerV);
 }
-float face(float vel, float h0, float h1, float b0, float b1, float vAcross, float vy, vec2 vcf, vec2 pos, float push) {
+// A hosted creature's legs (crab-body.html, beach2m): the lower end of each leg standing in the water is a post the
+// water flows round. uLegA: the post's two ends (grid); uLegB: its radius (m), strength 0..1, velocity (m/s). Inside a
+// post the water moves with the leg (it can't pass through it), so a run-up piles against a leg and parts round it, the
+// drain leaves a wake behind it, and a moving leg carries its water along. Returns how much of a post is at this face
+// and the post's velocity along it. Only inside the box round the legs (uLegBox, grid; empty unless hosted).
+vec2 legs(vec2 pos, int comp) {
+  if (pos.x < uLegBox.x || pos.x > uLegBox.z || pos.y < uLegBox.y || pos.y > uLegBox.w) return vec2(0.0);
+  float chi = 0.0, vel = 0.0;
+  for (int k = 0; k < 8; k++) {
+    vec4 a = uLegA[k], b = uLegB[k];
+    if (b.y <= 0.0) continue;
+    vec2 ab = a.zw - a.xy; float t = clamp(dot(pos - a.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    float c = b.y * (1.0 - smoothstep(0.55 * b.x, b.x, length(pos - a.xy - ab * t) * DX));
+    if (c > chi) { chi = c; vel = comp == 0 ? b.z : b.w; }
+  }
+  return vec2(chi, vel);
+}
+float face(float vel, float h0, float h1, float b0, float b1, float vAcross, float vy, vec2 vcf, vec2 pos, float push, vec2 leg) {
   bool d0 = h0 < EPS, d1 = h1 < EPS;
   if ((d0 && d1) || (d0 && b0 > h1 + b1) || (d1 && b1 > h0 + b0)) return 0.0;
   vel -= uDT * uG * ((h1 + b1) - (h0 + b0)) / DX;
@@ -263,6 +281,7 @@ float face(float vel, float h0, float h1, float b0, float b1, float vAcross, flo
   float onFace = vy < 0.0 ? smoothstep(-0.03, 0.0, max(b0, b1)) : 0.0;   // going back down the beach face
   vel /= 1.0 + uDT * (uCF * mix(1.0, uBack.x, onFace) * sp + uKLIN) / max(hf, 0.0015) + uDT * uBack.y * onFace;
   vel = mix(vel, push, min(1.0, abs(push) * 4.0) * 0.25);
+  vel = mix(vel, leg.y, leg.x);                                          // a leg standing here: the water goes round
   return clamp(vel, -uUMAX, uUMAX);
 }
 void main() {
@@ -274,12 +293,12 @@ void main() {
   vec2 pu = vec2(p) + vec2(0.5, 0.0);
   float vf = 0.25 * (st(p + ivec2(0, -1)).b + s.b + st(p + ivec2(1, -1)).b + sR.b);
   float u = sampU(pu - uDT * vec2(s.g, vf) / DX);
-  u = face(u, s.r, sR.r, b, bR, vf, vf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(1, 0)), 0).xy), pu, fingerPush(pu).x);
+  u = face(u, s.r, sR.r, b, bR, vf, vf, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(1, 0)), 0).xy), pu, fingerPush(pu).x, legs(pu, 0));
   // v on the lower face
   vec2 pv = vec2(p) + vec2(0.0, 0.5);
   float uf = 0.25 * (st(p + ivec2(-1, 0)).g + s.g + st(p + ivec2(-1, 1)).g + sD.g);
   float v = sampV(pv - uDT * vec2(uf, s.b) / DX);
-  v = face(v, s.r, sD.r, b, bD, uf, v, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(0, 1)), 0).xy).yx, pv, fingerPush(pv).y);
+  v = face(v, s.r, sD.r, b, bD, uf, v, 0.5 * (vcC + texelFetch(VC, W(p + ivec2(0, 1)), 0).xy).yx, pv, fingerPush(pv).y, legs(pv, 1));
   if (p.y == 0) {                         // the inflow edge: waves in, whatever comes back goes out
     float d0 = max(-b, 0.02), x = (float(p.x) + 0.5) * DX;
     v = sqrt(uG / d0) * (2.0 * etaIn(x, uT) - (sD.r - d0));
@@ -502,6 +521,8 @@ uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rat
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
 uniform vec4 uStir[8];              // a hosted creature's feet: x, y (m), radius (m), strength 0..1 (all 0 unless hosted)
 uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
+uniform vec4 uLegA[8], uLegB[8], uLegBox;   // its legs in the water (as the velocity pass)
+uniform vec2 uLegK;                 // water running past a leg: glow per second and flashes per m² per s, per m/s
 out vec4 o;
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
 ` + BREAK_GLSL + `
@@ -582,6 +603,25 @@ void main() {
   }
   float wetHere = max(min(wet, 1.0), wp);
   if (stirred > 0.0) glow += uDT * uStirK.x * stirred * wetHere;   // (untouched when nothing stirs)
+  // Water running past a leg stirs the plankton: a little glow and flashes round it, most just behind it (downstream
+  // of the leg: the wake). Only inside the legs' box, only in water.
+  float legWake = 0.0;
+  vec2 pg = vec2(p) + 0.5;
+  if (wp > 0.0 && pg.x >= uLegBox.x - 8.0 && pg.x <= uLegBox.z + 8.0 && pg.y >= uLegBox.y - 8.0 && pg.y <= uLegBox.w + 8.0) {
+    for (int k = 0; k < 8; k++) {
+      vec4 a = uLegA[k], b = uLegB[k];
+      if (b.y <= 0.0) continue;
+      vec2 ab = a.zw - a.xy; float t = clamp(dot(pg - a.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+      vec2 off = (pg - a.xy - ab * t) * DX; float r = length(off);
+      vec2 rel = v - b.zw; float rs = length(rel);
+      // Drawn out downstream: behind the leg the distance counts a third, so the stirred water trails off behind it.
+      vec2 dir = rel / max(rs, 1e-6); float along = dot(off, dir), across = off.x * dir.y - off.y * dir.x;
+      float de = length(vec2(across, along > 0.0 ? along / 3.0 : along));
+      float ring = 1.0 - smoothstep(b.x, 4.0 * b.x, de), behind = 0.35 + 0.65 * smoothstep(-0.2, 0.6, along / max(r, 1e-6));
+      legWake = max(legWake, b.y * ring * behind * smoothstep(0.03, 0.4, rs));
+    }
+    glow += uDT * uLegK.x * legWake * wp;
+  }
   // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
   else {
@@ -589,6 +629,7 @@ void main() {
     float rate = uK.w * wp * max(0.0, stir - 0.12) * seaLit + uK2.x * min(wet, 1.0) * (1.0 - wp);
     rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
     if (stirred > 0.0) rate += uStirK.y * stirred * wetHere;
+    if (legWake > 0.0) rate += uLegK.y * legWake * wp;
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
       vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
       float fv = length(uFingerV), behind = fv > 0.05 ? smoothstep(0.0, 0.03, -dot(dd, uFingerV / fv)) : 0.0;
@@ -676,7 +717,8 @@ void main() {
 // The picture: tiles inset 1 pt with carved glyphs where the water glows as a body, light glyphs for lace and
 // sparkles, the ground by coverage (dry sand, wet sand, water).
 const RAMP = ':;t%SX8#@';
-const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=';   // the last nine are for a hosted creature (crab-body.html)
+const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•';   // the last ten are for a hosted creature (crab-body.html;
+                                                                // • a sand ball, beach2m)
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D C0, C1, A;
@@ -879,7 +921,9 @@ let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = 
 // A host page (crab-body.html) may put a creature on the beach: it fills HOOK.ov (three COLS × ROWS × 4 arrays, the
 // O0..O2 layouts in FS_DRAW) and HOOK.stir, and gets called once a sim frame (step) and before each picture (draw).
 // With no host nothing here changes the picture.
+// legA, legB, legBox (metres, as FS_VEL's legs() takes them in grid units), legK: see FS_VEL and FS_DYE2.
 const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(32), stirK: [0, 0], tint: [1, 1, 1], accent: new Float32Array(12),
+  legA: new Float32Array(32), legB: new Float32Array(32), legBox: new Float32Array([1, 1, 0, 0]), legK: [0, 0],
   ov: [0, 1, 2].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, -1] };
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
 function uploadOverlay() {
@@ -1045,6 +1089,12 @@ function run(prog, out, texs, set) {
   if (set) set(prog.u);
   gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+const LEGA = new Float32Array(32), LEGBOX = new Float32Array(4);
+function legUniforms(u) {                 // the host's legs (metres) → grid units
+  for (let k = 0; k < 32; k++) LEGA[k] = HOOK.legA[k] / DX;
+  for (let k = 0; k < 4; k++) LEGBOX[k] = HOOK.legBox[k] / DX;
+  gl.uniform4fv(u.uLegA, LEGA); gl.uniform4fv(u.uLegB, HOOK.legB); gl.uniform4fv(u.uLegBox, LEGBOX);
+}
 function fingerUniforms(u) {
   gl.uniform4f(u.uFinger, finger.x / DX, finger.y / DX, FINGER_R, finger.strength);
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
@@ -1067,7 +1117,7 @@ function stepFrame() {
     const t = simT + k * DT;
     run(P.vel, SB, { S: SA.t, B: BED.t, VC: VCT.t }, u => {
       gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN * WAVE); gl.uniform1f(u.uG, G_EFF); gl.uniform2f(u.uBack, BACK_DRAG, K.backDrag * Math.max(0, WAVE / DRAIN - 1));
-      gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
+      gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u); legUniforms(u);
     });
     run(P.h, SA, { S: SB.t, B: BED.t }, u => {
       gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF * WAVE);
@@ -1090,6 +1140,7 @@ function stepFrame() {
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
     gl.uniform4fv(u.uStir, HOOK.stir); gl.uniform2f(u.uStirK, HOOK.stirK[0], HOOK.stirK[1]);
+    legUniforms(u); gl.uniform2f(u.uLegK, HOOK.legK[0], HOOK.legK[1]);
     gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
   });
   [DA, DB] = [DB, DA];
@@ -1261,6 +1312,11 @@ function probe(xm, ym) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(i, j, 1, 1, gl.RGBA, gl.FLOAT, px);
   return { h: px[0], u: px[1], v: px[2] };
 }
+function stateAll() {        // the whole state (depth, u, v, …) as floats, for the obstacle test's checks
+  const px = new Float32Array(NX * NY * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, px);
+  return px;
+}
 function fieldRow(xm) {      // depth and v down a column (world x), every 2.5 cm
   const i = Math.floor(xm / DX), px = new Float32Array(NY * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, SA.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, px);
@@ -1312,7 +1368,7 @@ async function start() {
   render();
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
-    measure, jumpCauses, _cells: readCellTex, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, bedRow, bermLine, BERM, BERM_K, render, stepFrame, K, finger, fingerFeed, scriptAt,
+    measure, jumpCauses, _cells: readCellTex, stateAll, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, bedRow, bermLine, BERM, BERM_K, render, stepFrame, K, finger, fingerFeed, scriptAt,
     hook: HOOK, GLYPHS, DX, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
   };
