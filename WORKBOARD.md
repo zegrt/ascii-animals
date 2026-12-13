@@ -568,6 +568,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "looks good" (2026-12-13), to the stills and the manager's recommendation: both `suggestion`s
     (a brighter, wider flash at the break; the break threshold varying along the crest), then the full brief. Brief
     updated; sent to the builder (same thread, continuing).
+    Correction 2026-12-13 (the director: "i meant this looks better than todays"): not a go for the two
+    `suggestion`s or the rest; the manager read it wrong. Held; the builder told to stop and revert (steer).
+    Asked the director whether to build the two.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

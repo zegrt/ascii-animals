@@ -25,6 +25,8 @@ for comparison. Commit, push, `report in: beach2i, stills, beach-sketch @ <hash>
 tuning, no measurements until the director has seen the stills.
 
 ## After the stills (2026-12-13, the director: "looks good")
+**Held** (the director: "i meant this looks better than todays"): this section is not approved. Do not build it.
+
 The stills are approved. Go on with the rest of the brief, and add the two `suggestion`s from the stills report:
 - **The break is a flash.** A wider, brighter lit band at the moment of breaking, so the cells can follow it and the
   break reads as the brightest moment of the wave.
