@@ -589,6 +589,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     to 4.0. Concerns: breaks over the top third, not the top 10 to 15 % (the pieces; `K.brkVary` 2.2 would move them
     up); the builder could not watch the clips at full speed. Manager's check: frames at 6 a second through one wave
     show the swell, the peel and the flash moving in order. Shown to the director to play.
+    The director: "looks worse in m0otion", then, after a side-by-side and the differences in words: "no now after
+    comparing the changes lok good" (2026-12-13). The new water approved at 45 % (beach-sketch @ d15556d). Next: the
+    crab redesigned for this frame, plan in words to the director first.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
