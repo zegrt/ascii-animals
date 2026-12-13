@@ -653,6 +653,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     thread, fresh context). Stage 1: a still of the crab dug in, the churned pit and prints, then stop. Stage 2 after
     the director: the moving-obstacle test, feet in the flow, the life for the frame, two 2-minute runs and scenes,
     budgets.
+    Stage 1 built: beach-sketch @ f589fee (`reports/beach2m.md`, `stills/crab-dug-in.png`): digs in where it stands
+    in about 1.2 s, eyes up, heaves out in a third of a second; sand marks (hump, pit, prints) in glyphs, never black,
+    gone in 30 s, cleared by water; prints glow faintly on wet sand. Puppet-driven for the still. Concerns: the hump
+    is faint (a denser one read as a flat rectangle); the current mind makes many prints (588 in 90 s). Manager's
+    check: dug in reads mostly as two eyes on dark sand; the pit as a loose patch of dots, not clearly a hollow; the
+    prints read as a faint cool trail. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
