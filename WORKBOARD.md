@@ -620,6 +620,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Proposed: zoom the camera out a little (about 2.6 m wide) so all three fit, at the cost of everything about 23 %
     smaller on screen, the crab included; or the camera lower (still water line about 20 %), thin sea, a third of the
     breaks above the screen. Asked, recommended showing both in motion with the crab sitting on the dry sand.
+    The director: "ok but crab should stay the same sizer" (2026-12-13): in the zoom the crab keeps its size in
+    points, so it grows in the world (a shell of about 20 cm).
+  - beach2k, dry sand by the camera, the crab the same size on screen (`briefs/beach2k.md`): building (the same
+    builder thread, fresh context). 1: zoom out to about 2.5 to 2.8 m wide (a strip of about 20 cm wet under 5 %,
+    5 % or fewer breaks above the screen, sea at least a third); 2: camera 2 with the still water line at about 20 %.
+    The crab sitting on the dry strip in both. Clips and a side-by-side, wet share, frame time.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
