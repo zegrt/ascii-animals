@@ -683,6 +683,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     brace sinks in 1.0 s. Manager's check: at true brightness the claws are a little dimmer and a dark row opens
     between them and the shell; at rest and walking that row reads partly as a cut across the shell's front rather
     than as two separate claws. Shown to the director.
+    The director: "nope maybe just a diff shade" (2026-12-13), of the claws. The digging in stays.
+  - beach2o, the claws, just a different shade (`briefs/beach2o.md`): building (the same builder thread, fresh
+    context). beach2n's joint and legs' look undone; the claws in their own shade, three candidates behind `?claws=`,
+    a still, then stop for the director's pick.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
