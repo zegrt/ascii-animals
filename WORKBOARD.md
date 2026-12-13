@@ -675,6 +675,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - beach2n, claws apart from the body, digging in without a pop (`briefs/beach2n.md`): building (the same builder
     thread, fresh context). Claws break from the shell (a joint or gap, distinct tone or glyph), the spiders' way;
     digging in sinks over 1.5 to 2 s, sand covering cell by cell. A claws still, dig clips and a side-by-side.
+    Built: beach-sketch @ 3ef6432 (done with concerns, `reports/beach2n.md`, `stills/crab-claws.png`, clips
+    `crab2n-dig`, `-dig-side-by-side`, `-feed`): claw cells drawn the legs' way (dim tile, pale glyph), shell cells
+    touching a claw left open as the joint; digging in 1.7 s (brace 1.0 s), legs kicking, sand covering cell by cell
+    toward the eyes; the largest per-frame drop 101 -> 6 cells at 60 fps (14 at 15 fps). Mind, frame time and
+    allocation unchanged. Concerns: claws over bright water read near white; the joint can be ragged mid-turn; the
+    brace sinks in 1.0 s. Manager's check: at true brightness the claws are a little dimmer and a dark row opens
+    between them and the shell; at rest and walking that row reads partly as a cut across the shell's front rather
+    than as two separate claws. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
