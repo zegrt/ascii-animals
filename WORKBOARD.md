@@ -600,6 +600,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "we can change tyhe 45 a bit". Camera alone gives truly dry sand only past about 1 m of beach
     (the still water line near 25 %, half the breaks above the screen); recommended a berm with the camera at about
     40 %. Asked.
+    The director: "might kiik wierd", then "show in motion" (2026-12-13).
+  - beach2j, a bit of dry sand, two ways, in motion (`briefs/beach2j.md`): building (the same builder thread, fresh
+    context). A: a berm (`?berm=1`, crest about 0.55 m up the beach, ragged with cusps, only the biggest run-ups spill
+    over) with the camera at 40 %; B: the camera alone at 25 %. 30 s clips and a side-by-side, wet share per row,
+    dry band depths, breaks above the screen. No crab. Queued for the crab plan, the director: chill time after
+    feeding, hunger coming back slowly, never constant.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
