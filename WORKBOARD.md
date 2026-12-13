@@ -659,6 +659,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     is faint (a denser one read as a flat rectangle); the current mind makes many prints (588 in 90 s). Manager's
     check: dug in reads mostly as two eyes on dark sand; the pit as a loose patch of dots, not clearly a hollow; the
     prints read as a faint cool trail. Shown to the director.
+    The director: "in motion and showrter clips" (2026-12-13): stage 2 goes ahead; the hump and pit judged in motion;
+    clips 10 to 20 s each plus one 30 s excerpt, the 2-minute runs as logs only. Brief item 4 updated; sent.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

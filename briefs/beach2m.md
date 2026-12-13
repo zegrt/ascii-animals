@@ -29,9 +29,11 @@ Commit, push, `report in: beach2m, stills, beach-sketch @ <hash>`, and wait for 
    digs in to hide and heaves out, no burrow on screen; feeding follows the waves (down after a drain, back or dug in
    as a run-up comes, now and then caught and tumbled); chill time after a good feed, hunger back slowly, varying;
    hangs out about a third of the time; skittish but quiet; the pointer. Sand balls get their own glyph.
-4. **Show:** two 2-minute unscripted runs (seeds 7 and 12) at the new framing, true brightness, under 50 MB each,
-   plus short scenes: feeding through two waves, caught and tumbled, digging in and heaving out, chilling after a
-   feed, the pointer. A state log with time shares (hang out, chill, feed, dug in, home).
+4. **Show** (the director: "in motion and showrter clips", 2026-12-13): short clips, 10 to 20 s each, at the new
+   framing, true brightness: digging in and heaving out, feeding through two waves, caught and tumbled, chilling after
+   a feed, the pointer, and the moving-obstacle test. One 30 s unscripted excerpt. The two 2-minute unscripted runs
+   (seeds 7 and 12) are measured and logged (state log with time shares: hang out, chill, feed, dug in, home), not
+   delivered as clips.
 5. **Budgets (page section 8):** frame time median and p95 against beach2l, the mind's CPU time, allocation per
    frame. A budget only reachable by a visible cut is reported missed.
 
