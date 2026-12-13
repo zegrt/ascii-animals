@@ -646,6 +646,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     unchanged (state hash). No τ from 60 to 100 s gets the strip reading dry most of the time. Noticed: the crab's
     burrow now sits just below the frame, so it walks in from the bottom edge. Manager's check: the difference is
     subtle, in the bottom third only. Shown to the director with the crab plan.
+    The director: "oj also wher is the fuild sim crab intraction?" (2026-12-13): the sand as it is, the plan ok, and
+    the fluid both ways now, not later. Page section 4c added (the new frame, home off screen, dig in, feeding with
+    the waves, chill time, the fluid both ways in this build).
+  - beach2m, the crab for the new frame and the water both ways (`briefs/beach2m.md`): building (the same builder
+    thread, fresh context). Stage 1: a still of the crab dug in, the churned pit and prints, then stop. Stage 2 after
+    the director: the moving-obstacle test, feet in the flow, the life for the frame, two 2-minute runs and scenes,
+    budgets.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
