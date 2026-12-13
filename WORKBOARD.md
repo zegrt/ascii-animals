@@ -571,6 +571,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction 2026-12-13 (the director: "i meant this looks better than todays"): not a go for the two
     `suggestion`s or the rest; the manager read it wrong. Held; the builder told to stop and revert (steer).
     Asked the director whether to build the two.
+    The director: "ok to recooms tho" (2026-12-13): both `suggestion`s approved, a new still first, then the clips.
+    Brief updated; queued to the builder after its held report.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

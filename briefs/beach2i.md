@@ -25,14 +25,17 @@ for comparison. Commit, push, `report in: beach2i, stills, beach-sketch @ <hash>
 tuning, no measurements until the director has seen the stills.
 
 ## After the stills (2026-12-13, the director: "looks good")
-**Held** (the director: "i meant this looks better than todays"): this section is not approved. Do not build it.
+Held, then approved (the director: "ok to recooms tho", 2026-12-13): build both below, then **a new still first**:
+update `stills/break-first.png` (same three moments, same layout), commit, push,
+`report in: beach2i, stills, beach-sketch @ <hash>`, and wait. Clips, the sheet, the row count, the shore
+measurement and the frame time come after the director has seen it.
 
 The stills are approved. Go on with the rest of the brief, and add the two `suggestion`s from the stills report:
 - **The break is a flash.** A wider, brighter lit band at the moment of breaking, so the cells can follow it and the
   break reads as the brightest moment of the wave.
 - **Pieces at different distances.** The break threshold varies slowly along the crest, so stretches break at clearly
   different distances and moments, not one line within 0.3 s.
-Then the clips, the sheet, the break-row count, the shore measured properly (both seeds, 2 min) and the frame time,
+After the new still is seen: the clips, the sheet, the break-row count, the shore measured properly (both seeds, 2 min) and the frame time,
 as below. Update `stills/break-first.png` only if it helps; `stills/break-sheet.png` is the new one.
 
 ## Do
