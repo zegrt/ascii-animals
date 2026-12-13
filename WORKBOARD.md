@@ -581,6 +581,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the left stretches break late, close to the still water line. Shown to the director.
     The director: "go ahead with the clipsok" (2026-12-13): the rest of the brief as it is (clips, sheet, row count,
     shore measured at seeds 7 and 12, frame time). Sent to the builder.
+    Built: beach-sketch @ d15556d (done with concerns, `reports/beach2i.md`, clips `break-45.mp4`,
+    `break-45-before.mp4`, `break-40.mp4` (13 to 21 MB), `stills/break-sheet.png`): shore within 10 % at both seeds
+    (reach +2 %, highest +4 to 7 %, speed +3 to 6 %, drain -4 to -7 %, rhythm within 2 %; swell water 0.7 x the bore's);
+    breaks: 2 % above the screen, half by 26 to 29 % down, 90 % by about a third, none below the still water line; the
+    break the brightest light (2.1 to 3.5 against 1.2 to 1.9 on the swash); frame time median 2.0 to 2.2 ms, p95 3.8
+    to 4.0. Concerns: breaks over the top third, not the top 10 to 15 % (the pieces; `K.brkVary` 2.2 would move them
+    up); the builder could not watch the clips at full speed. Manager's check: frames at 6 a second through one wave
+    show the swell, the peel and the flash moving in order. Shown to the director to play.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
