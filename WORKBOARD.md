@@ -696,6 +696,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Built: beach-sketch @ 857d941 (done, `reports/beach2o.md`, `clips/crab2o-bone.mp4`, 15 s): bone the default,
     tan and cream behind `?claws=`. Shown to the director.
     The director: "cool" (2026-12-13). beach2m to 2o approved on the branch (beach-sketch @ 857d941).
+    The director: "omly one crab aand what is the bloat/size of this habitat rn" (2026-12-13): one crab only, the
+    second crab dropped. Sizes reported: runtime about 3,000 lines (water 1,384, crab body 1,142, mind 493) plus tests
+    611; old `beach.html` and `crab.html` (2,541 lines) superseded; 784 MB of clips and 27 MB of stills on the branch.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
