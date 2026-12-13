@@ -30,7 +30,7 @@
    round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: digging in is a
    sinking: the legs working and folding in while sand covers the body from the edges inward, cell by cell, over
    1.7 s, never a frame where the body vanishes. beach2o: the claws drawn as the shell is (beach2m's tiles, shape and
-   poses), only in their own shade (?claws=).
+   poses), only in their own shade: bone, the director's pick.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -48,8 +48,8 @@
    True size: a 15 cm shell at the 2 m camera (900 pt per metre), 21 cm at the 2.8 m camera it opens at (beach2l).
    Light from the top left.
    URL: ?seed (the waves and the crab), ?crab=1 brightness, ?screen, ?dpr, ?fps, ?freeze, ?warm as the swash test;
-   ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), 2 for the
-   beach2g framing, or 2.5 to 2.8 (beach2k): the crab the same size on screen (bigger in the world) at any of them;
+   ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
+   the beach2g framing: the crab the same size on screen (bigger in the world) at either;
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -64,10 +64,10 @@ const angleDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; 
 const FPS = [60, 30, 15].includes(+Q.get('fps')) ? +Q.get('fps') : 60;
 const DT = 1 / 60;                                  // the sim's fixed step: 60 a second, whatever the drawn rate
 const SEED = +(Q.get('seed') || 7);
-// beach2k: ?camera=2.5 to 2.8 hosts the crab on the swash test's zoomed-out camera. The crab keeps its size on screen,
-// so in the world it grows with the camera: a 15 cm shell at camera 2, 15 × camera / 2 cm wider out (21 cm at 2.8).
-// beach2l: without ?camera the page opens at 2.8 (the director's choice); any other value outside 2.5 to 2.8 is camera 2.
-const CAM_Q = parseFloat(Q.get('camera')), CAM = !Q.has('camera') ? 2.8 : CAM_Q >= 2.5 && CAM_Q <= 2.8 ? CAM_Q : 2;
+// The crab on the swash test's 2.8 m camera (beach2l, the director's choice: the page opens there) or its 2 m one
+// (?camera=2; any other value is camera 2 too). The crab keeps its size on screen, so in the world it grows with the
+// camera: a 15 cm shell at camera 2, 21 cm at 2.8.
+const CAM = !Q.has('camera') || parseFloat(Q.get('camera')) === 2.8 ? 2.8 : 2;
 
 // ─── The body (metres; x along the shore, y down the screen; u forward, v to the crab's right) ────────────────────
 const W = 0.15 * (CAM / 2);                         // shell width, the decided 15 cm (at camera 2)
@@ -827,20 +827,12 @@ const SX = 3, SY = 4, NS = SX * SY;
 // The claws in their own shade (beach2o): drawn exactly as the shell is, only their colour differs. A cell takes the
 // claw's tint by how much of it is claw (arm, palm, fingers) rather than shell, in 16ths, so a cell where the claw
 // meets the shell is between the two and a claw moving over the shell doesn't flick a cell from one colour to the
-// other. ?claws=0 draws beach2m's claws (the shell's tint); bone (the default, the director's pick), tan, cream the
-// three shades. Each is the tint the level is multiplied by (the shell's is 1.08, 1.02, 0.9).
-const CLAW_SHADES = {
-  '0': null,
-  tan: [1.14, 0.9, 0.66],       // warmer, deeper: a sandy tan, a little darker than the shell
-  cream: [1.4, 1.36, 1.24],     // paler: a ghost crab's pale claws, brighter than the shell
-  bone: [0.9, 0.91, 0.88],      // greyer: bone, the warmth taken out, a little darker
-};
-const CLAW_SHADE = { name: CLAW_SHADES.hasOwnProperty(Q.get('claws')) ? Q.get('claws') : 'bone' };
-CLAW_SHADE.tint = CLAW_SHADES[CLAW_SHADE.name];
+// other. The shade is bone (the director's pick): the tint the level is multiplied by, greyer than the shell's (1.08,
+// 1.02, 0.9), the warmth taken out, a little darker.
+const CLAW_TINT = [0.9, 0.91, 0.88];
 let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
 // Hysteresis: a cell keeps what it was until the body's cover is clearly past the threshold, so an edge the bob or
 // the sway moves back and forth over a threshold doesn't flip the cell every frame. Each cell is still one sharp thing.
-const HOLD = Q.get('hold') !== '0';
 // The pose the cells were last fully painted from: while it holds still (within 0.02 mm) only the eyes are redone.
 const SIG = new Float64Array(48), SNAP = new Float64Array(48);
 let ov = null, painted = 0, partial = 0;
@@ -970,9 +962,9 @@ function paintBody(c0, c1, r0, r1, shadow) {
         if (h[1] === PART.shell) ACC[o + 7] += w; else if (h[1] <= PART.finger) ACC[o + 6] += w;   // the shell; a claw (arm, palm, finger)
       }
       const hits = ACC[o]; if (!hits) continue;
-      const was = HOLD ? LAST[i] : 0, cov = hits / NS, level = ACC[o + 1] / hits;
+      const was = LAST[i], cov = hits / NS, level = ACC[o + 1] / hits;
       // How much of it is claw rather than shell (beach2o), in 16ths, as the ink's tens (swash-test.html, uOvTint2).
-      const cs = ACC[o + 6] + ACC[o + 7], tens = CLAW_SHADE.tint && ACC[o + 6] > 0 ? 10 * Math.round(16 * smooth(0.2, 0.8, ACC[o + 6] / cs)) : 0;
+      const cs = ACC[o + 6] + ACC[o + 7], tens = ACC[o + 6] > 0 ? 10 * Math.round(16 * smooth(0.2, 0.8, ACC[o + 6] / cs)) : 0;
       if (ACC[o + 6] + ACC[o + 7] >= 0.5 * hits && coverAt(i)) {   // sinking in: sand over it (not the stalks)
         const sh = ov[0][i4 + 2]; coverMark(i); LEGF[i] = 0; baseCell(i); ov[0][i4 + 2] = sh; continue;
       }
@@ -1090,7 +1082,7 @@ function settle() {
 const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HOME, PR, ORDER, LEGJ, JCC, SENSE_N,
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
-  DUG, MBOX, markAlpha, CLAW_SHADE, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
+  DUG, MBOX, markAlpha, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
@@ -1122,7 +1114,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
   S.hook.tint = [1.08, 1.02, 0.9];
-  if (CLAW_SHADE.tint) S.hook.tint2 = CLAW_SHADE.tint;
+  S.hook.tint2 = CLAW_TINT;
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
     175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half

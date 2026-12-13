@@ -15,7 +15,7 @@
      await crabTest.clawStills('claws')           (beach2n: at rest, alert, walking; ?dpr=2)
      crabTest.digDrop(4, 60, 'SIT')               (beach2n: the largest drop in drawn body cells while it digs in)
      crabTest.waterTimes(), then on a fresh load await crabTest.waterStills('w', times)
-                                                  (beach2o: the claw-still poses over lit water; ?claws=, ?dpr=2)
+                                                  (beach2o: the claw-still poses over lit water; ?dpr=2)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -440,8 +440,7 @@ T.markCheck = function (secs, every = 0.5, tick = null) {
 };
 
 // ─── Measures ───────────────────────────────────────────────────────────────────────────────────────────────────
-// Every crab cell of every frame is one of the sharp kinds (tile, bare glyph, leg, eye) or empty; the burrow's
-// sand counts as bare.
+// Every crab cell of every frame is one of the sharp kinds (tile, bare glyph, leg, eye), a sand mark, or empty.
 T.cellKinds = function (secs, fps = 60) {
   S.paused = true;
   const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, mark: 0, other: 0, ex: [] };
@@ -567,7 +566,7 @@ T.bench = function (frames, n = 1) {
   ts.sort((a, b) => a - b);
   return { median: +ts[ts.length >> 1].toFixed(2), p90: +ts[Math.floor(ts.length * 0.9)].toFixed(2), max: +ts[ts.length - 1].toFixed(2) };
 };
-// Hold the crab in one kind of motion for the measures: rest (at the mouth), walk (back and forth along the shore),
+// Hold the crab in one kind of motion for the measures: rest (where it is), walk (back and forth along the shore),
 // dash (back and forth at the top speed).
 T.hold = function (kind) {
   const M = L.mind;
