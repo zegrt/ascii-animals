@@ -615,6 +615,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     a little paler than wet (5 against 4 of 255), `suggestion`: paler or grainier dry sand. Manager's check: A shows a
     scalloped dry strip with faint grains at the bottom, B none; the berm's cost is a shorter, dimmer run-up. Shown to
     the director to play.
+    The director: "berm doresnt look good" (2026-12-13). Berm dropped; B fails on the numbers. The geometry at
+    camera 2 (1.3 m tall): sea and breaks need about 0.5 m, the swash about 1 m, dry sand 0.2 m, 1.7 m in all.
+    Proposed: zoom the camera out a little (about 2.6 m wide) so all three fit, at the cost of everything about 23 %
+    smaller on screen, the crab included; or the camera lower (still water line about 20 %), thin sea, a third of the
+    breaks above the screen. Asked, recommended showing both in motion with the crab sitting on the dry sand.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
