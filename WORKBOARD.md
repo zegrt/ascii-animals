@@ -704,6 +704,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     pages, the berm, unchosen claw looks and cameras, unused burrow code and fixed knobs removed; only approved clips
     and stills kept, the rest copied to an archive folder beside the repo (hash-checked) then deleted; no history
     rewrite (squash when it lands). Nothing visible changes (picture hashes against 857d941).
+    Built: beach-sketch @ 177d040 (done, `reports/beach2p.md`): code 6,316 -> 3,692 lines (old pages gone, berm,
+    unchosen claw shades and cameras, fixed knobs baked in; mind unchanged at 493); clips 75 -> 21 (784 -> 124 MB),
+    stills 56 -> 7; branch tip 811 -> 130 MB; 103 files archived beside the repo, SHA-256 checked (manager saw the
+    folder, 650 MB). Pictures, sim state, scenes and cellKinds identical to 857d941; frame time unchanged. Noticed:
+    the tumble scene's setup finds no run-up on 857d941 either, so `crab2m-tumble.mp4` can't be remade from today's
+    code. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
