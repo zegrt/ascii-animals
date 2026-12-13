@@ -579,6 +579,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     25 cm behind it, then fades; the backwash no longer lights a standing patch. Shore not yet re-measured.
     Manager's check: the break is now clearly the brightest light and reads in pieces; the bore after it is dimmer;
     the left stretches break late, close to the still water line. Shown to the director.
+    The director: "go ahead with the clipsok" (2026-12-13): the rest of the brief as it is (clips, sheet, row count,
+    shore measured at seeds 7 and 12, frame time). Sent to the builder.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
