@@ -550,6 +550,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     top half is a near-black quiet band (no foam, glow 0.03): the sim's waves enter as already-broken bores and only
     light up near the shore, so more sea shows more dark water, not breaking surf. No dry sand anywhere, so the crab
     lives in the swash and comes and goes through the bottom edge or digs in. Shown to the director.
+    The director: "bring the breaking waves in, lik 45%" (2026-12-13): still water line at about 45 % from the top.
+  - beach2i, the waves break in view (`briefs/beach2i.md`): building (the same builder thread, fresh context). Waves
+    enter as smooth unbroken swells and break where the height reaches about 0.8 of the depth, the crest lighting up
+    in pieces, the break the brightest light; the shore (run-up, speed, drain, rhythm) held within about 10 % of
+    today's. The sim already covers the view (the top at 45 % is 1.0 m inside the inflow edge). At 45 % the lower
+    stretches break in the top 10 to 15 %, the taller just above the edge; a 40 % clip shows the alternative.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
