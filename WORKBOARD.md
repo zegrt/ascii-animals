@@ -670,6 +670,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     parting round one-cell legs is hard to see; run-ups reach the strip at times; clips unwatched at full speed.
     Manager's check (frames once a second): dug in a wave washes over the eyes and it heaves out after; feeding
     follows the drain and dashes back from run-ups. Shown to the director.
+    The director: "its claws and bosddy need more distinction also its coming out of burrow is fine but it pops ehen
+    it goes it" (2026-12-13).
+  - beach2n, claws apart from the body, digging in without a pop (`briefs/beach2n.md`): building (the same builder
+    thread, fresh context). Claws break from the shell (a joint or gap, distinct tone or glyph), the spiders' way;
+    digging in sinks over 1.5 to 2 s, sand covering cell by cell. A claws still, dig clips and a side-by-side.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
