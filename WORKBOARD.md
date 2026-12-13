@@ -693,6 +693,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     as claws clearly on sand and over water; cream reads on sand, near white over water; bone barely shows. Shown to
     the director to pick.
     The director: "bone" (2026-12-13). Bone the default; a 15 s clip in motion. Brief appended; sent.
+    Built: beach-sketch @ 857d941 (done, `reports/beach2o.md`, `clips/crab2o-bone.mp4`, 15 s): bone the default,
+    tan and cream behind `?claws=`. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
