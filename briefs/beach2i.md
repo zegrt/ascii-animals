@@ -24,6 +24,15 @@ rolling in), at true brightness, with the same three lifted x 2.5 beside them, a
 for comparison. Commit, push, `report in: beach2i, stills, beach-sketch @ <hash>`, and wait. No clips, no shore
 tuning, no measurements until the director has seen the stills.
 
+## After the stills (2026-12-13, the director: "looks good")
+The stills are approved. Go on with the rest of the brief, and add the two `suggestion`s from the stills report:
+- **The break is a flash.** A wider, brighter lit band at the moment of breaking, so the cells can follow it and the
+  break reads as the brightest moment of the wave.
+- **Pieces at different distances.** The break threshold varies slowly along the crest, so stretches break at clearly
+  different distances and moments, not one line within 0.3 s.
+Then the clips, the sheet, the break-row count, the shore measured properly (both seeds, 2 min) and the frame time,
+as below. Update `stills/break-first.png` only if it helps; `stills/break-sheet.png` is the new one.
+
 ## Do
 1. **Waves come in unbroken.** At the inflow edge, a smooth swell instead of a steep front, with the same heights,
    skew, crest variation and intervals. No foam or glow at the inflow edge. Tune the swell's shape so the front

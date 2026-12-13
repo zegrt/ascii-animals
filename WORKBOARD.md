@@ -565,6 +565,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     measurement). Builder's concerns: the break is not yet brighter than the bore; pieces come from the peel and
     clumps more than from breaking at different distances (two `suggestion`s, unbuilt). Manager's check: the top of
     the screen now has life where today's is dark; the break reads; it is dim at true brightness. Shown to the director.
+    The director: "looks good" (2026-12-13), to the stills and the manager's recommendation: both `suggestion`s
+    (a brighter, wider flash at the break; the break threshold varying along the crest), then the full brief. Brief
+    updated; sent to the builder (same thread, continuing).
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
