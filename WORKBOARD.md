@@ -592,6 +592,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "looks worse in m0otion", then, after a side-by-side and the differences in words: "no now after
     comparing the changes lok good" (2026-12-13). The new water approved at 45 % (beach-sketch @ d15556d). Next: the
     crab redesigned for this frame, plan in words to the director first.
+    Plan proposed (no hole, digs in, bottom edge, lives with the waves). The director: "wait i do need a bit of dry
+    sand.... also i dont weantr the crab to always be hungry, like it can have shill time before being hungry again,
+    ofc not constant" (2026-12-13). Conflict raised: at 45 % with the approved waves the run-up wets the whole beach
+    on screen (wet share falls about 1 % a cm, near 0 only past about 1 m; the screen shows 0.71 m), so dry sand needs
+    a berm, less sea or smaller waves. Asked the director; recommended a berm.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
