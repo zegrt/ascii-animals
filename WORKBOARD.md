@@ -661,6 +661,15 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     prints read as a faint cool trail. Shown to the director.
     The director: "in motion and showrter clips" (2026-12-13): stage 2 goes ahead; the hump and pit judged in motion;
     clips 10 to 20 s each plus one 30 s excerpt, the 2-minute runs as logs only. Brief item 4 updated; sent.
+    Stage 2 built: beach-sketch @ 3453c7e (done with concerns, `reports/beach2m.md`, clips `crab2m-obstacle`, `-dig`,
+    `-feed`, `-tumble`, `-chill`, `-pointer` (10 to 20 s), `-life-seed12-30s`): up to 8 leg posts in the flow (no
+    leak, no blow-up, a lit wake), mind rewritten for page 4c (home off the bottom edge, dig in, feeding with the
+    waves, braces, tumble, chill 55 to 170 s, sand ball `•`). Runs: hanging out plus chill 30 / 50 %, feed 37 / 18 %,
+    dug in 21 / 10 %, home 0 / 14 %, startles 7 / 3 a minute. Budgets: frame +0.1 to 0.2 ms, mind and read-back
+    0.14 to 0.16 ms met; allocation 1.6 KB a frame and the mind's 493 lines (weaver about 400) missed. Concerns: the
+    parting round one-cell legs is hard to see; run-ups reach the strip at times; clips unwatched at full speed.
+    Manager's check (frames once a second): dug in a wave washes over the eyes and it heaves out after; feeding
+    follows the drain and dashes back from run-ups. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
