@@ -170,6 +170,28 @@ function swellOf(T) {
   const Td = 0.5 * (lo + hi);
   return { Td, scale: old.peak / pulse(T, true, Td).peak };
 }
+// ?berm=1 (beach2j, off by default): a berm, so the top of the beach stays dry. The bed only: the beach face steepens
+// over the last uBermA.z m below a crest about uBermA.x m up the beach from the still water line, so most run-ups
+// stop on it; behind the crest the berm's top is nearly flat, sloping slightly back down, and only the biggest run-ups
+// spill over and soak in. The crest wanders slowly along the shore by a few cm and is scalloped into beach cusps
+// (rounded bays, pointed horns), so the line where the water stops is ragged and never a straight wall. Nothing draws
+// it: the water stopping and the wet and dry sand show where it is.
+const BERM = Q.get('berm') === '1';
+const BERM_K = {
+  crest: qNum('crest', 0.535, 0.3, 1.2),  // where the face meets the top (m up the beach from the still water line); the
+                                         // crest's highest point lands about 0.56 m up, on average (measured)
+  wander: 0.025,                         // its slow wander along the shore (m, either way)
+  face: 0.3,                             // the steepening face below the crest (m)
+  faceSlope: qNum('bermface', 0.42, 0.1, 0.6),   // tan β at the top of the face, just under the crest: about one run-up in
+                                                 // ten spills over (measured, seeds 7 and 12)
+  back: qNum('bermback', 0.015, 0, 0.05),   // the top slopes back down, tan β
+  round: 0.012,                          // the crest's rounding (m of height)
+  cuspL: 0.5,                            // beach cusp spacing (m; ten round the 5 m shore)
+  cuspA: 0.035,                          // how far the bays reach behind the horns (m)
+  height: 0.08,                          // the crest's height wanders by this share
+  soak: qNum('soak', 16, 1, 30),         // behind the crest the sand is dry and drinks a spill this many times faster than
+                                         // the wet beach face (K.KINF, so about 8 mm/s): a spill soaks in within a few cm
+};
 // The incoming waves, the same function on the GPU and here.
 const WAVES_GLSL = `
 uniform vec4 uWA[4];   // t0 (s), height (m), decay (s), skew (s: how much later one side arrives, signed)
@@ -273,7 +295,7 @@ void main() {
   float FR = s.g * (s.g > 0.0 ? h : r.r), FL = l.g * (l.g > 0.0 ? l.r : h);
   float GD = s.b * (s.b > 0.0 ? h : d.r), GU = u.b * (u.b > 0.0 ? u.r : h);
   h -= uDT / DX * (FR - FL + GD - GU);
-  h -= uDT * uKINF * smoothstep(0.0, 0.004, bed(p));
+  h -= uDT * uKINF * smoothstep(0.0, 0.004, bed(p))${BERM ? ' * (1.0 + ' + (BERM_K.soak - 1).toFixed(3) + ' * texelFetch(B, W(p), 0).g)' : ''};
   o = vec4(max(h, 0.0), s.g, s.b, 0.0);
 }`;
 
@@ -297,7 +319,30 @@ void main() {
 // Once a frame: the bed. The fixed beach plus shallow runnels down the face (a couple of mm) that drift along the
 // shore and slowly change, so the edge of a sheet running up the sand runs ahead where the sand is lower and lags
 // where it is higher.
-const FS_BED = HEAD + `
+const BERM_GLSL = !BERM ? '' : `
+uniform vec4 uBermA;   // crest (m up the beach), wander (m), face length (m), face tan β
+uniform vec4 uBermB;   // back tan β, rounding (m), cusp amplitude (m), height wander (share)
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float bermTop;          // set by bermDelta: 1 on the berm's top, from the crest back (dry sand), 0 on the face
+float bermDelta(vec2 xy, float t) {
+  float s = xy.y - ${Y_SHORE.toFixed(3)}, x = xy.x;
+  bermTop = 0.0;
+  if (s < uBermA.x - uBermA.z - 0.12) return 0.0;
+  // the crest's line: a slow wander (two scales, changing over tens of seconds) and the cusps (spaced a little unevenly,
+  // their depth changing slowly); |sin| gives rounded bays and pointed horns
+  float w = (vnoise(vec2(x / 0.5, t / 23.0), 10) - 0.5) + 0.6 * (vnoise(vec2(x / 0.25, t / 13.0 + 17.0), 20) - 0.5);
+  float xc = x + 0.12 * (vnoise(vec2(x / 1.25, t / 47.0 + 5.0), 4) - 0.5);
+  float ca = uBermB.z * (0.6 + 0.8 * vnoise(vec2(x / 0.625, t / 31.0 + 9.0), 8));
+  float c = uBermA.x + 2.0 * uBermA.y * w + ca * (abs(sin(3.1415927 * xc / ${BERM_K.cuspL.toFixed(3)})) - 0.64);
+  float hk = 1.0 + uBermB.w * 2.0 * (vnoise(vec2(x / 0.5, t / 29.0 + 3.0), 10) - 0.5);
+  float L = uBermA.z, u = max(0.0, s - (c - L)), extra = hk * (uBermA.w - ${SLOPE.toFixed(3)}) / (2.0 * L);
+  float zFace = ${SLOPE.toFixed(3)} * s + extra * u * u;
+  float zTop = ${SLOPE.toFixed(3)} * c + extra * L * L - uBermB.x * (s - c);
+  bermTop = smoothstep(c, c + 0.03, s);
+  return smin(zFace, zTop, uBermB.y) - ${SLOPE.toFixed(3)} * s;
+}
+`;
+const FS_BED = HEAD + BERM_GLSL + `
 uniform sampler2D B0; uniform float uT, uRag;
 out vec4 o;
 void main() {
@@ -308,7 +353,7 @@ void main() {
           + 0.35 * sin(37.0 * X - 1.2 * sin(5.5 * y - 0.35 * t) - 0.45 * t + 1.7)
           + 0.25 * sin(53.0 * X + 0.9 * sin(7.0 * y + 0.55 * t) + 0.8 * t + 4.1);
   float face = smoothstep(${(Y_SHORE - 0.15).toFixed(3)}, ${(Y_SHORE + 0.15).toFixed(3)}, y);
-  o = vec4(texelFetch(B0, p, 0).r + uRag * face * r, 0.0, 0.0, 0.0);
+${BERM ? '  float bd = bermDelta(xy, t);\n' : ''}  o = vec4(texelFetch(B0, p, 0).r + uRag * face * r${BERM ? ' + bd, bermTop' : ', 0.0'}, 0.0, 0.0);
 }`;
 
 // Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
@@ -996,13 +1041,17 @@ function fingerUniforms(u) {
   gl.uniform4f(u.uFinger, finger.x / DX, finger.y / DX, FINGER_R, finger.strength);
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
 }
+function bermUniforms(u) {
+  gl.uniform4f(u.uBermA, BERM_K.crest, BERM_K.wander, BERM_K.face, BERM_K.faceSlope);
+  gl.uniform4f(u.uBermB, BERM_K.back, BERM_K.round, BERM_K.cuspA, BERM_K.height);
+}
 function stepFrame() {
   sensePick();
   if (HOOK.step) HOOK.step(simT - clipT0, DT_FRAME);
   scheduleWaves(simT); packWaves();
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
-  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
+  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); if (BERM) bermUniforms(u); });
   // Once a frame: curl, confinement.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
   run(P.vc, VCT, { S: SA.t, B: BED.t, C: CURL.t }, u => gl.uniform1f(u.uVC, K.VC));
@@ -1211,6 +1260,29 @@ function fieldRow(xm) {      // depth and v down a column (world x), every 2.5 c
   return out;
 }
 
+function bedRow(xm) {        // the bed's elevation (m) down a column (world x), every texel (the berm's crest: its highest point)
+  const i = Math.floor(xm / DX), px = new Float32Array(NY * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, BED.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, px);
+  return Array.from({ length: NY }, (_, j) => px[j * 4]);
+}
+
+// The berm's crest line now (m up the beach from the still water line) at each world x given: the highest point of the
+// berm's own profile (the bed pass run on a flat zero bed with no runnels, plus the plain slope), so the sand's
+// roughness doesn't move it.
+let bermScratch = null;
+function bermLine(xs) {
+  if (!BERM) return null;
+  if (!bermScratch) bermScratch = { zero: tex(NX, NY, gl.R32F, gl.RED, gl.FLOAT, new Float32Array(NX * NY)), out: target(NX, NY) };
+  run(P.bed, bermScratch.out, { B0: bermScratch.zero }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, 0); bermUniforms(u); });
+  const px = new Float32Array(NY * 4);
+  return xs.map(xm => {
+    const i = Math.floor(xm / DX); gl.bindFramebuffer(gl.FRAMEBUFFER, bermScratch.out.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, px);
+    let best = -1e9, jb = 0;
+    for (let j = 0; j < NY; j++) { const z = px[j * 4] + ((j + 0.5) * DX - Y_SHORE) * SLOPE; if (z > best) { best = z; jb = j; } }
+    return (jb + 0.5) * DX - Y_SHORE;
+  });
+}
+
 function dyeRow(xm) {        // foam, glow, sparkle, wet, and curl/strain/conv/speed down a column, every 2.5 cm
   const i = Math.floor(xm / DX), a = new Float32Array(NY * 4), c = new Float32Array(NY * 4), s = new Float32Array(NY * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, DA.fb); gl.readPixels(i, 0, 1, NY, gl.RGBA, gl.FLOAT, a);
@@ -1225,14 +1297,14 @@ async function start() {
   layout();
   try { await Promise.race([document.fonts.load(`600 ${Math.round(CH0 * 0.74)}px "Geist Mono"`), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
   buildAtlas();
-  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, 0); gl.uniform1f(u.uRag, K.runnel); });
+  run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, 0); gl.uniform1f(u.uRag, K.runnel); if (BERM) bermUniforms(u); });
   const warm = Q.has('warm') ? +Q.get('warm') : 16;
   for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
   clipT0 = simT;
   render();
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
-    measure, jumpCauses, _cells: readCellTex, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
+    measure, jumpCauses, _cells: readCellTex, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, bedRow, bermLine, BERM, BERM_K, render, stepFrame, K, finger, fingerFeed, scriptAt,
     hook: HOOK, GLYPHS, DX, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,
   };
