@@ -158,6 +158,11 @@ T.SCENES = {
   // grip): spun round and slid down, then it rights itself and runs up.
   'tumble': { secs: 10, async setup() { return waterAt(2.9, 1.95, 20, 0.02, 0.4); },
     go(w) { stepTo(w.t - 0.25); put(2.9, 1.95, UPH, ST.FORAGE, 0.3); const M = L.mind; M.hunger = 1; M.food = 0; M.task = ST.FORAGE; M.pickOn = 1; M.timer = 30; } },
+  // beach2o: walking and feeding, a run-up reaching it. Hungry on the strip at 24 s (after the first big run-up has
+  // drained), it forages down the wet sand (reach 2.2) for about 10 s; the big run-up at about 35.5 s washes over it
+  // and it steps back through the water, then forages again. No dig in. Seed 7 (the page's default), 15 s.
+  'wave': { secs: 15, at: 24, go() { stepTo(this.at); put(2.45, L.HOME.edge - 0.13, UPH, ST.REST, 0.1); const M = L.mind;
+    M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.feedLeft = 60; M.timer = 0.3; M.reach = 2.2; } },
   // Chilling after a feed: one pick short of full on the wet sand; it eats, goes up onto the strip and chills.
   'chill': { secs: 20, at: 52, go() { stepTo(this.at); put(2.3, 2.38, UPH, ST.FORAGE, 0.1); const M = L.mind; M.hunger = 0.9; M.task = ST.FORAGE; M.timer = 30; },
     tick(t) { if (t >= 1.2 && !this.done) { this.done = true; L.mind.fed(); } } },   // the last pick: full

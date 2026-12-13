@@ -827,15 +827,15 @@ const SX = 3, SY = 4, NS = SX * SY;
 // The claws in their own shade (beach2o): drawn exactly as the shell is, only their colour differs. A cell takes the
 // claw's tint by how much of it is claw (arm, palm, fingers) rather than shell, in 16ths, so a cell where the claw
 // meets the shell is between the two and a claw moving over the shell doesn't flick a cell from one colour to the
-// other. ?claws=0 draws beach2m's claws (the shell's tint); tan (the default), cream, bone the three shades. Each is
-// the tint the level is multiplied by (the shell's is 1.08, 1.02, 0.9).
+// other. ?claws=0 draws beach2m's claws (the shell's tint); bone (the default, the director's pick), tan, cream the
+// three shades. Each is the tint the level is multiplied by (the shell's is 1.08, 1.02, 0.9).
 const CLAW_SHADES = {
   '0': null,
   tan: [1.14, 0.9, 0.66],       // warmer, deeper: a sandy tan, a little darker than the shell
   cream: [1.4, 1.36, 1.24],     // paler: a ghost crab's pale claws, brighter than the shell
   bone: [0.9, 0.91, 0.88],      // greyer: bone, the warmth taken out, a little darker
 };
-const CLAW_SHADE = { name: CLAW_SHADES.hasOwnProperty(Q.get('claws')) ? Q.get('claws') : 'tan' };
+const CLAW_SHADE = { name: CLAW_SHADES.hasOwnProperty(Q.get('claws')) ? Q.get('claws') : 'bone' };
 CLAW_SHADE.tint = CLAW_SHADES[CLAW_SHADE.name];
 let KIND = new Uint8Array(0), LAST = new Uint8Array(0), LASTG = new Uint8Array(0), GLY = new Uint8Array(0);
 // Hysteresis: a cell keeps what it was until the body's cover is clearly past the threshold, so an edge the bob or
