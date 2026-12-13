@@ -573,6 +573,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Asked the director whether to build the two.
     The director: "ok to recooms tho" (2026-12-13): both `suggestion`s approved, a new still first, then the clips.
     Brief updated; queued to the builder after its held report.
+    Held report: nothing changed in the stopped run (beach-sketch @ 351fefa). Second still built: beach-sketch @
+    6a98e17 (`stills/break-first.png` redone): each stretch needs 1 to 2.2 x the base H/d to break, so the right
+    stretch breaks about 10 % down and the left ones near the still water line; the break lights the front and up to
+    25 cm behind it, then fades; the backwash no longer lights a standing patch. Shore not yet re-measured.
+    Manager's check: the break is now clearly the brightest light and reads in pieces; the bore after it is dimmer;
+    the left stretches break late, close to the still water line. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
