@@ -640,6 +640,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     fresh context). `crab-body.html` opens at 2.8 m; drying τ about 80 s instead of 120 s; a clip and a
     side-by-side against beach2k, the dry share of the strip. Then the crab plan (no hole, digs in, bottom edge,
     lives with the waves, chill time after feeding) in words to the director.
+    Built: beach-sketch @ a263c2a (done, `reports/beach2l.md`, clips `frame-final.mp4`, `frame-final-side-by-side.mp4`):
+    `crab-body.html` opens at 2.8 m; τ 80 s (sand reads dry about 96 s after its last wetting, was 144 s); the
+    bottom row reads dry 41 / 66 % of the time (was 35 / 54 %), the strip's mean 16 / 35 % (was 12 / 18 %); the water
+    unchanged (state hash). No τ from 60 to 100 s gets the strip reading dry most of the time. Noticed: the crab's
+    burrow now sits just below the frame, so it walks in from the bottom edge. Manager's check: the difference is
+    subtle, in the bottom third only. Shown to the director with the crab plan.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
