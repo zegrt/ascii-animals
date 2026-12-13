@@ -92,7 +92,7 @@ class CrabMind {
     // What the body reads every frame.
     this.cmd = { vx: 0, vy: 0, acc: 1.2, heading: UP, turnK: 55, stand: 0.42, threat: 0, carry: 0.06, freeze: 0, skid: 0,
       eyes: new Float64Array([1, 1]), look: new Float64Array(2), pick: new Float64Array(2), sink: 0, peek: 0, shuffle: -1, tumble: 0,
-      groom: new Float64Array(2), load: 0, fling: 0, spray: 0 };
+      groom: new Float64Array(2), load: 0, fling: 0, spray: 0, dug: 0 };   // dug: 1 to dig in where it stands (beach2m)
   }
   get name() { return NAMES[this.state]; }
   rand() { return this.next() / R31; }

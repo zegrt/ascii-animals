@@ -25,7 +25,9 @@
    flow read back from the sim one frame late: it feels a run-up coming, is pushed or tumbled, stays wet a while),
    the live pointer, one speed rule, and a still pose for settle(). beach2g (the page's 4b): framed lower, so a dry
    band of sand at the bottom that no run-up reaches; the burrow there, redrawn as a hole in sand; the sand it digs,
-   carries out under its body and flings on the fan.
+   carries out under its body and flings on the fan. beach2m (the page's 4c), so far: it can dig itself into the sand
+   where it stands (eyes up) and heave out again; what it does to the sand is drawn as sand marks (a churned hump, the
+   pit it leaves, prints that glow on wet sand), never black, fading out in about 30 s.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -106,16 +108,17 @@ class Crab {
     this.surge = 0.5; this.surgeA = 0.5; this.stand = 0.45; this.rise = 0.5; this.riseV = 0.5; this.claw = 0.06; this.clawV = 0.5;
     this.pitch = 0.5; this.bob = 0.5; this.swing = 0; this.phase = 0.5; this.frozen = false; this.skid = false; this.sink = 0.5;
     this.peek = 0.5; this.wet = 0.5; this.pvx = 0.5; this.pvy = 0.5; this.push = 0.5; this.tumble = 0.5; this.farSteps = 0;
-    this.ox = +x; this.oy = +y; this.drawn = 0.5; this.dt = DT;
+    this.ox = +x; this.oy = +y; this.drawn = 0.5; this.dt = DT; this.dug = 0.5;
     this.hv = this.ha = this.vx = this.vy = this.ax = this.ay = this.dx = this.dy = this.lx = this.ly = this.lvx = this.lvy = 0;
     this.t = this.speed = this.surgeA = this.rise = this.riseV = this.clawV = this.pitch = this.bob = this.sink = this.peek = 0;
-    this.wet = this.pvx = this.pvy = this.push = this.tumble = this.drawn = 0; this.surge = 1;
+    this.wet = this.pvx = this.pvy = this.push = this.tumble = this.drawn = this.dug = 0; this.surge = 1;
     this.eyeUp = new Float64Array([1, 1]); this.look = new Float64Array(2); this.pick = new Float64Array(2); this.pickV = new Float64Array(2);
     this.groom = new Float64Array(2); this.load = 0.5; this.loadSide = 1; this.load = 0;
     this.legs = [];
     for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
       const l = { side, i, L: LEG.L[i] * W, group: (i + (side > 0 ? 1 : 0)) % 2,
-        fx: 0.5, fy: 0.5, sx: 0.5, sy: 0.5, tx: 0.5, ty: 0.5, planted: true, t: 0.5, dur: 0.2, lift: 0.5, stir: 0.5, tidy: false };
+        fx: 0.5, fy: 0.5, sx: 0.5, sy: 0.5, tx: 0.5, ty: 0.5, planted: true, t: 0.5, dur: 0.2, lift: 0.5, stir: 0.5, tidy: false,
+        landed: false, px: 0.5, py: 0.5 };   // landed: set down this frame; px, py: its last print
       l.t = 1; l.lift = l.stir = 0; this.legs.push(l);
     }
     this.place(x, y, h);
@@ -125,7 +128,7 @@ class Crab {
   restWorld(n) {
     const l = this.legs[n], hu = this.fore(LEG.hu[l.i] * W), hv = l.side * LEG.hv[l.i] * W;
     // Running, the legs fold in close to the body; going into the burrow, they fold in further; tumbling, splayed.
-    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * running(this.speed)) * (1 - 0.6 * this.sink) * (1 + 0.25 * this.tumble)
+    const reach = l.L * lerp(0.74, 0.9, this.stand) * (1 + 0.06 * this.rise) * (1 - 0.2 * running(this.speed)) * (1 - 0.6 * Math.max(this.sink, this.dug)) * (1 + 0.25 * this.tumble)
       * (l.side === this.loadSide ? 1 - 0.12 * this.load : 1);   // the legs on the load's side close round it
     // In the threat stance the back legs brace further back and the front ones splay forward.
     const A = (LEG.rest[l.i] + this.rise * LEG.brace[l.i]) * DEG;
@@ -197,6 +200,9 @@ class Crab {
       this.sink += clamp(cmd.sink - this.sink, -dt / 0.9, dt / 0.7);
     }
     this.peek += clamp(cmd.peek - this.peek, -dt / 0.3, dt / 0.4);
+    // Dug in (beach2m, the page's 4c): down into the sand where it stands over about 1.2 s, only the eyes left up;
+    // out again in a heave of about a third of a second.
+    this.dug += clamp(cmd.dug - this.dug, -dt / 0.35, dt / 1.2);
     // A load of sand held under the body, on the side toward the burrow as it comes out; a claw up to an eye.
     if (cmd.load && this.load < 0.05) { const rx = -Math.sin(this.h), ry = Math.cos(this.h); this.loadSide = (BUR.x - this.x) * rx + (BUR.y - this.y) * ry >= 0 ? 1 : -1; }
     this.load += (cmd.load - this.load) * (1 - Math.exp(-dt / (cmd.load ? 0.25 : 0.05)));
@@ -303,7 +309,7 @@ class Crab {
         l.t = Math.min(1, l.t + dt / d);
         const e = 0.5 - 0.5 * Math.cos(Math.PI * l.t);
         l.fx = lerp(l.sx, l.tx, e); l.fy = lerp(l.sy, l.ty, e); l.lift = Math.sin(Math.PI * l.t);
-        if (l.t >= 1) { l.planted = true; l.lift = 0; l.stir = 1; }
+        if (l.t >= 1) { l.planted = true; l.lift = 0; l.stir = 1; l.landed = true; }
       }
       l.stir *= Math.exp(-dt / 0.12);
     }
@@ -330,9 +336,11 @@ function P(u, v) { PX = GEO.bx + (u * GEO.c - v * GEO.s) * GEO.scale; PY = GEO.b
 function put(k) { ORDER[NORD++] = k; }
 function geometry(C) {
   const c = Math.cos(C.h), s = Math.sin(C.h), bx = C.x + C.dx + C.lx, by = C.y + C.dy + C.ly;
-  const scale = (1 + 0.012 * C.bob + 0.04 * C.rise) * (1 - 0.25 * C.sink);   // nearer the camera when it rises
-  const hidden = C.sink > 0.97;
-  GEO.scale = scale; GEO.tone = 1 - 0.75 * C.sink; GEO.legs = GEO.body = !hidden;
+  // Sunk into the burrow or dug into the sand where it stands: smaller (further down) and dimmer as it goes, then only
+  // the eyes. Dug in, the stalks stand up out of the sand in full light.
+  const sk = Math.max(C.sink, C.dug), scale = (1 + 0.012 * C.bob + 0.04 * C.rise) * (1 - 0.25 * C.sink - 0.1 * C.dug);
+  const hidden = sk > 0.97;
+  GEO.scale = scale; GEO.tone = hidden && C.dug > 0.97 ? 0.92 : 1 - 0.75 * C.sink - 0.45 * C.dug; GEO.legs = GEO.body = !hidden;
   GEO.bx = bx; GEO.by = by; GEO.c = c; GEO.s = s;
   geoLegs(C);
   NARM = 0;
@@ -403,7 +411,7 @@ function geoClaw(C, si) {                           // the palm and fingers, on 
 }
 function geoTop(C) {
   const c = GEO.c, s = GEO.s, scale = GEO.scale;
-  const hidden = C.sink > 0.97;
+  const hidden = Math.max(C.sink, C.dug) > 0.97;
   // The shell, over the legs' and arms' roots.
   P(0, 0); const sh = PR[10];
   sh.k = 0; sh.part = PART.shell; sh.cx = PX; sh.cy = PY; sh.fx = c; sh.fy = s; sh.a = SH.a * Math.cos(C.pitch) * scale; sh.ac = -SH.a * (1 - Math.cos(C.pitch)) * scale;
@@ -433,11 +441,11 @@ function geoTop(C) {
     if (C.claw > 0.5) { put(11); put(13); put(12); put(14); }
     put(4); put(5); put(6); put(7); put(8); put(9);
     if (C.claw <= 0.5) { put(11); put(13); put(12); put(14); }
-  } else if (C.peek > 0.3) { put(11); put(13); put(12); put(14); }
+  } else if (C.peek > 0.3 || C.dug > 0.97) { put(11); put(13); put(12); put(14); }
   // The shadow, cast down and right from the light; longer as the body stands higher.
   const hgt = W * (0.22 + 0.2 * C.stand + 0.06 * C.bob + 0.45 * C.rise);
   SHADOW.cx = sh.cx + 0.6 * hgt * 0.7; SHADOW.cy = sh.cy + 0.8 * hgt * 0.7; SHADOW.fx = c; SHADOW.fy = s;
-  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : 1 - C.sink;
+  SHADOW.a = SH.a * 1.12 * scale; SHADOW.b = SH.bF * 1.12 * scale; SHADOW.k = hidden ? 0 : 1 - Math.max(C.sink, C.dug);
 }
 
 // ─── The look of one point of the body (shell, arms, claws, stalks; the legs are strokes, the eyes whole cells) ──
@@ -720,6 +728,147 @@ function grainsDraw() {
   if (hi >= lo) { if (d[1] < d[0]) { d[0] = lo; d[1] = hi; } else { d[0] = Math.min(d[0], lo); d[1] = Math.max(d[1], hi); } }
 }
 
+// ─── Sand marks (beach2m, the page's 4c): churned sand where it dug in, the pit it heaves out of, prints ────────
+// No hole on screen. Everything the crab does to the sand is drawn in sand glyphs, the dry grain's colour, never
+// black: denser and lit where sand is heaped or a slope faces the light (top left), sparser where a slope is in
+// shade. Each mark is one cell: a glyph, a level, how strong it is, and when it was made. It fades out over about
+// 30 s, and water running over it smooths it away. The cells are redone a few times a second in the box of live
+// marks only, and at once where a mark is made.
+const MARK_LIFE = 30, MARK_EVERY = 0.25;
+// MKI: 1 for a print's glint (drawn in the glow's colour, the hook's accent 2), 0 for sand.
+let MKL = new Float32Array(0), MKA = new Float32Array(0), MKT = new Float32Array(0), MKG = new Uint8Array(0), MKI = new Uint8Array(0);
+// When the water last covered each cell (crab time, s), from the window the crab reads back: sand it left less than
+// about 90 s ago is still wet (it reads dry about 96 s after, beach2l), and a foot set down there leaves a print.
+let MKW = new Float32Array(0);
+const MBOX = new Int32Array([1e9, -1, 1e9, -1]); let markT = 0;
+const NEVER = -1e9, WET_FOR = 90;
+// A print glints as the foot sets down, settles to a faint glow within a couple of seconds, then fades with the rest.
+const markAlpha = (i, t) => { const age = t - MKT[i]; return age < 0 || age > MARK_LIFE ? 0 : MKA[i] * (1 - smooth(4, MARK_LIFE, age)) * (MKI[i] ? 0.6 + 0.4 * Math.exp(-age / 1.2) : 1); };
+function rowsDirty(lo, hi) { const d = S.hook.dirty; if (hi < lo) return; if (d[1] < d[0]) { d[0] = lo; d[1] = hi; } else { d[0] = Math.min(d[0], lo); d[1] = Math.max(d[1], hi); } }
+function mark(c, r, g, lv, a, t, keep, ink) {           // keep: don't cover a stronger mark already there
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
+  const i = r * COLS + c;
+  if (keep && markAlpha(i, t) >= a) return;
+  MKG[i] = GI[g]; MKL[i] = lv; MKA[i] = a; MKT[i] = t; MKI[i] = ink ? 1 : 0;
+  if (c < MBOX[0]) MBOX[0] = c; if (c > MBOX[1]) MBOX[1] = c; if (r < MBOX[2]) MBOX[2] = r; if (r > MBOX[3]) MBOX[3] = r;
+}
+// The cells of a box back on the ground (those the crab covers it repaints itself), its shadow kept.
+function groundBox(c0, c1, r0, r1) {
+  c0 = Math.max(c0, 0); r0 = Math.max(r0, 0); c1 = Math.min(c1, COLS - 1); r1 = Math.min(r1, ROWS - 1);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * COLS + c; if (KIND[i]) continue; const sh = ov[0][i * 4 + 2]; baseCell(i); ov[0][i * 4 + 2] = sh; }
+  rowsDirty(r0, r1);
+}
+// Where it dug in, or the pit it left heaving out (kind 0 or 1): an oval the size of the shell and claws, round the
+// body at (x, y) facing h, ragged at the edge.
+//   0, dug in: a low hump of sand over the body, smooth on top (a little denser than the plain sand), its edge
+//      toward the light churned and lit, the far edge in shade; sand kicked out round it, more to the sides (the
+//      legs dig sideways).
+//   1, the pit: a shallow hollow, its floor loose and sparse; the wall facing the light (the far side, bottom right)
+//      lit and dense, the near wall in shade, sparse; a heaped rim of thrown sand, lit on its outer face toward the
+//      light; a scatter beyond.
+function stampDig(kind, x, y, h, t) {
+  const cw = CW / PT, ch = CHh / PT, a = 0.5 * W, b = 0.56 * W, fu = 0.07 * W, ca = Math.cos(h), sa = Math.sin(h), R = 1.9 * b;
+  const c0 = Math.floor((x - R - VX) / cw), c1 = Math.floor((x + R - VX) / cw), r0 = Math.floor((y - R - VY) / ch), r1 = Math.floor((y + R - VY) / ch);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    const dx = VX + (c + 0.5) * cw - x, dy = VY + (r + 0.5) * ch - y, du = dx * ca + dy * sa - fu, dv = -dx * sa + dy * ca;
+    const e = Math.pow(Math.pow(Math.abs(du / a), 2.3) + Math.pow(Math.abs(dv / b), 2.3), 1 / 2.3) + 0.2 * (hash3(c, r, 11) - 0.5);
+    const d = hyp(dx, dy) || 1, toL = (dx * LIGHT[0] + dy * LIGHT[1]) / d;   // > 0: this side of the middle faces the light
+    const k = hash3(c, r, 12), q = hash3(c, r, 13), side = Math.abs(dv) / (Math.abs(du) + Math.abs(dv) + 1e-6);
+    const i = r * COLS + c;
+    if (kind === 1 && e < 1.95) MKT[i] = NEVER;     // the mound gone: the pit replaces it
+    if (kind === 0) {
+      if (e < 1) {                                   // the hump: its edge lit toward the light, in shade away from it
+        const edge = smooth(0.55, 0.85, e), L = smooth(-0.15, 0.6, toL) * edge;
+        if (k > 0.5 + 0.1 * edge + 0.35 * L) continue;
+        mark(c, r, L > 0.5 ? (q < 0.5 ? ':' : ';') : q < 0.35 ? ';' : q < 0.7 ? '.' : ',', 0.25 + 0.08 * L, 0.36 + 0.5 * L, t, false);
+      } else if (e < 1.6) {                          // kicked out round it
+        if (k > (0.62 - 0.9 * (e - 1)) * (0.65 + 0.35 * side)) continue;
+        mark(c, r, q < 0.3 ? '.' : q < 0.55 ? ',' : q < 0.8 ? "'" : '`', 0.25, 0.3 + 0.2 * (1.6 - e), t, true);
+      }
+    } else {
+      if (e < 0.5) {                                 // the floor: loose, sparse
+        if (k > 0.4) continue;
+        mark(c, r, q < 0.5 ? '.' : ',', 0.25, 0.3, t, false);
+      } else if (e < 1) {                            // the walls: lit facing the light (the far side), in shade near it
+        const lit = smooth(-0.1, 0.7, -toL);
+        if (k > 0.3 + 0.65 * lit) continue;
+        mark(c, r, lit > 0.55 ? (q < 0.55 ? ':' : ';') : q < 0.5 ? '.' : ',', 0.25 + 0.08 * lit, 0.28 + 0.6 * lit, t, false);
+      } else if (e < 1.3) {                          // the rim: heaped, its outer face lit toward the light
+        const lit = smooth(-0.2, 0.7, toL);
+        if (k > 0.55 + 0.35 * lit) continue;
+        mark(c, r, lit > 0.45 ? (q < 0.5 ? ':' : ';') : q < 0.45 ? ';' : q < 0.75 ? '.' : ',', 0.26 + 0.07 * lit, 0.4 + 0.45 * lit, t, false);
+      } else if (e < 1.95) {                         // a scatter beyond
+        if (k > (0.42 - 0.6 * (e - 1.3)) * (0.7 + 0.3 * side)) continue;
+        mark(c, r, q < 0.3 ? '.' : q < 0.55 ? ',' : q < 0.8 ? "'" : '`', 0.25, 0.3 + 0.15 * (1.95 - e), t, true);
+      }
+    }
+  }
+  groundBox(c0, c1, r0, r1);
+}
+// A foot set down on wet sand: the plankton in it glow where it pressed (the page: sparkling prints that fade). One
+// cell, a dot placed by where the tip went in.
+let PRINTS = 0;
+function stampPrint(x, y, t) {
+  PRINTS++;
+  const c = Math.floor((x - VX) / (CW / PT)), r = Math.floor((y - VY) / (CHh / PT)), q = hash3(c, r, 14);
+  mark(c, r, q < 0.55 ? '·' : q < 0.8 ? '.' : ',', 0, 0.75 + 0.25 * hash3(c, r, 15), t, true, true);
+  groundBox(c, c, r, r);
+}
+// The sand the water covers now (from the window read back): marks there are smoothed away.
+function wetMap(win, n, x0, y0, dx, dy, t) {
+  const cw = CW / PT, ch = CHh / PT;
+  let lo = 1e9, hi = -1;
+  for (let j = 0; j < n; j++) {
+    const r = Math.floor((y0 + (j + 0.5) * dy - VY) / ch); if (r < 0 || r >= ROWS) continue;
+    for (let k = 0; k < n; k++) {
+      const h = win[(j * n + k) * 4]; if (h < 0.0006) continue;
+      const c = Math.floor((x0 + (k + 0.5) * dx - VX) / cw); if (c < 0 || c >= COLS) continue;
+      const i = r * COLS + c; MKW[i] = t;
+      if (h > 0.002 && MKT[i] > NEVER && t - MKT[i] > 0.5) { MKT[i] = NEVER; if (!KIND[i]) { const sh = ov[0][i * 4 + 2]; baseCell(i); ov[0][i * 4 + 2] = sh; } lo = Math.min(lo, r); hi = Math.max(hi, r); }
+    }
+  }
+  rowsDirty(lo, hi);
+}
+const wetAt = (x, y, t) => {
+  const c = Math.floor((x - VX) / (CW / PT)), r = Math.floor((y - VY) / (CHh / PT));
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return false;
+  const age = t - MKW[r * COLS + c]; return age > 0.3 && age < WET_FOR;
+};
+// A few times a second: the live marks redrawn as they fade, the dead ones dropped, the box shrunk to the live ones.
+function marksFade(t) {
+  if (t - markT < MARK_EVERY || MBOX[1] < MBOX[0]) return;
+  markT = t;
+  const c0 = MBOX[0], c1 = MBOX[1], r0 = MBOX[2], r1 = MBOX[3];
+  MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * COLS + c; if (MKT[i] <= NEVER) continue;
+    if (t - MKT[i] > MARK_LIFE) MKT[i] = NEVER;
+    else { if (c < MBOX[0]) MBOX[0] = c; if (c > MBOX[1]) MBOX[1] = c; if (r < MBOX[2]) MBOX[2] = r; if (r > MBOX[3]) MBOX[3] = r; }
+  }
+  groundBox(c0, c1, r0, r1);
+}
+// Digging in and heaving out: where it went down, and sand flicked out by its legs as it goes.
+const DUG = { on: false, x: 0, y: 0, h: 0, f: 0 };
+function digStep(C, cm, t) {
+  if (cm.dug > 0.5 && C.dug < 0.97 && (DUG.f++ % 5) === 0) {   // going down: a foot flicks sand out
+    const l = C.legs[DUG.f % 8], a = Math.atan2(l.fy - C.y, l.fx - C.x); throwSand(l.fx, l.fy, a, 2, 0.45);
+  }
+  if (!DUG.on && C.dug > 0.5) { DUG.on = true; DUG.x = C.x; DUG.y = C.y; DUG.h = C.h; stampDig(0, C.x, C.y, C.h, t); }
+  else if (DUG.on && C.dug < 0.5) {                 // the heave: sand thrown off all round, the pit left behind
+    DUG.on = false; stampDig(1, DUG.x, DUG.y, DUG.h, t);
+    for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + 0.3; throwSand(DUG.x + Math.cos(a) * 0.45 * W, DUG.y + Math.sin(a) * 0.45 * W, a, 1, 0.55); }
+  }
+}
+function printStep(C, t) {
+  const ok = C.dug < 0.1 && C.sink < 0.1 && C.tumble < 0.1;
+  for (let n = 0; n < 8; n++) {
+    const l = C.legs[n]; if (!l.landed) continue; l.landed = false;
+    if (!ok || !wetAt(l.fx, l.fy, t) || hyp(l.fx - l.px, l.fy - l.py) < 0.012) continue;
+    l.px = l.fx; l.py = l.fy; stampPrint(l.fx, l.fy, t);
+  }
+}
+
 // ─── The painter: every cell the crab may touch, sampled at 12 points (no motion blur) ─────────────────────────
 let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, VX = 0, VY = 0, PT = 900, GI = {};
 const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
@@ -751,6 +900,12 @@ function baseCell(i) {
   setCell(i, 0, b >= 0 && BLV[b] > 0 && !bk ? BG[b] : -1, bk ? BG[b] : -1);
   KIND[i] = 0; GLY[i] = 0;
   ov[0][i * 4 + 2] = b >= 0 ? BSH[b] : 0;
+  // Else a sand mark (beach2m), as strong as it is still.
+  if (b < 0 && MKT[i] > NEVER && crab) {
+    const a = markAlpha(i, crab.t);
+    if (a > 0.01 && MKI[i]) { SV[0] = 0; SV[1] = 0; SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
+    else if (a > 0.01) { SV[0] = MKL[i] * BR.v; SV[1] = 0; SV[2] = 0; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
+  }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
 }
 function signature(C) {
@@ -912,7 +1067,10 @@ function think(t, dt) {
   } else { cur.vx = cur.vy = 0; }
   cur.on = PTR.on; PTR.px = PTR.x; PTR.py = PTR.y;
   // The water the sim read back last frame.
-  if (senseQ.n !== lastSense) { lastSense = senseQ.n; mind.sense(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.x, crab.y); }
+  if (senseQ.n !== lastSense) {
+    lastSense = senseQ.n; mind.sense(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.x, crab.y);
+    wetMap(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.t);
+  }
   mind.update(crab);
   crab.update(mind.cmd, mind);
 }
@@ -926,13 +1084,14 @@ function onStep(t, dt) {
     throwSand(l.cx, l.cy, Math.atan2(ay, ax), 6, 0.6); crab.kick(); BUR.fresh = Math.min(1, BUR.fresh + 0.1);
   }
   BUR.fresh += (0.3 - BUR.fresh) * (1 - Math.exp(-dt / 150));
+  digStep(crab, cm, crab.t); printStep(crab, crab.t);
   grainsStep(dt);
   senseQ.wx = crab.x - SENSE_N / 2 * SENSE_SX * S.DX; senseQ.wy = crab.y - SENSE_SEA;
-  const st = S.hook.stir, hid = crab.sink > 0.5;
+  const st = S.hook.stir, hid = Math.max(crab.sink, crab.dug) > 0.5;
   for (let k = 0; k < 8; k++) { const l = crab.legs[k]; st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = hid ? 0 : l.stir; }
   geometry(crab);
 }
-function onDraw() { if (!crab) return; if (Math.abs(BUR.fresh - BUR.drawn) > 0.04) burrowRefresh(); L.paint(crab); grainsDraw(); }
+function onDraw() { if (!crab) return; if (Math.abs(BUR.fresh - BUR.drawn) > 0.04) burrowRefresh(); marksFade(crab.t); L.paint(crab); grainsDraw(); }
 // The still frame: a resting pose (at the mouth if it is near home or in the burrow, else crouched where it is).
 function settle() {
   const home = mind.settle();
@@ -947,7 +1106,10 @@ function settle() {
 const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, BUR, PR, ORDER, LEGJ, JCC, SENSE_N,
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
-  reset(x, y, h) { crab = new Crab(x, y, h); mind = new CrabMind(SEED, BUR.x, BUR.y, BUR.my, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, VY + S.SCR.h / PT - 0.13], FPS, DT); geometry(crab); },
+  DUG, MBOX, markAlpha, get prints() { return PRINTS; }, wetAt, get MKT() { return MKT; }, get MKW() { return MKW; },
+  reset(x, y, h) {
+    MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
+    crab = new Crab(x, y, h); mind = new CrabMind(SEED, BUR.x, BUR.y, BUR.my, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, VY + S.SCR.h / PT - 0.13], FPS, DT); geometry(crab); },
 };
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -973,9 +1135,11 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   const N = COLS * ROWS;
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N); BURX = new Int16Array(N);
+  MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
   S.hook.tint = [1.08, 1.02, 0.9];
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
-  S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75]);
+  S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
+    175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half
   S.hook.stirK = [2.2, 150];
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array(SENSE_N * SENSE_N * 4), x0: 0, y0: 0, n: 0, wait: false };
   burrowCells();

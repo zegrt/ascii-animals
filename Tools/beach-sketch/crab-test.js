@@ -9,6 +9,7 @@
      await crabTest.burrowStills('burrow')         (the burrow at viewing size: empty, the crab peeking, mid-dig)
      crabTest.cellKinds(20), crabTest.legRuns(20), crabTest.measureCrab(60, 10), crabTest.clipMode()
      crabTest.hangOut(855, 150)                    (beach2k: sitting still on the dry strip, facing the sea)
+     await crabTest.digStills('dug')              (beach2m: dug in, the heave and its pit, prints on wet sand; ?warm=136)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -192,12 +193,70 @@ T.burrowStills = async function (name = 'burrow', w = 520, h = 420) {
   f = 0; while (M.state !== 14 && f++ < 600) go(1); go(6); await crop('dig-fling');
 };
 
+// ─── beach2m stage 1: the crab dug in, the pit it heaves out of, prints on wet sand (stills) ────────────────────
+// A puppet: the mind's choices replaced by a script, for stills only. fn(cmd, t) fills the command every frame.
+T.puppet = function (fn) {
+  const M = L.mind, cmd = M.cmd;
+  M.update = function () { this.t += this.dt; cmd.freeze = 0; cmd.skid = 0; cmd.shuffle = -1; cmd.fling = 0; cmd.spray = 0; fn(cmd, this.t); };
+};
+const hold = (cmd, h) => { cmd.vx = cmd.vy = 0; cmd.heading = h; cmd.acc = 1.2; cmd.turnK = 55; cmd.stand = 0.42; cmd.eyes[0] = cmd.eyes[1] = 1; };
+const walkTo = (cmd, x, y, h, v) => {
+  const c = L.crab, dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy);
+  hold(cmd, h); if (d > 0.01) { const s = Math.min(v, d * 3); cmd.vx = dx / d * s; cmd.vy = dy / d * s; }
+};
+// Steps the sim n seconds and returns true at the end; frames is the frame count stepped.
+const run = s => { const n = Math.round(s * 60); for (let k = 0; k < n; k++) S.stepFrame(); };
+// The moments, each a full frame (look/<name>-<moment>.png) and where to crop it: x, y (metres) round the marks.
+T.digStills = async function (name = 'dug', at = { x: 2.43, y: 2.5 }, walk = { x0: 2.0, x1: 2.4, y: 2.27 }) {
+  S.paused = true;
+  const M = L.mind, UPH = -Math.PI / 2, out = { view: S.VIEW, pt: S.PT_PER_M, k: S.canvas.width / S.SCR.w, shot: {} };
+  const shot = async (m, x, y, extra) => { S.render(); await T.still(`${name}-${m}`);
+    out.shot[m] = Object.assign({ t: +S.clipT.toFixed(2), x, y, crab: [+L.crab.x.toFixed(3), +L.crab.y.toFixed(3)], dug: +L.crab.dug.toFixed(2),
+      marks: liveMarks(), water: S.probe(x, y).h }, extra || {}); };
+  // 1. Dug in: on the strip, facing the sea; it settles a moment, digs in (about 1.2 s), and sits 3 s, eyes up.
+  put(at.x, at.y, UPH, 0, 0.2);
+  let phase = 0;
+  T.puppet((cmd, t) => { hold(cmd, UPH); cmd.dug = phase >= 1 && phase < 2 ? 1 : 0; cmd.look[0] = 0.25 * Math.sin(t * 0.9); cmd.look[1] = 0.25 * Math.sin(t * 0.7 + 1);
+    if (phase === 2) walkTo(cmd, at.x + 0.4, at.y + 0.02, UPH, 0.3); });
+  run(1.5); phase = 1; run(1.4);
+  await shot('digging', at.x, at.y);
+  run(3); await shot('dug', at.x, at.y);
+  // 2. The heave: out in a third of a second, then it scuttles sideways along the strip, a body and a half.
+  phase = 2; run(0.35); await shot('heave', at.x, at.y);
+  run(1.5); await shot('out', at.x, at.y);
+  run(10); await shot('out-10s', at.x, at.y);
+  // 3. Prints: it waits up on the strip by the column it will feed in while a run-up comes and drains (its window
+  // sees the water, so it knows the sand there is wet), then runs down onto the wet sand and picks its way across.
+  phase = 3; put((walk.x0 + walk.x1) / 2, walk.y + 0.16, UPH, 0, 0.2);   // its window (40 cm wide) spans the path
+  T.puppet((cmd) => hold(cmd, UPH));
+  let f = 0, came = -1;
+  while (f++ < 60 * 40) { S.stepFrame(); const p = S.probe(walk.x0 + 0.15, walk.y); if (came < 0 && p.h > 0.003) came = S.clipT; if (came > 0 && S.clipT - came > 1.5 && p.h < 0.0003 && S.probe(walk.x0 + 0.45, walk.y).h < 0.0003) break; }
+  out.runUp = { came: +came.toFixed(2), drained: +S.clipT.toFixed(2) };
+  let leg = 0;
+  T.puppet((cmd) => { if (leg === 0) { walkTo(cmd, walk.x0, walk.y, UPH, 0.3); if (Math.abs(L.crab.y - walk.y) < 0.02) leg = 1; }
+    else if (leg === 1) { walkTo(cmd, walk.x1, walk.y + 0.03, UPH, 0.2); if (L.crab.x > walk.x1 - 0.02) leg = 2; }
+    else walkTo(cmd, walk.x1 + 0.45, walk.y + 0.05, UPH, 0.2); });   // on past the sand it saw wet, so its legs clear the trail
+  run(1); await shot('down', walk.x0, walk.y);
+  while (leg < 2) run(0.1); run(2.2); await shot('prints', (walk.x0 + walk.x1) / 2, walk.y);
+  // 4. Fading: everything it marked is gone within about 30 s.
+  const t0 = S.clipT; let gone = -1;
+  while (S.clipT - t0 < 40) { run(0.5); if (!liveMarks().n) { gone = +S.clipT.toFixed(1); break; } }
+  out.allGoneAfterHeave = gone; out.marksAt40s = liveMarks();
+  return out;
+};
+// Live marks now: how many cells, and the strongest.
+function liveMarks() {
+  const t = L.crab.t, MKT = L.MKT; let n = 0, top = 0;
+  for (let i = 0; i < MKT.length; i++) if (MKT[i] > -1e8) { const a = L.markAlpha(i, t); if (a > 0.01) { n++; top = Math.max(top, a); } }
+  return { n, top: +top.toFixed(2) };
+}
+
 // ─── Measures ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Every crab cell of every frame is one of the sharp kinds (tile, bare glyph, leg, eye) or empty; the burrow's
 // sand counts as bare.
 T.cellKinds = function (secs, fps = 60) {
   S.paused = true;
-  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, other: 0, ex: [] };
+  const n = Math.round(60 / fps), F = Math.round(secs * fps), ov = S.hook.ov, out = { frames: 0, cells: 0, empty: 0, tile: 0, bare: 0, leg: 0, eye: 0, mark: 0, other: 0, ex: [] };
   const GI = L.GI(), eyeG = new Set([GI['●'], GI['=']]), COLS = S.COLS;
   for (let f = 0; f < F; f++) {
     for (let k = 0; k < n; k++) S.stepFrame();
@@ -207,7 +266,8 @@ T.cellKinds = function (secs, fps = 60) {
       const i4 = (r * COLS + c) * 4, block = ov[0][i4 + 1], pale = ov[1][i4 + 3], carve = ov[2][i4 + 3];
       const crisp = ov[1][i4 + 2] === 0 && ov[2][i4 + 2] === 0 && ov[1][i4] === ov[1][i4 + 1] && ov[2][i4] === ov[2][i4 + 1];
       let kind;
-      if (block === 0 && pale === 0 && carve === 0) kind = 'empty';
+      if (L.KIND[r * COLS + c] === 0 && L.MKT[r * COLS + c] > -1e8 && !(block === 0 && pale === 0 && carve === 0) && (pale < 1 || carve < 1)) kind = 'mark';   // sand marks (beach2m): ground, faded
+      else if (block === 0 && pale === 0 && carve === 0) kind = 'empty';
       else if (!crisp) kind = 'other';
       else if (block === 1 && pale === 0 && carve === 1) kind = eyeG.has(ov[2][i4]) ? 'eye' : 'tile';
       else if (block === 0 && pale === 1 && carve === 0) kind = 'bare';
