@@ -606,6 +606,15 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     over) with the camera at 40 %; B: the camera alone at 25 %. 30 s clips and a side-by-side, wet share per row,
     dry band depths, breaks above the screen. No crab. Queued for the crab plan, the director: chill time after
     feeding, hunger coming back slowly, never constant.
+    Built: beach-sketch @ 1464977 (done with concerns, `reports/beach2j.md`, clips `dry-berm-40.mp4`,
+    `dry-camera-25.mp4`, `dry-side-by-side.mp4`, `stills/dry-sheet.png`). A (berm, 40 %): run-ups stop at a median
+    0.43 to 0.45 m, 10 % spill a few cm over the crest; a band wet under 1 % of the time 23 to 27 cm, reading dry
+    15 to 21 cm (bottom row dry 86 to 95 % of the time); breaks above the screen 5 %. B (25 %): no sand reads dry
+    (wetted too often to dry back); 23 to 28 % of breaks above the screen. Frame time unchanged (2.2 ms median).
+    Concerns: on the berm the run-ups are shorter and dimmer (25 to 35 % fewer lit cells on the face); dry sand only
+    a little paler than wet (5 against 4 of 255), `suggestion`: paler or grainier dry sand. Manager's check: A shows a
+    scalloped dry strip with faint grains at the bottom, B none; the berm's cost is a shorter, dimmer run-up. Shown to
+    the director to play.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
