@@ -721,6 +721,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     state, scenes and cell kinds identical to 177d040 (19 pixels differ by 1 level from the wider glyph atlas).
     Manager's look: kelp reads on dry sand at true brightness, dark seaweed barely does; both read on wet sand and in
     the ring; the picking pose is hard to read in a still. Shown to the director to pick.
+    The director: "it doesnt even read as food", "like atleast a greenish color would help" (2026-12-14).
+    Correction 1 (`briefs/beach2q.md`): redo the still in two greens (not cyan), same shapes, plus one column of a
+    longer ragged strand without tiles; sent to the same run.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

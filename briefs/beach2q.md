@@ -62,3 +62,11 @@ the wallpaper, ~/Applications or the app's defaults. No local paths, names or em
 ## Output and done when
 Stage 1: `report in: beach2q, stills, beach-sketch @ <hash>`. Stage 2: commit and push on `beach-sketch`; end with
 `report in: beach2q, <status>, beach-sketch @ <hash>`.
+
+## Correction 1: green (the director, 2026-12-14)
+The director, on the still: "it doesnt even read as food", then "like atleast a greenish color would help". Redo
+`stills/crab-food.png` with the scrap green: two greens side by side, a deep sea green and a brighter leaf green,
+both clearly green, never cyan or blue-green so they don't read as the glow. Same shapes and tiles as 325e2b9. Add
+one more column: the brighter green as a longer ragged strand (about 15 to 20 cm, fronds, no tiles), for comparison.
+Same rows, true brightness and lifted x 2.5 (lifted may be a separate sheet if it gets too wide). Commit, push,
+`report in: beach2q, stills, beach-sketch @ <hash>`, and wait.
