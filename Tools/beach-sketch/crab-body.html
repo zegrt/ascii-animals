@@ -16,6 +16,7 @@
 <canvas id="over"></canvas>
 <div id="ui"><label>crab brightness <input id="br" type="range" min="0.4" max="1.6" step="0.05"> <span id="brv"></span></label> <span id="st"></span></div>
 <script src="crab-mind.js"></script>
+<script src="crab-flea.js"></script>
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -30,7 +31,9 @@
    round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: digging in is a
    sinking: the legs working and folding in while sand covers the body from the edges inward, cell by cell, over
    1.7 s, never a frame where the body vanishes. beach2o: the claws drawn as the shell is (beach2m's tiles, shape and
-   poses), only in their own shade: bone, the director's pick.
+   poses), only in their own shade: bone, the director's pick. beach2q (the page's 4d), the gestures: a click drops
+   a sand flea (crab-flea.js) that a hungry crab stalks, pounces on and eats, and a full one watches; the pointer held
+   still about 3 s on the beach and a crab left alone a while edges over and stays beside it, until the pointer moves.
 
    Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
    every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
@@ -51,7 +54,6 @@
    ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
    the beach2g framing: the crab the same size on screen (bigger in the world) at either;
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
-   ?food=sea (default), leaf or strand: the food's looks (beach2q correction 1, for the director to pick);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -798,51 +800,18 @@ function printStep(C, t) {
   }
 }
 
-// ─── Food (beach2q, the page's 4d): a scrap of seaweed where you click ──────────────────────────────────────────
-// A few curled glyphs lying on the ground, in the scrap's own colour (the overlay's third tint): drawn as the legs are,
-// a pale glyph on a dim tile, so the curls read as one thing rather than letters; never black, never the glow's cyan.
-// Looks for the director to pick (?food=), green (the director: "atleast a greenish color would help"), never cyan
-// or blue-green, so it doesn't read as the glow: a deep sea green, a brighter leaf green, and the leaf green as a
-// longer ragged strand (about 18 cm, fronds, no tiles). Each scrap is one of a few shapes (rows of glyphs round its
-// middle, mirrored or not); its torn bits (, ' `) are fainter. Under water it shows through, fainter; on wet sand a little darker. Landing in the water it
-// sends out a ring of glow (the sim stirs the plankton in a widening ring, swash-test.html uRing). A fixed pool.
-const FOOD_LOOK = { sea: { tone: [50, 112, 60], tile: 0.32 }, leaf: { tone: [104, 168, 62], tile: 0.32 }, strand: { tone: [104, 168, 62], tile: 0, strand: true } };
-const FOOD = FOOD_LOOK[Q.get('food')] || FOOD_LOOK.sea, FOOD_TONE = FOOD.tone, FOOD_TILE = FOOD.tile;
-const FOOD_SHAPES = FOOD.strand
-  ? [['  (  `  )', '~s~s~~s~(', " `  ) , '"], [" '  (  ` ", 's~~s~s~~,', '  ) `  ( ']]
-  : [[' (~s', "~s ,"], ['~s~ ', "` ~)"], ['{~  ', "'s~s"]];
-const FOOD_MIRROR = { '(': ')', ')': '(', '{': '}', '}': '{', '`': "'", "'": '`' };
-const NFOOD = 3, SCRAPS = Array.from({ length: NFOOD }, () => ({ on: false, x: 0, y: 0, shape: 0, flip: false, wet: 0, t: 0, c0: 0, r0: 0, c1: -1, r1: -1 }));
+// ─── The sand fleas (beach2q, the page's 4d): a click drops one (crab-flea.js), the crab hunts it ──────────────────
+// One glyph, pale and sandy (the overlay's third tint), never black, never the glow's cyan: ɕ on the sand (a curled
+// body), ' in the air, lifted up the screen by its hop's height (the arc), ɕ and ɔ in turn tumbling in the water
+// (fainter, under it), , then . going into the sand. Held in the crab's claws it is drawn at its mouth. Landing in the
+// water it sends out a ring of glow (the sim stirs the plankton in a widening ring, swash-test.html uRing); landing on
+// wet sand, or tumbling, it stirs a little glow as a foot does (the sim's stir slots 8 to 10). A fixed pool of 3.
+const FLEA_TONE = [206, 188, 148], FLEA_LV = 0.92, NFLEA = 3;
+const FLC = new Int32Array(NFLEA).fill(-1), FLS = new Float64Array(NFLEA), FLT = new Float64Array(NFLEA);   // its cell last frame; since it moved; since taken
 const RING = { on: false, x: 0, y: 0, t: 0 };
-let FDG = new Uint8Array(0), FDA = new Float32Array(0);
-// The cells of one scrap: glyph and strength, written into FDG and FDA (a cell keeps the strongest scrap's glyph).
-function foodCells(f, put) {
-  const cw = CW / PT, ch = CHh / PT, rows = FOOD_SHAPES[f.shape % FOOD_SHAPES.length], n = rows[0].length;
-  const c0 = Math.floor((f.x - VX) / cw) - (n >> 1), r0 = Math.floor((f.y - VY) / ch) - (rows.length >> 1);
-  const fade = f.wet >= 2 ? 0.72 : f.wet >= 1 ? 0.9 : 1;
-  f.c0 = c0; f.r0 = r0; f.c1 = c0 + n - 1; f.r1 = r0 + rows.length - 1;
-  for (let j = 0; j < rows.length; j++) for (let k = 0; k < rows[j].length; k++) {
-    let g = rows[j][f.flip ? rows[j].length - 1 - k : k]; if (g === ' ') continue;
-    if (f.flip && FOOD_MIRROR[g]) g = FOOD_MIRROR[g];
-    const c = c0 + k, r = r0 + j; if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
-    const i = r * COLS + c, a = (',\'`.'.includes(g) ? 0.45 : 0.8 + 0.2 * hash3(c, r, 31)) * fade;
-    if (put && a > FDA[i]) { FDA[i] = a; FDG[i] = GI[g]; } else if (!put) FDA[i] = 0;
-  }
-}
-function foodRedraw() {
-  for (const f of SCRAPS) if (f.c1 >= f.c0) { foodCells(f, false); groundBox(f.c0, f.c1, f.r0, f.r1); }
-  for (const f of SCRAPS) if (f.on) foodCells(f, true);
-  for (const f of SCRAPS) if (f.on) groundBox(f.c0, f.c1, f.r0, f.r1);
-}
-// A scrap lands at (x, y): wet 0 on dry sand, 1 on wet sand, 2 in the water (then the ring). The oldest goes if all
-// three are out.
-function dropFood(x, y, wet, shape, flip) {
-  let f = SCRAPS.find(q => !q.on); if (!f) f = SCRAPS.reduce((a, b) => (b.t < a.t ? b : a));
-  Object.assign(f, { on: true, x, y, wet, t: crab.t, shape: shape ?? (crab.t * 7 | 0) % FOOD_SHAPES.length, flip: flip ?? ((crab.t * 13 | 0) % 2 === 1) });
-  if (wet >= 2) { RING.on = true; RING.x = x; RING.y = y; RING.t = crab.t; }
-  foodRedraw();
-  return SCRAPS.indexOf(f);
-}
+let FLEAS = null;
+// A click: a flea lands where it was (the oldest goes if there are three).
+function dropFlea(x, y) { const k = FLEAS.drop(x, y, senseQ.n); FLS[k] = 0; return k; }
 // The ring: a thin ring of stirred water widening from where it landed, quickly at first (about 20 cm in a second),
 // strongest at the splash and gone in about 1.2 s; the glow it leaves fades with the water's own (0.35 s).
 function ringStep(t) {
@@ -850,6 +819,70 @@ function ringStep(t) {
   const a = t - RING.t;
   if (a > 1.2) { RING.on = false; r[3] = 0; return; }
   r[0] = RING.x; r[1] = RING.y; r[2] = 0.02 + 0.22 * (1 - Math.exp(-a / 0.6)); r[3] = 2.5 * Math.exp(-a / 0.5);
+}
+// Each frame: the crab's strike on the fleas, the fleas' own step, what that does to the water and the sand.
+function fleaStep(dt, t) {
+  const cm = mind.cmd, F = Fleas.F, EV = Fleas.EV, st = S.hook.stir;
+  if (cm.strike) FLEAS.pinned(cm.strike - 1, mind.sure);
+  if (cm.miss) FLEAS.startle(cm.miss - 1, crab.x, crab.y);
+  if (cm.take) { FLEAS.take(cm.take - 1); FLT[cm.take - 1] = 0; }
+  if (cm.eaten) FLEAS.eaten(cm.eaten - 1);
+  const fc = FLEAS.c; fc[0] = dt; fc[1] = crab.x; fc[2] = crab.y; fc[3] = crab.vx; fc[4] = crab.vy; FLEAS.step();
+  for (let k = 0; k < NFLEA; k++) {
+    const f = FLEAS.f[k], o = 32 + k * 4;
+    if (f.st === F.HELD && (mind.state !== CrabMind.S.EAT || mind.tgt !== k)) FLEAS.eaten(k);   // a meal cut short: gulped
+    FLS[k] = f.st === F.HOP || f.st === F.FALL || f.st === F.SWIM ? 0 : FLS[k] + dt; FLT[k] += dt;
+    if (f.ev === EV.LAND_WATER || (f.ev === EV.LAND && f.h > 0.0006)) { RING.on = true; RING.x = f.x; RING.y = f.y; RING.t = t; }
+    if (f.ev === EV.LAND || f.ev === EV.LAND_WATER) { st[o] = f.x; st[o + 1] = f.y; st[o + 2] = 0.012; st[o + 3] = 0.9; if (FLEAS.t - f.born < 0.6) mind.landed(f.x, f.y); }
+    else if (f.st === F.SWIM) { st[o] = f.x; st[o + 1] = f.y; st[o + 2] = 0.01; st[o + 3] = Math.max(st[o + 3], 0.25); }
+    st[o + 3] *= Math.exp(-dt / 0.12);
+    if (f.ev === EV.BURROW) { for (let a = 0; a < 4; a++) throwSand(f.x, f.y, a * TAU / 4 + 0.4, 1, 0.3); }
+    if (f.ev === EV.IN) { const c = Math.floor((f.x - VX) / (CW / PT)), r = Math.floor((f.y - VY) / (CHh / PT)); mark(c, r, '.', 0.26, 0.5, t, true); groundBox(c, c, r, r); }   // where it went in
+  }
+}
+// What the crab sees of them (the mind's prey), and where the sim should look (one texel each, with the crab's read).
+function fleaSense() {
+  const P = mind.prey, q = senseQ, F = Fleas.F; let any = 0;
+  for (let k = 0; k < NFLEA; k++) {
+    const f = FLEAS.f[k], o = k * 5;
+    P[o] = f.x; P[o + 1] = f.y; P[o + 3] = FLS[k]; P[o + 4] = f.alarm;
+    P[o + 2] = f.st === F.REST ? 1 : f.st === F.HOP || f.st === F.FALL ? 2 : f.st === F.SWIM ? 3 : f.st === F.OFF ? 0 : 4;
+    q.pts[k * 2] = f.x; q.pts[k * 2 + 1] = f.y; if (f.st !== F.OFF) any = 1;
+  }
+  q.np = any ? NFLEA : 0;
+}
+// A new read-back: each flea's water, once a read made after it landed has come in.
+function fleaWater(q) {
+  for (let k = 0; k < NFLEA; k++) {
+    const f = FLEAS.f[k]; if (q.npRead <= k || q.n < f.n0 + 2) continue;
+    const o = (SENSE_N * SENSE_N + k) * 4; f.h = q.data[o]; f.fx = q.data[o + 1]; f.fy = q.data[o + 2]; f.wet = q.data[o + 3]; f.ok = 1;
+  }
+}
+function fleaDraw() {
+  const cw = CW / PT, ch = CHh / PT, F = Fleas.F;
+  for (let k = 0; k < NFLEA; k++) {                    // last frame's cells back to what they were
+    const i = FLC[k]; if (i < 0) continue; FLC[k] = -1;
+    if (KIND[i]) { SNAP[0] = 1e9; continue; }          // (under the crab: it repaints them whole next frame)
+    const sh = ov[0][i * 4 + 2]; baseCell(i); ov[0][i * 4 + 2] = sh; rowsDirty((i / COLS) | 0, (i / COLS) | 0);
+  }
+  for (let k = 0; k < NFLEA; k++) {
+    const f = FLEAS.f[k]; if (f.st === F.OFF) continue;
+    let x = f.x, y = f.y - 0.6 * f.z, g = 'ɕ', lv = FLEA_LV;
+    if (f.st === F.HOP || f.st === F.FALL) g = f.z > 0.006 ? "'" : 'ɕ';
+    else if (f.st === F.SWIM) { g = (f.roll / 0.12 | 0) % 2 ? 'ɔ' : 'ɕ'; lv *= 0.72; }
+    else if (f.st === F.BURROW) { g = f.u < 0.4 ? 'ɕ' : f.u < 0.75 ? ',' : '.'; lv *= 1 - 0.5 * f.u; }
+    else if (f.st === F.HELD) {                         // in its claws, at its mouth: eaten bit by bit
+      crab.toWorld(0.62 * W, 0); x = PX + crab.dx + crab.lx; y = PY + crab.dy + crab.ly;
+      g = FLT[k] < 1.2 ? 'ɕ' : FLT[k] < 2.2 ? ',' : '.';
+    }
+    const c = Math.floor((x - VX) / cw), r = Math.floor((y - VY) / ch);
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    const i = r * COLS + c;
+    if (KIND[i] && f.st !== F.HELD) continue;          // under the crab: hidden
+    const kd = KIND[i], gl = GLY[i];
+    SV[0] = lv * BR.v; SV[1] = 0; SV[2] = 170; setCell(i, 0, GI[g], -1); KIND[i] = kd; GLY[i] = gl;
+    FLC[k] = i; rowsDirty(r, r);
+  }
 }
 
 // The cover (beach2n): sinking in, a body cell is covered by sand once the edge, closing in from outside the legs to
@@ -908,10 +941,6 @@ function baseCell(i) {
     const a = markAlpha(i, crab.t);
     if (a > 0.01 && MKI[i]) { SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
     else if (a > 0.01) { SV[0] = MKL[i] * BR.v; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
-  }
-  if (FDA[i] > 0) {                                  // food (beach2q): a curl on a dim tile; a torn bit, only the glyph
-    const g = FDG[i], bit = g === GI[','] || g === GI["'"] || g === GI['`'];
-    SV[0] = FDA[i]; SV[1] = bit ? 0 : FOOD_TILE; SV[2] = 170; setCell(i, 0, FDG[i], -1); KIND[i] = 0; GLY[i] = 0;
   }
   if (LEGF[i] === FRAME && GEO.legs && coverAt(i)) { coverMark(i); LEGF[i] = 0; baseCell(i); return; }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
@@ -1057,7 +1086,7 @@ const SENSE_N = 32, SENSE_SX = 2, SENSE_SY = 4, SENSE_SEA = 0.68;
 const SENSE_EVERY = FPS === 60 ? 4 : FPS === 30 ? 6 : 12;
 let crab = null, mind = null, lastSense = -1, senseQ = null;
 // The pointer, in metres: the live one (the page's pointer moves over the frame), or a scripted one from the test file.
-const PTR = { on: false, x: 0, y: 0, px: 0, py: 0, moved: false, scripted: false };
+const PTR = { on: false, x: 0, y: 0, px: 0, py: 0, ax: 0, ay: 0, moved: false, scripted: false };
 function pointerAt(x, y, on) { PTR.on = on; if (on) { PTR.x = x; PTR.y = y; PTR.moved = true; S.fingerFeed(x, y); } }
 addEventListener('pointermove', e => {
   if (!S || PTR.scripted) return;
@@ -1065,6 +1094,12 @@ addEventListener('pointermove', e => {
   pointerAt(VX + (e.clientX - r.left) / r.width * S.SCR.w / PT, VY + (e.clientY - r.top) / r.height * S.SCR.h / PT, true);
 });
 addEventListener('pointerleave', () => { if (!PTR.scripted) PTR.on = false; });
+// A click drops a sand flea where the pointer is (beach2q).
+addEventListener('pointerdown', e => {
+  if (!S || PTR.scripted || e.target.closest('#ui')) return;
+  const r = S.canvas.getBoundingClientRect();
+  dropFlea(VX + (e.clientX - r.left) / r.width * S.SCR.w / PT, VY + (e.clientY - r.top) / r.height * S.SCR.h / PT);
+});
 document.addEventListener('mouseleave', () => { if (!PTR.scripted) PTR.on = false; });
 function think(t, dt) {
   // The pointer's speed, smoothed over a few frames.
@@ -1074,11 +1109,17 @@ function think(t, dt) {
     cur.vx += (vx - cur.vx) * k; cur.vy += (vy - cur.vy) * k; cur.x = PTR.x; cur.y = PTR.y;
   } else { cur.vx = cur.vy = 0; }
   cur.on = PTR.on; PTR.px = PTR.x; PTR.py = PTR.y;
+  // Held still (beach2q): how long it has stayed within 2 pt, and whether it is over the beach (sand or swash).
+  if (PTR.on && hyp(PTR.x - PTR.ax, PTR.y - PTR.ay) * PT <= 2) cur.still += dt;
+  else { cur.still = 0; PTR.ax = PTR.x; PTR.ay = PTR.y; }
+  cur.beach = PTR.y > S.Y_SHORE - 0.05 ? 1 : 0;
   // The water the sim read back last frame.
   if (senseQ.n !== lastSense) {
     lastSense = senseQ.n; mind.sense(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.x, crab.y);
     wetMap(senseQ.data, SENSE_N, senseQ.x0, senseQ.y0, SENSE_SX * S.DX, SENSE_SY * S.DX, crab.t);
+    fleaWater(senseQ);
   }
+  fleaSense();
   // How long since the water covered the sand under it (the food is in freshly wetted sand).
   const c = Math.floor((crab.x - VX) / (CW / PT)), r = Math.floor((crab.y - VY) / (CHh / PT));
   mind.wetAge = c >= 0 && r >= 0 && c < COLS && r < ROWS ? crab.t - MKW[r * COLS + c] : 999;
@@ -1119,14 +1160,14 @@ function onStep(t, dt) {
   const cm = mind.cmd;
   digStep(crab, cm, crab.t); printStep(crab, crab.t);
   if (cm.ball) stampBall(crab, crab.t);
-  grainsStep(dt); ringStep(crab.t);
+  fleaStep(dt, crab.t); grainsStep(dt); ringStep(crab.t);
   senseQ.wx = crab.x - SENSE_N / 2 * SENSE_SX * S.DX; senseQ.wy = crab.y - SENSE_SEA;
   const st = S.hook.stir, hid = crab.dug > 0.5;
   for (let k = 0; k < 8; k++) { const l = crab.legs[k]; st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = hid ? 0 : l.stir; }
   geometry(crab);
   legPosts(dt);
 }
-function onDraw() { if (!crab) return; marksFade(crab.t); L.paint(crab); grainsDraw(); }
+function onDraw() { if (!crab) return; marksFade(crab.t); L.paint(crab); grainsDraw(); fleaDraw(); }
 // The still frame: a resting pose where it is (crouched; dug in it stays dug in; at home, off screen, it stays there).
 function settle() {
   const was = mind.settle();
@@ -1142,10 +1183,11 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HO
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
   DUG, MBOX, markAlpha, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
-  FOOD: SCRAPS, RING, dropFood, foodRedraw, get FDA() { return FDA; },
+  RING, dropFlea, get fleas() { return FLEAS; }, FLT,
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
+    mind.ptm = PT; FLEAS = new Fleas(SEED, NFLEA, [VX + 0.1, VX + S.SCR.w / PT - 0.1, S.Y_SHORE - 0.1, HOME.edge - 0.09], S.Y_SHORE - 0.15); FLC.fill(-1);
     geometry(crab); for (let n = 0; n < 8; n++) { PF[n * 2] = LEGJ[n * 6 + 4]; PF[n * 2 + 1] = LEGJ[n * 6 + 5]; } },
 };
 
@@ -1173,15 +1215,15 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
-  FDG = new Uint8Array(N); FDA = new Float32Array(N);
   S.hook.tint = [1.08, 1.02, 0.9];
   S.hook.tint2 = CLAW_TINT;
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
     175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half
-  S.hook.tint3 = FOOD_TONE.map(v => v / 255);   // the food (beach2q)
+  S.hook.tint3 = FLEA_TONE.map(v => v / 255);   // the sand fleas (beach2q)
   S.hook.stirK = [2.2, 150]; S.hook.legK = [6, 1500];
-  senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array(SENSE_N * SENSE_N * 4), x0: 0, y0: 0, n: 0, wait: false };
+  senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array((SENSE_N * SENSE_N + 4) * 4), x0: 0, y0: 0, n: 0, wait: false,
+    pts: new Float32Array(8), np: 0, npRead: 0 };   // (after the window: the fleas' texels, beach2q)
   ov = S.hook.ov;
   HOME.edge = VY + S.SCR.h / PT; HOME.y = HOME.edge + 0.25;
   // It starts hanging out on the strip, facing the sea.

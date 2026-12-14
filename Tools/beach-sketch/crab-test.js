@@ -16,6 +16,8 @@
      crabTest.digDrop(4, 60, 'SIT')               (beach2n: the largest drop in drawn body cells while it digs in)
      crabTest.waterTimes(), then on a fresh load await crabTest.waterStills('w', times)
                                                   (beach2o: the claw-still poses over lit water; ?dpr=2)
+     await crabTest.gesture('catch')              (beach2q: the gestures, each a seeded scene; also escape, sea,
+                                                   beside, full, still, move; crabTest.GESTURES lists them)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -106,7 +108,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
     // (sitting, hiding or braced), home (going home or away off screen), busy (strolls and grooming while hungry),
     // reactions (startles, freezes, flight, threat, tumbles).
     timeIn: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, +v.toFixed(1)])),
-    share: Object.fromEntries(['hang out', 'chill', 'feed', 'dug in', 'home', 'busy', 'reaction'].map(k => [k, +((cat[k] || 0) / secs).toFixed(3)])),
+    share: Object.fromEntries(['hang out', 'chill', 'feed', 'dug in', 'home', 'busy', 'reaction', 'hunt', 'watch', 'trust'].map(k => [k, +((cat[k] || 0) / secs).toFixed(3)])),
     inView: +(1 - (time['away'] || 0) / secs).toFixed(3),
     meals: M.meals - m0, braces: M.braces - b0, sandBalls: balls.length, hungerEverySecond: hunger,
     stillInWater: { frames: wetStill, withPosts: wetStillFlow }, inWater: { frames: inWater, withPosts: inWaterPosts }, track };
@@ -172,6 +174,62 @@ T.SCENES = {
     tick(t) { const c = L.crab;
       if (t >= 0.5 && !this.a) { this.a = true; T.cursorPath({ x0: c.x - 0.7, y0: c.y - 0.45, x1: c.x + 0.7, y1: c.y - 0.4, dur: 6 }); }
       if (t >= 8 && !this.b) { this.b = true; T.cursorPath({ x0: c.x + 0.6, y0: c.y - 0.3, x1: c.x + 0.09, y1: c.y - 0.06, dur: 0.6, hold: 6 }); } } },
+};
+// ─── beach2q: the gestures (the page's 4d), each a seeded scene: a click drops a sand flea, the pointer held still ──
+// The pointer is drawn into the frame as the system cursor: it glides in, clicks (the flea drops where it is), and
+// glides off. Everything after the click is the crab's and the flea's own doing; a scene only sets the start (where
+// the crab is, how hungry, how calm) and, for the burrow, how long the flea waits (named where it does).
+function clickAt(x, y, from, dur = 1.3) {      // the pointer glides to (x, y) from `from` (dx, dy) over dur s, clicks, glides off
+  L.PTR.scripted = true;
+  T.cursorPath({ x0: x + from[0], y0: y + from[1], x1: x, y1: y, dur, hold: 0.25 });
+  return { x, y, from, t: S.clipT + dur };
+}
+function clickTick(c, t0) {                    // called each frame: the drop at the click, then off the way it came
+  if (!c.dropped && S.clipT >= c.t) { c.dropped = true; c.k = L.dropFlea(c.x, c.y); c.at = S.clipT - t0; }
+  if (c.dropped && !c.off && S.clipT >= c.t + 0.25) { c.off = true; T.cursorPath({ x0: c.x, y0: c.y, x1: c.x + c.from[0] * 1.4, y1: c.y + c.from[1] * 1.4, dur: 1.8 }); }
+}
+// (The water it felt where it was before is forgotten, and no big scare is due for 10 s: each starts calm.)
+// A scene may roll the crab's dice from another seed (the water stays the seed's): the outcome it shows (a miss).
+function reseed(k) { if (!k) return; let a = (k * 7919 + 17) >>> 0; L.mind.next = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 1; }; }
+const crabAt = (x, y, st, hunger, nerve) => { put(x, y, UPH, st, nerve); const M = L.mind; M.hunger = hunger; M.full = hunger < 0.35 ? 1 : 0; M.food = 0; M.timer = 20; M.task = -1;
+  const u = M.update; M.update = () => {}; M.cmd.vx = M.cmd.vy = 0; for (let k = 0; k < 3; k++) S.stepFrame(); M.update = u;   // (a fresh read where it is now)
+  M.arriveN = 0; M.refr[CrabMind.E.SCARE] = M.t - 30; };   // (no big scare in its first 10 s)
+T.GESTURES = {
+  // A flea on the dry strip, the crab hungry: it spots it, stalks, pounces, eats.
+  catch: { secs: 16, at: 26, go() { stepTo(this.at); crabAt(2.3, L.HOME.edge - 0.17, ST.REST, 0.9, 0.1); this.c = clickAt(2.8, L.HOME.edge - 0.3, [0.45, -0.35]); } },
+  // One that gets away: the crab misses, the flea hops off; left alone it burrows (here after 5 s, not 30 to 60,
+  // so it fits in the clip).
+  escape: { secs: 18, at: 26, go() { const q = new URLSearchParams(location.search), ex = +(q.get('ex') || 2.75), eh = +(q.get('eh') || 0.5);
+    stepTo(this.at); crabAt(2.3, L.HOME.edge - 0.17, ST.REST, eh, 0.1); reseed(+(q.get('dice') || this.dice)); this.c = clickAt(ex, L.HOME.edge - 0.36, [0.45, -0.35]); }, dice: 18,
+    after(k) { const f = L.fleas.f[k]; f.aloneAt = 5; } },
+  // One in the sea: the ring of glow, tumbled with the swash until it strands, then it hops again.
+  sea: { secs: 16, at: 34.2, go() { stepTo(this.at); crabAt(2.2, L.HOME.edge - 0.17, ST.REST, 0.2, 0.1); this.c = clickAt(2.9, 2.0, [0.4, -0.3]); } },
+  // Dropped right beside it: a flinch first, then (hungry) after it.
+  beside: { secs: 14, at: 26, go() { stepTo(this.at); crabAt(2.4, L.HOME.edge - 0.17, ST.REST, 0.9, 0.1); this.c = clickAt(2.4 + 0.16, L.HOME.edge - 0.24, [0.45, -0.35]); } },
+  // A full crab: it watches it, eyes and body turned to it, and only sometimes goes after it.
+  full: { secs: 16, at: 26, go() { stepTo(this.at); crabAt(2.3, L.HOME.edge - 0.17, ST.REST, 0.1, 0.1); this.c = clickAt(2.78, L.HOME.edge - 0.3, [0.45, -0.35]); } },
+};
+// Hold still: the pointer comes in slowly from far off and stays still on the sand; the crab, left alone a while,
+// edges over and stays beside it. move: then, once it has been beside it a few seconds, the pointer moves (12 pt
+// in 0.1 s) and it bolts.
+const still = (move) => ({ secs: move ? 18 : 16, at: 40,
+  go() { stepTo(this.at); crabAt(2.2, L.HOME.edge - 0.12, ST.REST, 0.2, 0.1); L.mind.timer = 30; this.p = [2.75, L.HOME.edge - 0.15];
+    L.PTR.scripted = true; T.cursorPath({ x0: this.p[0] + 0.5, y0: this.p[1] - 0.45, x1: this.p[0], y1: this.p[1], dur: 3, hold: 99 }); this.besideT = -1; },
+  tick(t) { const M = L.mind;
+    if (this.besideT < 0 && M.name === 'beside') this.besideT = t;
+    if (M.name === 'beside') this.dist.push(Math.hypot(L.crab.x - this.p[0], L.crab.y - this.p[1]));
+    if (move && this.besideT >= 0 && t > this.besideT + 4 && !this.moved) { this.moved = t; T.cursorPath({ x0: this.p[0], y0: this.p[1], x1: this.p[0] + 12 / S.PT_PER_M, y1: this.p[1], dur: 0.1, hold: 99 }); }
+    if (this.moved && !this.bolt && M.name === 'flee') this.bolt = t; } });
+T.GESTURES.still = still(false);
+T.GESTURES.move = still(true);
+T.gesture = async function (name, enc = null) {
+  const g = T.GESTURES[name]; g.go(); const t0 = S.clipT; g.dist = [];
+  const tick = t => { if (g.c) { clickTick(g.c, t0); if (g.c.dropped && g.after && !g.afterDone) { g.afterDone = true; g.after(g.c.k); } } if (g.tick) g.tick(t); };
+  const fleaLog = [];
+  const o = await T.run({ secs: g.secs, enc, log: enc, tick: t => { tick(t); if ((Math.round(t * 60) % 15) === 0) { const f = L.fleas.f[g.c ? g.c.k ?? 0 : 0]; fleaLog.push([+t.toFixed(2), f.st, +f.x.toFixed(3), +f.y.toFixed(3)]); } } });
+  o.click = g.c ? g.c.at : null; o.fleaLog = fleaLog;
+  if (g.p) { o.pointer = g.p; o.besideAt = g.besideT; o.movedAt = g.moved || null; o.boltAt = g.bolt || null; o.besideDist = g.dist.length ? [Math.min(...g.dist), Math.max(...g.dist)].map(v => +v.toFixed(3)) : null; }
+  return o;
 };
 T.scene = async function (name, enc = 'crab2m-' + name) {
   const sc = T.SCENES[name];
@@ -254,51 +312,6 @@ T.digStills = async function (name = 'dug', at = { x: 2.43, y: 2.5 }, walk = { x
   out.allGoneAfterHeave = gone; out.marksAt40s = liveMarks();
   return out;
 };
-// ─── beach2q stage 1: the food (stills) ────────────────────────────────────────────────────────────────────────
-// One scripted run (a puppet, not the mind), the same for each look (?food=dark or kelp): a scrap on the dry strip,
-// one on wet sand just after a drain, one dropped in the sea (its ring at 0.2 and 0.6 s), the crab picking at the dry
-// one, and the crab beside a still pointer, eyes up (the pointer drawn into the frame for reference). Each moment a
-// full frame (look/<name>-<moment>.png); returns where to crop (metres) and the water there.
-T.foodStills = async function (name = 'food', bare = false) {
-  S.paused = true;
-  const UPH = -Math.PI / 2, E = L.HOME.edge, out = { view: S.VIEW, pt: S.PT_PER_M, k: S.canvas.width / S.SCR.w, shot: {} };
-  const shot = async (m, x, y) => { S.render(); await T.still(`${name}-${m}`);
-    if (bare) { const on = L.FOOD.map(f => f.on); L.FOOD.forEach(f => { f.on = false; }); L.foodRedraw(); S.render(); await T.still(`${name}-${m}-bare`);
-      L.FOOD.forEach((f, i) => { f.on = on[i]; }); L.foodRedraw(); }   // the same moment without the food, for the no-black check
-    const cells = []; for (let i = 0; i < L.FDA.length; i++) if (L.FDA[i] > 0 && !L.KIND[i]) cells.push([i % S.COLS, (i / S.COLS) | 0]);
-    out.shot[m] = { t: +S.clipT.toFixed(2), x: +x.toFixed(3), y: +y.toFixed(3), water: +S.probe(x, y).h.toFixed(4), crab: [+L.crab.x.toFixed(3), +L.crab.y.toFixed(3)], cells }; };
-  const dry = { x: 1.95, y: E - 0.1 }, wet = { x: 2.3, y: 2.22 }, sea = { x: 1.8, y: 1.1 };
-  // The crab hangs out on the strip, away to the right, eyes wandering.
-  stepTo(18); put(3.05, E - 0.14, UPH, 0, 0.2);
-  let mode = 'rest', ptr = null;
-  T.puppet((cmd, t) => {
-    hold(cmd, UPH); cmd.look[0] = 0.25 * Math.sin(t * 0.9); cmd.look[1] = 0.25 * Math.sin(t * 0.7 + 1);
-    if (mode === 'pick') { cmd.heading = 0; const k = Math.floor(t / 0.45) % 2; cmd.pick[k] = 1; cmd.look[0] = cmd.look[1] = 0; }
-    if (mode === 'pointer') { const c = L.crab; cmd.heading = Math.atan2(ptr[1] - c.y, ptr[0] - c.x); cmd.look[0] = cmd.look[1] = 0.1; cmd.stand = 0.5; }
-  });
-  L.dropFood(dry.x, dry.y, 0, 0, false);
-  run(1); await shot('dry', dry.x, dry.y);
-  // Wet sand: the next run-up over the spot, drained.
-  const w = waterAt(wet.x, wet.y, S.clipT, 0.003, 0.1); out.runUp = w && +w.t.toFixed(2);
-  while (S.probe(wet.x, wet.y).h > 0.0005 || S.probe(wet.x, wet.y + 0.1).h > 0.0005) S.stepFrame();
-  run(0.4); L.dropFood(wet.x, wet.y, 1, 1, true);
-  run(0.8); await shot('wet', wet.x, wet.y);
-  // In the sea: the ring at 0.2 s and 0.6 s.
-  L.dropFood(sea.x, sea.y, 2, 2, false);
-  run(0.2); await shot('ring1', sea.x, sea.y);
-  run(0.4); await shot('ring2', sea.x, sea.y);
-  // Picking at the dry scrap: beside it, facing it, the claws reaching in turn.
-  put(dry.x - 0.2, dry.y + 0.01, 0, 0, 0.2); mode = 'pick';
-  run(1.6); await shot('pick', dry.x - 0.09, dry.y);
-  // Beside a still pointer, eyes up: about one and a half body widths off, facing it.
-  mode = 'pointer'; ptr = [2.62, E - 0.3];
-  put(ptr[0] + 0.26, E - 0.13, Math.PI * 1.2, 0, 0.2);
-  L.pointerAt(ptr[0], ptr[1], true); L.PTR.scripted = true;
-  run(1.5); await shot('pointer', ptr[0] + 0.13, E - 0.2);
-  L.PTR.on = false;
-  return out;
-};
-
 // ─── beach2n: the claws apart from the body (stills), and digging in without a pop (a measure) ─────────────────
 // The crab on the dry strip, facing the sea, in three poses: at rest (claws tucked), alert (the threat stance, claws
 // held out) and walking sideways (two moments of the step). Each a full frame (look/<name>-<pose>.png); returns where

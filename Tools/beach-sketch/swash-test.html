@@ -472,9 +472,10 @@ uniform vec2 uPace;                 // ?wave and ?drain: water coming in and goi
 uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
-uniform vec4 uStir[8];              // a hosted creature's feet: x, y (m), radius (m), strength 0..1 (all 0 unless hosted)
+uniform vec4 uStir[12];             // a hosted creature's feet (8), then its prey (4: sand fleas landing, beach2q): x, y (m),
+                                    // radius (m), strength 0..1 (all 0 unless hosted)
 uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
-uniform vec4 uRing;                 // a hosted thing landing in the water (beach2q, food): x, y (m), the ring's radius (m),
+uniform vec4 uRing;                 // a hosted thing landing in the water (beach2q, a sand flea): x, y (m), the ring's radius (m),
                                     // its strength 0..1; it stirs as the feet do, in a thin ring (0 unless hosted)
 uniform vec4 uLegA[8], uLegB[8], uLegBox;   // its legs in the water (as the velocity pass)
 uniform vec2 uLegK;                 // water running past a leg: glow per second and flashes per m² per s, per m/s
@@ -550,7 +551,7 @@ void main() {
   // deep enough for the cells to follow, brighter than anything the wave does later)
   glow -= uDT * glow / 0.35;
   float stirred = 0.0;                // feet on wet sand or in the water stir the glow where they land
-  for (int k = 0; k < 8; k++) {
+  for (int k = 0; k < 12; k++) {
     vec4 q = uStir[k];
     if (q.w <= 0.0) continue;
     vec2 dd = xy - q.xy; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
@@ -676,8 +677,8 @@ void main() {
 // The picture: tiles inset 1 pt with carved glyphs where the water glows as a body, light glyphs for lace and
 // sparkles, the ground by coverage (dry sand, wet sand, water).
 const RAMP = ':;t%SX8#@';
-const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•' + '~()s{}';   // the last 16 are for a hosted creature
-                                                    // (crab-body.html; • a sand ball, beach2m; ~()s{} the food's curls, beach2q)
+const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•' + 'ɕɔ';   // the last 12 are for a hosted creature
+                                                    // (crab-body.html; • a sand ball, beach2m; ɕ ɔ a sand flea, beach2q)
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D C0, C1, A;
@@ -686,7 +687,7 @@ uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
 // A hosted creature (crab-body.html), per cell; off unless a host sets uOv. O0: block level, block alpha, shadow, ink
 // (see below); O1 and O2: a pale glyph and a dark carved glyph, each as two glyph indices, their crossfade and its alpha.
 // The ink's tens (beach2o) are how far the cell takes the second tint (uOvTint2) instead of uOvTint, in 16ths: a
-// crab's claws in their own shade. Below 10 the cell is as before. Tens of 17 take a third tint, uOvTint3 (beach2q: food).
+// crab's claws in their own shade. Below 10 the cell is as before. Tens of 17 take a third tint, uOvTint3 (beach2q: a sand flea).
 uniform sampler2D O0, O1, O2;
 uniform float uOv; uniform vec3 uOvTint, uOvTint2, uOvTint3; uniform vec3 uOvAccent[4];
 out vec4 o;
@@ -885,7 +886,7 @@ let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = 
 // O0..O2 layouts in FS_DRAW) and HOOK.stir, and gets called once a sim frame (step) and before each picture (draw).
 // With no host nothing here changes the picture.
 // legA, legB, legBox (metres, as FS_VEL's legs() takes them in grid units), legK: see FS_VEL and FS_DYE2.
-const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(32), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
+const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(48), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
   legA: new Float32Array(32), legB: new Float32Array(32), legBox: new Float32Array([1, 1, 0, 0]), legK: [0, 0],
   ov: [0, 1, 2].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, -1] };
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
@@ -905,7 +906,10 @@ function uploadOverlay() {
 // until then the host keeps the last one. Every `every`-th sim frame only: in a browser, taking the buffer is a
 // round trip to the GPU process (about 0.45 ms however small the read), so the host reads only a few times a second.
 // With no host none of this is made or run.
-const SENSE_N = 32;
+// beach2q: the host may also name up to 4 points (HOOK.sense.pts: x, y metres; np of them: its prey, the sand fleas);
+// one texel each, depth, flow and the sand's wetness, read in the same read as the window (after it in the buffer,
+// so still one round trip) into data[SENSE_N² × 4 ...]. np 0 draws and reads nothing more.
+const SENSE_N = 32, SENSE_P = 4;
 const FS_SENSE = HEAD + `
 uniform sampler2D D; uniform ivec2 uO, uStride;
 out vec4 o;
@@ -915,19 +919,28 @@ void main() {
   vec2 v = vec2(0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b));
   o = vec4(s.r, v, max(d.g, d.b > 0.0 && d.b < 0.4 ? 1.0 : 0.0));
 }`;
+const FS_SENSEP = HEAD + `
+uniform sampler2D D; uniform ivec2 uP[${SENSE_P}];
+out vec4 o;
+void main() {
+  ivec2 p = uP[int(gl_FragCoord.x)];
+  vec4 s = st(p);
+  o = vec4(s.r, 0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b), texelFetch(D, W(p), 0).a);
+}`;
 let SENSE = null;
 function sensePick() {               // at the start of a frame: the last read, if the GPU has done it
   const q = HOOK.sense, g = SENSE; if (!q || !g || !g.sync) return;
   if (!q.wait && gl.getSyncParameter(g.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return;
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, q.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  gl.deleteSync(g.sync); g.sync = null; q.x0 = g.x0; q.y0 = g.y0; q.n++;
+  gl.deleteSync(g.sync); g.sync = null; q.x0 = g.x0; q.y0 = g.y0; q.npRead = g.np; q.n++;
 }
 function senseIssue() {              // at the end of a frame: the next read, unless one is still in flight
   const q = HOOK.sense; if (!q) return;
   if (!SENSE) {
-    SENSE = { prog: compile(FS_SENSE), tgt: target(SENSE_N, SENSE_N), pbo: gl.createBuffer(), sync: null, x0: 0, y0: 0 };
-    const u = SENSE.prog.u; gl.useProgram(SENSE.prog.p); gl.uniform1i(u.S, 0); gl.uniform1i(u.B, 1); gl.uniform1i(u.D, 2);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, SENSE_N * SENSE_N * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    SENSE = { prog: compile(FS_SENSE), tgt: target(SENSE_N, SENSE_N), pbo: gl.createBuffer(), sync: null, x0: 0, y0: 0,
+      progP: compile(FS_SENSEP), tgtP: target(SENSE_P, 1), ij: new Int32Array(SENSE_P * 2) };
+    for (const pr of [SENSE.prog, SENSE.progP]) { const u = pr.u; gl.useProgram(pr.p); gl.uniform1i(u.S, 0); gl.uniform1i(u.B, 1); gl.uniform1i(u.D, 2); }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, (SENSE_N * SENSE_N + SENSE_P) * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
   const g = SENSE; if (g.sync || frameN % (q.every || 1)) return;
   const i0 = Math.floor(q.wx / DX), j0 = Math.floor(q.wy / DX);
@@ -936,9 +949,16 @@ function senseIssue() {              // at the end of a frame: the next read, un
   bindTex(0, SA.t); bindTex(1, BED.t); bindTex(2, DA.t);
   gl.uniform2i(g.prog.u.uO, i0, j0); gl.uniform2i(g.prog.u.uStride, q.sx, q.sy);
   gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.readPixels(0, 0, SENSE_N, SENSE_N, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.readPixels(0, 0, SENSE_N, SENSE_N, gl.RGBA, gl.FLOAT, 0);
+  if (q.np > 0) {                    // the host's points, one texel each, after the window in the same buffer
+    for (let k = 0; k < SENSE_P; k++) { g.ij[k * 2] = k < q.np ? Math.floor(q.pts[k * 2] / DX) : 0; g.ij[k * 2 + 1] = k < q.np ? Math.floor(q.pts[k * 2 + 1] / DX) : 0; }
+    gl.useProgram(g.progP.p); gl.bindFramebuffer(gl.FRAMEBUFFER, g.tgtP.fb); gl.viewport(0, 0, SENSE_P, 1);
+    gl.uniform2iv(g.progP.u.uP, g.ij); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.readPixels(0, 0, SENSE_P, 1, gl.RGBA, gl.FLOAT, SENSE_N * SENSE_N * 16);
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   g.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-  g.x0 = i0 * DX; g.y0 = j0 * DX;
+  g.x0 = i0 * DX; g.y0 = j0 * DX; g.np = q.np || 0;
 }
 
 const P = {
