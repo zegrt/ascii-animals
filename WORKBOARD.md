@@ -751,8 +751,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     fixed numbers and scripted reactions are predetermined; held before more is built, plan in words to the director.
     Manager's plan: drives (fear, curiosity, hunger, familiarity) the crab follows; the moves stay as its vocabulary;
     the pointer first with a stop, then waves and food. The director: "the whole scene as a whole( in its essence
-    not, dont think too depp about this)" (2026-12-14). beach2r closes, superseded by beach2s.
-  - beach2s, an emergent scene (`briefs/beach2s.md`, plan 4e): open, to send once beach2r's hold reports.
+    not, dont think too depp about this)" (2026-12-14). beach2r closed (held at 55a905a, nothing built), superseded by beach2s.
+  - beach2s, an emergent scene (`briefs/beach2s.md`, plan 4e): building (the same builder thread, fresh context), from 55a905a.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

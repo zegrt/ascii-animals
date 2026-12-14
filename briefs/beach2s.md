@@ -3,7 +3,7 @@
 Size: Content (the director, 2026-12-14: "aslo like the lie and soul of it shoul be emergent not predetermined",
 then "the whole scene as a whole( in its essence not, dont think too depp about this)")
 Board commit: the commit that adds this brief (main)
-Branch: `beach-sketch`, from the tip beach2r's hold left (55a905a plus any WIP; take what helps, drop the rest).
+Branch: `beach-sketch`, from its tip 55a905a (beach2r built nothing).
 Page: `docs/plans/2026-12-12-crab-life.md` on main, section 4e (new), with 1 to 8. Read it whole first.
 Replaces beach2r (held): its intent stays (skittish but curious, not running away too much), its fixed numbers go.
 
