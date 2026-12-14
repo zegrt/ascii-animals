@@ -51,7 +51,7 @@
    ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
    the beach2g framing: the crab the same size on screen (bigger in the world) at either;
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
-   ?food=dark (default) or kelp: the food's two looks (beach2q stage 1, for the director to pick);
+   ?food=sea (default), leaf or strand: the food's looks (beach2q correction 1, for the director to pick);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -801,21 +801,26 @@ function printStep(C, t) {
 // ─── Food (beach2q, the page's 4d): a scrap of seaweed where you click ──────────────────────────────────────────
 // A few curled glyphs lying on the ground, in the scrap's own colour (the overlay's third tint): drawn as the legs are,
 // a pale glyph on a dim tile, so the curls read as one thing rather than letters; never black, never the glow's cyan.
-// Two looks for the director to pick (?food=): dark seaweed, olive brown, and a paler kelp. Each scrap is one of a few shapes (rows of glyphs round its middle, mirrored or not); its torn
-// bits (, ' `) are fainter. Under water it shows through, fainter; on wet sand a little darker. Landing in the water it
+// Looks for the director to pick (?food=), green (the director: "atleast a greenish color would help"), never cyan
+// or blue-green, so it doesn't read as the glow: a deep sea green, a brighter leaf green, and the leaf green as a
+// longer ragged strand (about 18 cm, fronds, no tiles). Each scrap is one of a few shapes (rows of glyphs round its
+// middle, mirrored or not); its torn bits (, ' `) are fainter. Under water it shows through, fainter; on wet sand a little darker. Landing in the water it
 // sends out a ring of glow (the sim stirs the plankton in a widening ring, swash-test.html uRing). A fixed pool.
-const FOOD_LOOK = { dark: [92, 84, 54], kelp: [142, 134, 94] };
-const FOOD_TONE = FOOD_LOOK[Q.get('food')] || FOOD_LOOK.dark;
-const FOOD_SHAPES = [[' (~s', "~s ,"], ['~s~ ', "` ~)"], ['{~  ', "'s~s"]];
+const FOOD_LOOK = { sea: { tone: [50, 112, 60], tile: 0.32 }, leaf: { tone: [104, 168, 62], tile: 0.32 }, strand: { tone: [104, 168, 62], tile: 0, strand: true } };
+const FOOD = FOOD_LOOK[Q.get('food')] || FOOD_LOOK.sea, FOOD_TONE = FOOD.tone, FOOD_TILE = FOOD.tile;
+const FOOD_SHAPES = FOOD.strand
+  ? [['  (  `  )', '~s~s~~s~(', " `  ) , '"], [" '  (  ` ", 's~~s~s~~,', '  ) `  ( ']]
+  : [[' (~s', "~s ,"], ['~s~ ', "` ~)"], ['{~  ', "'s~s"]];
 const FOOD_MIRROR = { '(': ')', ')': '(', '{': '}', '}': '{', '`': "'", "'": '`' };
-const NFOOD = 3, FOOD = Array.from({ length: NFOOD }, () => ({ on: false, x: 0, y: 0, shape: 0, flip: false, wet: 0, t: 0, c0: 0, r0: 0, c1: -1, r1: -1 }));
-const RING = { on: false, x: 0, y: 0, t: 0 }, FOOD_TILE = 0.32;
+const NFOOD = 3, SCRAPS = Array.from({ length: NFOOD }, () => ({ on: false, x: 0, y: 0, shape: 0, flip: false, wet: 0, t: 0, c0: 0, r0: 0, c1: -1, r1: -1 }));
+const RING = { on: false, x: 0, y: 0, t: 0 };
 let FDG = new Uint8Array(0), FDA = new Float32Array(0);
 // The cells of one scrap: glyph and strength, written into FDG and FDA (a cell keeps the strongest scrap's glyph).
 function foodCells(f, put) {
-  const cw = CW / PT, ch = CHh / PT, rows = FOOD_SHAPES[f.shape], c0 = Math.floor((f.x - VX) / cw) - 2, r0 = Math.floor((f.y - VY) / ch) - 1;
+  const cw = CW / PT, ch = CHh / PT, rows = FOOD_SHAPES[f.shape % FOOD_SHAPES.length], n = rows[0].length;
+  const c0 = Math.floor((f.x - VX) / cw) - (n >> 1), r0 = Math.floor((f.y - VY) / ch) - (rows.length >> 1);
   const fade = f.wet >= 2 ? 0.72 : f.wet >= 1 ? 0.9 : 1;
-  f.c0 = c0; f.r0 = r0; f.c1 = c0 + 4; f.r1 = r0 + rows.length - 1;
+  f.c0 = c0; f.r0 = r0; f.c1 = c0 + n - 1; f.r1 = r0 + rows.length - 1;
   for (let j = 0; j < rows.length; j++) for (let k = 0; k < rows[j].length; k++) {
     let g = rows[j][f.flip ? rows[j].length - 1 - k : k]; if (g === ' ') continue;
     if (f.flip && FOOD_MIRROR[g]) g = FOOD_MIRROR[g];
@@ -825,18 +830,18 @@ function foodCells(f, put) {
   }
 }
 function foodRedraw() {
-  for (const f of FOOD) if (f.c1 >= f.c0) { foodCells(f, false); groundBox(f.c0, f.c1, f.r0, f.r1); }
-  for (const f of FOOD) if (f.on) foodCells(f, true);
-  for (const f of FOOD) if (f.on) groundBox(f.c0, f.c1, f.r0, f.r1);
+  for (const f of SCRAPS) if (f.c1 >= f.c0) { foodCells(f, false); groundBox(f.c0, f.c1, f.r0, f.r1); }
+  for (const f of SCRAPS) if (f.on) foodCells(f, true);
+  for (const f of SCRAPS) if (f.on) groundBox(f.c0, f.c1, f.r0, f.r1);
 }
 // A scrap lands at (x, y): wet 0 on dry sand, 1 on wet sand, 2 in the water (then the ring). The oldest goes if all
 // three are out.
 function dropFood(x, y, wet, shape, flip) {
-  let f = FOOD.find(q => !q.on); if (!f) f = FOOD.reduce((a, b) => (b.t < a.t ? b : a));
+  let f = SCRAPS.find(q => !q.on); if (!f) f = SCRAPS.reduce((a, b) => (b.t < a.t ? b : a));
   Object.assign(f, { on: true, x, y, wet, t: crab.t, shape: shape ?? (crab.t * 7 | 0) % FOOD_SHAPES.length, flip: flip ?? ((crab.t * 13 | 0) % 2 === 1) });
   if (wet >= 2) { RING.on = true; RING.x = x; RING.y = y; RING.t = crab.t; }
   foodRedraw();
-  return FOOD.indexOf(f);
+  return SCRAPS.indexOf(f);
 }
 // The ring: a thin ring of stirred water widening from where it landed, quickly at first (about 20 cm in a second),
 // strongest at the splash and gone in about 1.2 s; the glow it leaves fades with the water's own (0.35 s).
@@ -1137,7 +1142,7 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HO
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
   DUG, MBOX, markAlpha, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
-  FOOD, RING, dropFood, foodRedraw, get FDA() { return FDA; },
+  FOOD: SCRAPS, RING, dropFood, foodRedraw, get FDA() { return FDA; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);

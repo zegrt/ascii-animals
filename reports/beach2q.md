@@ -72,3 +72,55 @@ Rulings:
 Suggestions: none.
 Noticed: none.
 Pushed and clean: yes (see the commit).
+
+# Correction 1: green (board 1a8f3f2)
+
+Status: done. The still is redone in green and waits for the director's pick.
+Work commit: the commit that adds this section on `beach-sketch` (parent 325e2b9).
+Files changed: `Tools/beach-sketch/crab-body.html`, `stills/crab-food.png`, `stills/crab-food-lifted.png` (new), this
+  report. Nothing else.
+Observed before editing: 325e2b9's still. The director: "it doesnt even read as food", "like atleast a greenish color
+  would help".
+
+## Show
+The sheet is too wide for all six columns, so it is split in two (the brief allows that):
+- `stills/crab-food.png`: true brightness.
+- `stills/crab-food-lifted.png`: lifted × 2.5.
+
+Each sheet has the same rows as before: dry sand, wet sand, the sea at 0.2 and 0.6 s, picking, and the still
+pointer. The columns:
+- **Deep sea green,** rgb(50, 112, 60): `?food=sea`, the default now.
+- **Leaf green,** rgb(104, 168, 62): `?food=leaf`.
+  - Both greens use 325e2b9's shapes and tiles unchanged: 4 × 2 cells, a pale curl on a dim tile.
+- **The leaf green as a strand:** `?food=strand`. It is one ragged frond, 9 × 3 cells (about 18 × 9 cm).
+  - Curls run along its stem (`~ s`), with fronds off it (`( )`) and fainter torn bits (`` ` ' , ``).
+  - It has no tiles. There are two shapes, each one mirrored or not.
+- Both greens have their hue between 95° and 130° and are clearly green. Neither is cyan or blue-green.
+- The old dark and kelp looks are gone.
+
+## Checks run
+- **No black.** Each moment was drawn again without the food (same frame) and compared pixel by pixel.
+  - A scrap only adds its own colour over the ground.
+  - Where it lies on something lit, it covers it, and those pixels get darker:
+    - In the sea at 0.2 s, ring glow dots: 73 px (sea green) and 52 px (leaf green). They drop to the scrap's own
+      colour, luma 30 and 47 at the lowest.
+    - On wet sand, picking and the pointer moments, the strand lies on glowing footprints the crab left about 15 s
+      earlier (seed 7's run before the scripted part). Between its glyphs those pixels drop to the plain wet sand,
+      luma 6, the same as the sand around it.
+  - Outside the scrap's cells, at most 1 level of 255 changes. That happens where the footprints are redrawn at the
+    exact moment instead of the last quarter-second fade tick.
+  - Correction to stage 1's report: its 0.2 s case is the same kind of covering.
+- **Nothing approved changes with no food:** I ran the suite again on this commit against 177d040.
+  - The water's state and dye hashes for seeds 7 and 12 match, and so do the crab's states.
+  - The scenes chill, dig, feed, pointer and wave match, and so do the cell kinds. Tumble gives no result on either
+    build.
+  - Picture hashes differ by stage 1's atlas rounding only (1 level of 255 on a few pixels).
+- **Sizes:** `crab-body.html` 1191 → 1196 lines.
+
+Rulings:
+- **The strand is the leaf green with no tiles,** as the brief asks. It is about 18 cm long, the middle of 15 to
+  20 cm.
+- **The crab picks at the strand's near end,** where its claws reach. That end is partly under them.
+
+Suggestions: none.
+Noticed: none.
