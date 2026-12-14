@@ -18,9 +18,15 @@
 
    The gestures (beach2q, the page's 4d): a click drops a sand flea (crab-flea.js; the host fills `prey`). Hungry, it
    spots one, turns, eyes up, stalks it stop-start, pounces and eats it with its claws to its mouth; it catches most,
-   not all. Full, it watches it, and only sometimes goes after it. A still pointer on the beach (the host fills
-   `cur.still`) invites trust: a crab left alone a while edges over in dashes and freezes, and stays beside it; a move
-   and it bolts. Waves still come first (every gesture state gives way to the table's reactions).
+   not all. Full, it watches it, and only sometimes goes after it. Waves still come first (every gesture state gives
+   way to the table's reactions).
+
+   Drives, not scripts (beach2s, the page's 4e; the pointer first): a few drives rise and fall with what it senses and
+   what happened, and it goes where they pull. Fear: something moving near it, faster or coming at it; it falls back
+   on its own. Curiosity: the pointer gentle or still on the beach; it wears off the longer it stays by it. Familiarity
+   with the pointer: grows while it is near and nothing bad happens, shrinks with each fright. How close it comes is
+   where curiosity and wariness balance (drives()); a jump in fear is a flinch, a hop back or a run, by how big it
+   is (fright()). The states are its moves.
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 (function () {
 const TAU = 2 * Math.PI, UP = -Math.PI / 2;           // up the screen is toward the sea
@@ -36,9 +42,9 @@ const TOP = 0.55, TOP15 = 0.22, SCUTTLE = 0.36, WALK = [0.1, 0.26], DEC = 0.25;
 // life: what critter life runs (1 eyes wander, 2 claws pick and wipe, 4 legs shuffle, 8 small turns, 16 walk in
 // bouts). prio: what may interrupt it (an event of lower priority is ignored). stand: body height.
 const S = { REST: 0, FORAGE: 1, HOME: 2, AWAY: 3, STARTLE: 4, FREEZE: 5, STEPBACK: 6, FLEE: 7, DUGIN: 8, THREAT: 9,
-  TUMBLE: 10, WANDER: 11, GROOM: 12, STALK: 13, POUNCE: 14, EAT: 15, WATCH: 16, TRUST: 17, BESIDE: 18 };
+  TUMBLE: 10, WANDER: 11, GROOM: 12, STALK: 13, POUNCE: 14, EAT: 15, WATCH: 16, CURIOUS: 17 };
 const NAMES = ['rest', 'forage', 'home', 'away', 'startle', 'freeze', 'step back', 'flee', 'dug in', 'threat', 'tumble',
-  'wander', 'groom', 'stalk', 'pounce', 'eat', 'watch', 'trust', 'beside'];
+  'wander', 'groom', 'stalk', 'pounce', 'eat', 'watch', 'curious'];
 const TABLE = [
   //  dur lo, hi   nd    life  prio stand
   [  10,   24, -0.2,  31,   0,  0.42],   // rest: hanging out in view, eyes idly turning, settling lower (shorter when nervous)
@@ -58,26 +64,25 @@ const TABLE = [
   [0.25, 0.4,    0,     0,   1,  0.58],   // pounce: a lunge at it, claws out
   [ 2.4,  4.2,   0,     5,   0,  0.40],   // eat: the claws to the mouth in turn
   [   3,    7,   0,     5,   0,  0.44],   // watch (full): eyes and body turned to the flea
-  [  40,   80,   0,     0,   0,  0.46],   // trust: toward the still pointer, dash and freeze, eyes up
-  [  40,   90,   0,    15,   0,  0.42],   // beside: by the still pointer, its small life
+  [   0,    0,   0,    15,   0,  0.44],   // curious: by the pointer, where the pulls balance; edging in, or back
 ];
-// The stop-start approach (stalk, trust): dash (s), freeze (s), speed (m/s), how close it comes (m, shell's middle to
-// the flea or the pointer; trust: one to two body widths off, picked each time).
-const GAIT = { [S.STALK]: [0.18, 0.4, 0.3, 0.9, 0.38, 0.5, 0.15, 0.15], [S.TRUST]: [0.3, 0.55, 0.45, 1.1, 0.24, 0.34, 0.23, 0.38] };
-const SIGHT = 1.0, CALM = 0.45, PREY = 5;     // how far it spots a flea (m); calm enough to trust; prey stride
+// The stalk's stop-start approach: dash (s), freeze (s), speed (m/s), how close it comes (m, shell's middle to the flea).
+const GAIT = [0.18, 0.4, 0.3, 0.9, 0.38, 0.5, 0.15];
+const SIGHT = 1.0, PREY = 5;                  // how far it spots a flea (m); prey stride
+// The pointer in the drives: how far it is noticed (m), how quickly nearness falls off (m), and the fright sizes
+// (fear rising this far above what it has already reacted to): a flinch, a hop back, a run.
+const P_SIGHT = 1.3, P_NEAR = 0.35, FLINCH = 0.12, HOP = 0.25, RUN = 0.5;
 // Why it is dug in: to sit a while (chill), to hide (a scare), to brace (a run-up washing over it).
 const DUG_SIT = 0, DUG_HIDE = 1, DUG_BRACE = 2;
 // What it does next when nothing sets it off (choose()): feed, hang out, wander, groom, sit dug in, go home.
 const WANT = { FORAGE: 0, REST: 1, WANDER: 2, GROOM: 3, SIT: 4, HOME: 5 }, NW = 6;
 // What sets off what (the page's table): the usual response, and when nervous or caught late.
-const E = { WAVE: 0, WATER: 1, FLASH: 2, FAR: 3, NEAR: 4, BETWEEN: 5, ALARM: 6, SCARE: 7, LAND: 8 };
+// (The pointer is not in the table: it moves the drives, PTR only marks it as the cause.)
+const E = { WAVE: 0, WATER: 1, FLASH: 2, ALARM: 3, SCARE: 4, LAND: 5, PTR: 6 };
 const REACT = [
   [S.STEPBACK, S.FREEZE],   // a run-up coming: step back uphill (or dig in and brace) | freeze, then dash uphill
   [S.STEPBACK, S.TUMBLE],   // water reaches it: scuttle up out of it | pushed or tumbled, then right itself and run
   [S.STARTLE,  S.FREEZE],   // a sparkle or glow flash close by: small startle | freeze
-  [-1,         S.STARTLE],  // the pointer far or slow: the eyes follow it | small startle
-  [S.FREEZE,   S.FREEZE],   // the pointer near and fast: freeze | freeze, then home or dug in
-  [S.THREAT,   S.THREAT],   // the pointer between it and home, close: threat stance, then back off sideways
   [S.STARTLE,  S.STARTLE],  // nothing it can name (noise): a small startle
   [S.FREEZE,   S.FREEZE],   // now and then something scares it: freeze, then home or dug in
   [S.STARTLE,  S.FREEZE],   // a flea dropped right beside it: a flinch | freeze
@@ -99,18 +104,22 @@ class CrabMind {
     this.want = new Float64Array(NW); this.last = -1; this.task = S.REST; this.why = DUG_SIT; this.clean = 0.1; this.homeW = 0.1;
     this.cause = -1; this.feedLeft = 0; this.braces = 0; this.meals = 0; this.wasWet = 0; this.dryT = 0; this.heave = 0;
     this.state = S.REST; this.timer = 2; this.t = 0; this.since = 0;
-    this.nerve = 0.2; this.habit = 0; this.after = AFTER_RESUME; this.resume = S.REST; this.resumeT = 2;
+    this.nerve = 0.2; this.after = AFTER_RESUME; this.resume = S.REST; this.resumeT = 2;
+    // The drives (drives()), each 0 to 1: fear, curiosity, familiarity with the pointer, and how used to it it has
+    // got (its curiosity wears off). felt: the fear it has already reacted to; react, peak: a fright on its way (a
+    // moment's reaction time, sized by the fear it reaches). motion: how much the pointer is moving; gap: where the
+    // pulls balance (m).
+    this.fear = 0; this.curious = 0; this.fam = 0; this.bored = 0; this.felt = 0; this.react = 0; this.peak = 0; this.motion = 0; this.gap = 0.3;
     this.gx = hx; this.gy = hy; this.spd = 0; this.moving = false; this.run = false; this.attn = UP;
     this.bout = 0; this.boutV = 0.18; this.pausing = 0;
     this.reach = edge - 0.35;                          // how far up the last run-ups came (m): below it the sand is wet
-    this.refr = new Float64Array(9).fill(-99);         // when each event last set something off
+    this.refr = new Float64Array(7).fill(-99);         // when each event last set something off
     this.eyeT = new Float64Array(2); this.eyeL = new Float64Array(2); this.flickT = new Float64Array(2);
     this.pickT = 0; this.pickS = 0; this.pickOn = 0; this.wipe = 0; this.lifeT = 2; this.jit = 0; this.turnT = 3;
     this.startles = 0; this.scares = 0; this.onState = null; this.attnH = UP; this.x = hx; this.y = hy; this.gt = 9;
     // The senses, reduced from the water window each frame (sense()), the pointer and the sand (filled by the host).
     this.wet = 0; this.fx = 0; this.fy = 0; this.arrive = 99; this.edge = -1; this.light = 0; this.lightWas = 0; this.wetAge = 999; this.arriveN = 0;
-    this.cur = { on: false, x: 0, y: 0, vx: 0, vy: 0, still: 0, beach: 0 };   // still: s within 2 pt; beach: over the sand or swash
-    this.ptm = 643; this.ax = 0; this.ay = 0;          // points per metre (host); where the pointer stood when it came to trust it
+    this.cur = { on: false, x: 0, y: 0, vx: 0, vy: 0, beach: 0 };   // beach: over the sand or swash
     // The fleas, as the host sees them (beach2q): x, y, kind (0 none, 1 on the sand, 2 in the air, 3 in the water,
     // 4 neither: going under, held), seconds since it last moved, its alarm. prey: which it is after (-1 none).
     this.prey = new Float64Array(3 * PREY); this.tgt = -1; this.sure = 0; this.ignoreT = 0; this.near0 = 0.3;
@@ -178,7 +187,7 @@ class CrabMind {
     const st = REACT[e][nerv ? 1 : 0];
     if (this.away()) return false;                           // off screen at home: nothing reaches it
     if (this.dugIn()) {                                      // dug in: a scare keeps it down (the eyes duck a moment)
-      if (e === E.NEAR || e === E.SCARE || e === E.FLASH) {
+      if (e === E.SCARE || e === E.FLASH) {
         this.refr[e] = this.t; this.cause = e; this.timer = Math.max(this.timer, this.r(2, 5)); this.flickT[0] = this.flickT[1] = this.r(0.4, 0.9);
         if (e !== E.FLASH) this.nerve = Math.min(1, this.nerve + 0.2);
         return true;
@@ -192,7 +201,7 @@ class CrabMind {
     else if (st === S.FREEZE) {
       if (this.state !== S.FREEZE && this.state !== S.STARTLE) { this.resume = this.state; this.resumeT = this.timer; }
       this.cause = e;
-      this.after = e === E.WAVE ? AFTER_UPHILL : e === E.NEAR || e === E.SCARE ? (nerv || this.near(0.16) ? AFTER_HIDE : AFTER_RESUME) : AFTER_RESUME;
+      this.after = e === E.WAVE ? AFTER_UPHILL : e === E.SCARE ? AFTER_HIDE : AFTER_RESUME;
       if (this.after === AFTER_HIDE) { this.scares++; this.nerve = Math.min(1, this.nerve + 0.35); }
       else this.nerve = Math.min(1, this.nerve + (e === E.WAVE ? 0.06 : 0.15));
       this.set(S.FREEZE, e === E.WAVE ? this.r(0.15, 0.35) : undefined);
@@ -208,14 +217,13 @@ class CrabMind {
     else if (st === S.TUMBLE) { this.scares++; this.nerve = Math.min(1, this.nerve + 0.4); this.cause = e; this.set(S.TUMBLE); this.moving = false; }
     return true;
   }
-  near(d) { const c = this.cur; return c.on && hyp(c.x - this.x, c.y - this.y) < d; }
 
   // One frame. body: the crab's body as it is (x, y, h, push: how hard the water pushes, over its grip; dug).
   update(body) {
     const dt = this.dt;
     this.t += dt; this.since += dt; this.timer -= dt; this.x = body.x; this.y = body.y;
     this.nerve *= Math.exp(-dt / 45);                  // jumpy right after a scare, bold after a long calm
-    const c = this.cmd, st = this.state, nerve = this.nerve, cur = this.cur;
+    const c = this.cmd, st = this.state, nerve = this.nerve;
     c.shuffle = -1; c.ball = 0; c.strike = c.miss = c.take = c.eaten = 0;
     // Hunger comes back slowly, at this meal's pace, wandering a little; feeding, it goes down with what it eats.
     this.hunger = clamp(this.hunger + dt * this.hRate * (0.75 + 0.5 * Math.sin(this.t * 0.013 + this.meal * 3)), 0, 1);
@@ -233,15 +241,7 @@ class CrabMind {
       this.event(E.WAVE, this.arrive < (this.pickOn ? 0.55 : 0.35));
     }
     if (this.light > 0.9 && this.lightWas <= 0.9 && this.t - this.refr[E.FLASH] > 6 && this.rand() < 0.5) this.event(E.FLASH, false);   // a fresh flash, now and then
-    if (cur.on) {
-      const dx = cur.x - this.x, dy = cur.y - this.y, d = hyp(dx, dy), sp = hyp(cur.vx, cur.vy);
-      const closing = -(dx * cur.vx + dy * cur.vy) / Math.max(d, 1e-3), hb = this.habit;
-      // Slow and near for a long time: it gets used to it.
-      this.habit = d < 0.4 && sp < 0.15 ? Math.min(1, hb + dt / 25) : Math.max(0, hb - dt / 40);
-      if (d < 0.22 * (1 - 0.4 * hb) && sp > 0.45 * (1 + 1.5 * hb) && this.t - this.refr[E.NEAR] > 2.5) this.event(E.NEAR, false);
-      else if (d < 0.3 && this.t - this.refr[E.BETWEEN] > 4 && !this.trusts() && this.between(dx, dy)) this.event(E.BETWEEN, false);
-      else if (d < 0.6 && closing > 0.12 && nerve > 0.5 && this.t - this.refr[E.FAR] > 3) this.event(E.FAR, true);
-    } else this.habit = Math.max(0, this.habit - dt / 40);
+    this.drives(dt);
     // Noise: small startles at nothing, now and then a real scare (about once every minute or two, with the
     // pointer and the water included).
     if (TABLE[this.state][3] & 16 || this.state === S.REST) {
@@ -256,9 +256,52 @@ class CrabMind {
     this.life();
   }
 
+  // ── The drives (beach2s, the page's 4e): the pointer first ──
+  drives(dt) {
+    const cur = this.cur, on = cur.on && !this.away();
+    const dx = cur.x - this.x, dy = cur.y - this.y, d = on ? hyp(dx, dy) : 9, sp = on ? hyp(cur.vx, cur.vy) : 0;
+    const closing = on ? Math.max(0, -(dx * cur.vx + dy * cur.vy) / Math.max(d, 1e-3)) : 0;
+    // Fear: the pointer moving near it, the more the faster it goes or the more it comes at it; less for a pointer it
+    // knows, more when it is nervous. It jumps at once and falls back on its own, slower when nervous.
+    this.motion = clamp((sp + closing) / 1.2, 0, 1);
+    const threat = 1.5 * this.motion * Math.exp(-d / P_NEAR) * (1 - 0.6 * this.fam) * (0.8 + 0.5 * this.nerve);
+    this.fear = threat > this.fear ? Math.min(1, threat) : this.fear * Math.exp(-dt / (1.5 + 4 * this.nerve));
+    // A fright: fear rising past what it has already reacted to. A moment's reaction time, then a flinch, a hop back
+    // or a run, by how high it got.
+    this.felt = Math.min(this.felt, this.fear);
+    if (this.react > 0) { this.peak = Math.max(this.peak, this.fear); if ((this.react -= dt) <= 0) this.fright(this.peak); }
+    else if (this.fear > this.felt + FLINCH) { this.react = this.r(0.05, 0.12); this.peak = this.fear; }
+    // Curiosity: the pointer gentle or still on the beach, within sight, the more the nearer. It wears off as it gets
+    // used to it (bored, while it sits by it), and comes back after a while away from it.
+    const gentle = on && cur.beach && d < P_SIGHT ? (1 - smooth(0.05, 0.4, sp)) * Math.exp(-d / 0.9) : 0, pull = gentle * (1 - this.bored);
+    this.curious += (pull - this.curious) * (1 - Math.exp(-dt / (pull > this.curious ? 1.2 : 4)));
+    this.bored = this.state === S.CURIOUS && !this.moving ? this.bored + dt / 150 * (1 - this.bored) : this.bored * Math.exp(-dt / 60);
+    // Familiarity: grows while it is near the pointer and calm; shrinks with each fright (fright()); fades slowly.
+    if (on && d < 0.6) this.fam += dt / 20 * (1 - this.fam) * (1 - d / 0.6) * Math.max(0, 1 - 5 * this.fear);
+    else this.fam *= Math.exp(-dt / 600);
+  }
+  // A fright of size p (the fear it reached): it costs some trust and leaves it more nervous. Then, by size and by
+  // what it is doing: a run (home if it's close, else away from the pointer; cut off from home, it stands up to it),
+  // a hop back (the further the bigger), or a flinch. Dug in, it stays down.
+  fright(p) {
+    this.felt = p; this.refr[E.PTR] = this.t; this.cause = E.PTR;
+    this.fam *= 1 - 0.6 * p; this.nerve = Math.min(1, this.nerve + 0.4 * p);
+    const st = this.state, prio = TABLE[st][4], cur = this.cur, ax = this.x - cur.x, ay = this.y - cur.y, a = hyp(ax, ay) || 1;
+    if (this.away()) return;
+    if (this.dugIn()) { this.timer = Math.max(this.timer, this.r(2, 5) * (1 + p)); this.flickT[0] = this.flickT[1] = this.r(0.4, 0.9); return; }
+    if (st === S.FORAGE) this.feedLeft = this.timer;
+    if (p > RUN && prio < 4) {
+      this.scares++;
+      if (a < 0.3 && this.between(-ax, -ay)) { this.set(S.THREAT); this.moving = false; }
+      else if (this.y > this.edge0 - 0.25 && ay > -0.05) { this.set(S.FLEE); this.goTo(this.hx + (this.x - this.hx) * 0.6, this.hy, this.top(), this.fps > 15); }
+      else { const k = this.r(0.35, 0.5) / a; this.set(S.FLEE); this.goTo(this.x + ax * k, this.y + ay * k, this.top(), this.fps > 15); }
+    } else if (p > HOP && prio <= 1) {
+      this.startles++; this.task = st === S.FORAGE ? S.FORAGE : S.REST;
+      const k = (0.06 + 0.6 * p) / a; this.set(S.STEPBACK); this.goTo(this.x + ax * k, this.y + ay * k, Math.min(this.top(), 0.2 + 0.7 * p), p > 0.4);
+    } else if (prio < 1) { this.startles++; this.resume = st; this.resumeT = this.timer; this.set(S.STARTLE); }
+  }
+
   // ── The gestures (beach2q) ──
-  trusts() { return this.state === S.TRUST || this.state === S.BESIDE; }
-  calm() { return this.nerve < CALM && this.t - Math.max(this.refr[E.NEAR], this.refr[E.SCARE], this.refr[E.BETWEEN], this.refr[E.FAR]) > 10; }
   hungry() { return !this.full; }
   // The nearest flea it could spot (on the sand or in the air, within sight), or -1; its distance in this.near0.
   spot() {
@@ -271,11 +314,10 @@ class CrabMind {
   }
   // A flea dropped close by (the host, as it lands): a flinch first.
   landed(x, y) { if (hyp(x - this.x, y - this.y) < 0.22 && this.t - this.refr[E.LAND] > 2) this.event(E.LAND, false); }
-  // What it notices this frame: a flea (hungry: it hunts; full: it watches), else a still pointer on the beach.
+  // What it notices this frame: a flea (hungry: it hunts; full: it watches), else the pointer, if it is curious enough.
   gestures() {
-    const st = this.state, cur = this.cur;
-    if (this.trusts() && (!cur.on || hyp(cur.x - this.ax, cur.y - this.ay) * this.ptm > 5)) { if (cur.on) this.bolt(); else this.choose(); return; }
-    const free = st === S.REST || st === S.FORAGE || st === S.WANDER || st === S.GROOM || st === S.TRUST || st === S.BESIDE
+    const st = this.state;
+    const free = st === S.REST || st === S.FORAGE || st === S.WANDER || st === S.GROOM || st === S.CURIOUS
       || (st === S.DUGIN && this.why === DUG_SIT) || st === S.AWAY || st === S.HOME;
     if (!free) return;
     const k = this.prey[2] || this.prey[PREY + 2] || this.prey[2 * PREY + 2] ? this.spot() : -1;
@@ -286,21 +328,17 @@ class CrabMind {
         if (st !== S.WATCH && st !== S.DUGIN) { this.tgt = k; this.set(S.WATCH); this.moving = false; this.ignoreT = this.t + 12; return; }
       }
     }
-    if (st === S.TRUST || st === S.BESIDE || !cur.on || cur.still < 3 || !cur.beach || !this.calm()) return;
-    if (st === S.DUGIN) { this.heaveOut(); return; }            // dug in: it heaves out first
-    this.ax = cur.x; this.ay = cur.y; this.set(S.TRUST); this.near0 = this.r(GAIT[S.TRUST][6], GAIT[S.TRUST][7]); this.dash = 0; this.halt = this.r(0.3, 0.8); this.moving = true;
+    // Curious enough: over to the pointer (dug in, it heaves out first, once its fear has gone). It stays by it while
+    // its curiosity holds (step()); where it stops is plan()'s.
+    if (st === S.CURIOUS || st === S.AWAY || this.curious < 0.3) return;
+    if (st === S.DUGIN) { if (this.fear < 0.05) this.heaveOut(); return; }
+    if (st === S.FORAGE) this.feedLeft = this.timer;
+    this.set(S.CURIOUS); this.dash = 0; this.halt = this.r(0.3, 0.8); this.moving = false;
   }
   hunt(k) {
     if (this.state === S.DUGIN) this.heave = 0.4;
     if (this.state === S.FORAGE) this.feedLeft = this.timer;
     this.tgt = k; this.set(S.STALK); this.dash = 0; this.halt = this.r(0.35, 0.7); this.moving = true;   // turns to it first
-  }
-  // A move of the pointer while it trusted it: off, away from it (home if the edge is close).
-  bolt() {
-    this.scares++; this.nerve = Math.min(1, this.nerve + 0.35); this.refr[E.NEAR] = this.t; this.cause = E.NEAR;
-    const cur = this.cur, ax = this.x - cur.x, ay = this.y - cur.y, a = hyp(ax, ay) || 1;
-    if (this.y > this.edge0 - 0.25 && ay > -0.05) { this.set(S.FLEE); this.goTo(this.hx + (this.x - this.hx) * 0.6, this.hy, this.top(), this.fps > 15); }
-    else { this.set(S.FLEE); this.goTo(this.x + ax / a * this.r(0.35, 0.5), this.y + ay / a * this.r(0.35, 0.5), this.top(), this.fps > 15); }
   }
   // Is the pointer between it and home (and close to the line home)?
   between(dx, dy) {
@@ -336,8 +374,6 @@ class CrabMind {
         break;
       case S.FREEZE:
         if (!done) break;
-        // Still right there when the freeze ends: it hides.
-        if (this.after === AFTER_RESUME && this.near(0.16)) { this.after = AFTER_HIDE; this.scares++; this.nerve = Math.min(1, this.nerve + 0.35); }
         if (this.after === AFTER_HIDE) this.hide();
         else if (this.after === AFTER_UPHILL) { this.set(S.FLEE); this.goTo(this.x + this.r(-0.1, 0.1), Math.min(this.y + this.r(0.3, 0.45), this.stripY()), this.top(), this.fps > 15); }
         else this.carryOn();
@@ -346,7 +382,7 @@ class CrabMind {
       case S.STEPBACK:
         if (arrived) {
           if (this.arrive < 0.8 || this.wet > 0.0008) this.goTo(this.x, this.y + 0.15, this.spd, false);   // still coming: further
-          else { this.reachUp(); if (this.task === S.FORAGE && !this.full) this.backToFeed(); else this.choose(); }
+          else { this.reachUp(); if (this.task === S.FORAGE && !this.full) this.backToFeed(); else if (this.task === S.REST) this.set(S.REST, this.r(1, 3)); else this.choose(); }
         }
         break;
       case S.FLEE:
@@ -382,7 +418,7 @@ class CrabMind {
         if (done || kind === 0 || kind === 4) { this.giveUp(); break; }
         if (kind === 3) break;                            // in the water: it waits, watching
         const d = hyp(this.prey[o] - this.x, this.prey[o + 1] - this.y);
-        if (d < GAIT[S.STALK][6] + 0.03 && kind === 1 && this.since > 0.5) {
+        if (d < GAIT[6] + 0.03 && kind === 1 && this.since > 0.5) {
           this.set(S.POUNCE); this.sure = this.rand() < 0.82 - 0.5 * Math.min(1, this.prey[o + 4]) ? 1 : 0;
           this.cmd.strike = this.tgt + 1;
           this.goTo(this.prey[o] - (this.prey[o] - this.x) / d * 0.07, this.prey[o + 1] - (this.prey[o + 1] - this.y) / d * 0.07, this.top(), true);
@@ -413,12 +449,8 @@ class CrabMind {
         else if (done) { if (kind !== 3 && this.rand() < 0.25) this.hunt(this.tgt); else { this.tgt = -1; this.choose(); } }   // only sometimes after it
         break;
       }
-      case S.TRUST:
-        if (hyp(this.cur.x - this.x, this.cur.y - this.y) < this.near0 + 0.03) { this.set(S.BESIDE); this.moving = false; }
-        break;
-      case S.BESIDE:
-        if (hyp(this.cur.x - this.x, this.cur.y - this.y) > this.near0 + 0.12) { this.set(S.TRUST); this.dash = 0; this.halt = this.r(0.3, 0.8); this.moving = true; }
-        else if (done) { if (this.hunger > 0.85) this.choose(); else this.set(S.BESIDE); }
+      case S.CURIOUS:                                     // until its curiosity runs out (bored, or the pointer gone)
+        if (this.curious < 0.12) this.choose();
         break;
     }
   }
@@ -489,24 +521,39 @@ class CrabMind {
     c.tumble = st === S.TUMBLE ? 1 : 0; c.skid = 0; c.acc = 1.2; c.turnK = 55;
     c.dug = st === S.DUGIN ? 1 : 0; c.dugFast = st === S.DUGIN && this.why === DUG_BRACE ? 1 : 0;
     c.carry = st === S.THREAT || st === S.POUNCE ? 1 : 0.06;
-    // What it watches: the pointer when it is close and moving, else the sea; a flea it is after or watching; the
-    // pointer it trusts.
+    // What it watches: a flea it is after or watching; the pointer while it is curious about it or wary of it; else
+    // the sea.
     let attn = UP;
-    if (cur.on && hyp(cur.x - this.x, cur.y - this.y) < 0.6 && (st === S.THREAT || st === S.FREEZE || st === S.DUGIN))
-      attn = Math.atan2(cur.y - this.y, cur.x - this.x);
-    const g = st >= S.STALK, tx = !g ? 0 : st >= S.TRUST ? cur.x : this.prey[this.tgt * PREY], ty = !g ? 0 : st >= S.TRUST ? cur.y : this.prey[this.tgt * PREY + 1];
+    if (cur.on && (this.fear > 0.03 || this.curious > 0.15 || st === S.THREAT)) attn = Math.atan2(cur.y - this.y, cur.x - this.x);
+    const g = st >= S.STALK, tx = !g ? 0 : st === S.CURIOUS ? cur.x : this.prey[this.tgt * PREY], ty = !g ? 0 : st === S.CURIOUS ? cur.y : this.prey[this.tgt * PREY + 1];
     if (g) { attn = Math.atan2(ty - this.y, tx - this.x); this.lookA = attn; }
     this.attn = attn;
-    // Stop-start toward it (stalk, trust): a dash, then a freeze (only the eyes move), each its own length.
-    if (st === S.STALK || st === S.TRUST) {
-      const G = GAIT[st], d = hyp(tx - this.x, ty - this.y), stop = st === S.TRUST ? this.near0 : G[6];
-      if (this.dash > 0) { this.dash -= dt; if (this.dash <= 0) this.halt = this.r(G[2], G[3]) * (st === S.TRUST ? 1 + this.nerve : 1); }
+    // After a flea: stop-start, a dash, then a freeze (only the eyes move), each its own length.
+    if (st === S.STALK) {
+      const G = GAIT, d = hyp(tx - this.x, ty - this.y), stop = G[6];
+      if (this.dash > 0) { this.dash -= dt; if (this.dash <= 0) this.halt = this.r(G[2], G[3]); }
       else if (this.halt > 0) this.halt -= dt;
-      else if (d > stop + 0.02 && (st === S.TRUST || this.prey[this.tgt * PREY + 2] !== 3)) { this.dash = this.r(G[0], G[1]); this.dashV = this.r(G[4], G[5]); }
+      else if (d > stop + 0.02 && this.prey[this.tgt * PREY + 2] !== 3) { this.dash = this.r(G[0], G[1]); this.dashV = this.r(G[4], G[5]); }
       const k = Math.max(0, d - stop) / Math.max(d, 1e-3);
       this.goTo(this.x + (tx - this.x) * k, this.y + (ty - this.y) * k, this.dash > 0 ? this.dashV : 0, false);
       if (this.dash <= 0) { this.moving = false; c.freeze = this.since > 0.5 ? 1 : 0; }   // (it turns to it first)
-      else c.acc = st === S.STALK ? 5 : 3;               // a dash: quick off the mark
+      else c.acc = 5;                                    // a dash: quick off the mark
+    }
+    // By the pointer: it stops where curiosity and wariness balance. Wariness is less the better it knows the pointer,
+    // more while it is afraid or the pointer moves. From further off it comes in stop-start (the freezes longer the
+    // warier and the less curious); too close, it sidesteps back; there, its small life.
+    if (st === S.CURIOUS) {
+      const ax = this.x - cur.x, ay = this.y - cur.y, d = hyp(ax, ay) || 1e-3;
+      const wary = 0.004 + 0.03 * (1 - this.fam) + 0.2 * this.fear + 0.03 * this.motion;
+      const gap = this.gap = clamp(Math.sqrt(wary / Math.max(this.curious, 0.05)), 0.13, 1.2), k = gap / d;
+      if (d > gap + 0.015) {
+        if (this.dash > 0) { this.dash -= dt; if (this.dash <= 0) this.halt = this.r(0.35, 1) * (1 + this.nerve + 3 * this.fear) * (1.4 - this.curious); }
+        else if (this.halt > 0) this.halt -= dt;
+        else { this.dash = this.r(0.25, 0.5); this.dashV = 0.14 + 0.24 * this.curious; }
+        this.goTo(cur.x + ax * k, cur.y + ay * k, this.dash > 0 ? this.dashV : 0, false);
+        if (this.dash <= 0) { this.moving = false; c.freeze = 1; } else c.acc = 3;
+      } else if (d < gap - 0.04) { this.dash = 0; this.goTo(cur.x + ax * k, cur.y + ay * k, 0.08 + 0.5 * this.fear, false); }
+      else { this.dash = 0; this.moving = false; }
     }
     let vx = 0, vy = 0;
     if (this.moving && !c.freeze && st !== S.TUMBLE && st !== S.THREAT && st !== S.DUGIN && st !== S.AWAY) {
@@ -552,7 +599,7 @@ class CrabMind {
         const a = angleDiff(this.attnH || UP, Math.atan2(cur.y - this.y, cur.x - this.x));   // the eyes follow it
         look = clamp(Math.sin(a) * 0.9, -0.8, 0.8);
       }
-      if (this.state >= S.STALK && this.state !== S.EAT && this.state !== S.BESIDE) look = clamp(Math.sin(angleDiff(this.attnH, this.lookA)) * 0.9, -0.8, 0.8);   // on the flea, the pointer
+      if (this.state >= S.STALK && this.state !== S.EAT && (this.state !== S.CURIOUS || this.moving || this.fear > 0.05)) look = clamp(Math.sin(angleDiff(this.attnH, this.lookA)) * 0.9, -0.8, 0.8);   // on the flea, the pointer
       c.look[s] = this.state === S.DUGIN ? 0.35 * look : look;   // dug in only the eyes show: they keep level
       if ((L & 1) && this.flickT[s] < -this.r(2, 7)) this.flickT[s] = this.r(0.12, 0.25);           // a flick down
       c.eyes[s] = this.flickT[s] > 0 ? 0.15 : 1;
@@ -616,7 +663,7 @@ CrabMind.category = function (m) {
   if (st === S.DUGIN) return 'dug in';
   if (st === S.FORAGE || (st === S.STEPBACK && m.task === S.FORAGE)) return 'feed';
   if (st === S.STALK || st === S.POUNCE || st === S.EAT) return 'hunt';
-  if (st === S.TRUST || st === S.BESIDE) return 'trust';
+  if (st === S.CURIOUS) return 'curious';
   if (st === S.WATCH) return 'watch';
   if (st === S.REST || st === S.GROOM || st === S.WANDER) return m.full ? 'chill' : st === S.REST ? 'hang out' : 'busy';
   return 'reaction';

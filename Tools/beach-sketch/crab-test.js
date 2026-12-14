@@ -17,7 +17,8 @@
      crabTest.waterTimes(), then on a fresh load await crabTest.waterStills('w', times)
                                                   (beach2o: the claw-still poses over lit water; ?dpr=2)
      await crabTest.gesture('catch')              (beach2q: the gestures, each a seeded scene; also escape, sea,
-                                                   beside, full, still, move; crabTest.GESTURES lists them)
+                                                   beside, full; crabTest.GESTURES lists them)
+     await crabTest.pointer('gentle')            (beach2s: the pointer in the drives; also still, move, flick)
 
    Every run is deterministic for its seed: the sim reads the water back synchronously (sense.wait), so each frame
    sees the last frame's water whatever the GPU's timing.
@@ -41,7 +42,7 @@ function passStart(p, t) {
 }
 function cursorStep(t, passes) {            // t: seconds into the run
   if (passes) for (const p of passes) if (!p.done && t >= p.t) { p.done = true; passStart(p, S.clipT); }
-  if (!pass.on) { L.PTR.on = false; return; }
+  if (!pass.on) { if (!KP.keys) L.PTR.on = false; return; }   // (a keyframed pointer, beach2s, runs itself)
   const u = (S.clipT - pass.t0) / pass.dur;
   if (u > 1 + (pass.hold || 0) / pass.dur) { pass.on = false; L.PTR.on = false; return; }
   const e = pass.kind === 'far' ? Math.min(1, u) : smooth(0, 1, Math.min(1, u));
@@ -108,7 +109,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
     // (sitting, hiding or braced), home (going home or away off screen), busy (strolls and grooming while hungry),
     // reactions (startles, freezes, flight, threat, tumbles).
     timeIn: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, +v.toFixed(1)])),
-    share: Object.fromEntries(['hang out', 'chill', 'feed', 'dug in', 'home', 'busy', 'reaction', 'hunt', 'watch', 'trust'].map(k => [k, +((cat[k] || 0) / secs).toFixed(3)])),
+    share: Object.fromEntries(['hang out', 'chill', 'feed', 'dug in', 'home', 'busy', 'reaction', 'hunt', 'watch', 'curious'].map(k => [k, +((cat[k] || 0) / secs).toFixed(3)])),
     inView: +(1 - (time['away'] || 0) / secs).toFixed(3),
     meals: M.meals - m0, braces: M.braces - b0, sandBalls: balls.length, hungerEverySecond: hunger,
     stillInWater: { frames: wetStill, withPosts: wetStillFlow }, inWater: { frames: inWater, withPosts: inWaterPosts }, track };
@@ -209,26 +210,57 @@ T.GESTURES = {
   // A full crab: it watches it, eyes and body turned to it, and only sometimes goes after it.
   full: { secs: 16, at: 26, go() { stepTo(this.at); crabAt(2.3, L.HOME.edge - 0.17, ST.REST, 0.1, 0.1); this.c = clickAt(2.78, L.HOME.edge - 0.3, [0.45, -0.35]); } },
 };
-// Hold still: the pointer comes in slowly from far off and stays still on the sand; the crab, left alone a while,
-// edges over and stays beside it. move: then, once it has been beside it a few seconds, the pointer moves (12 pt
-// in 0.1 s) and it bolts.
-const still = (move) => ({ secs: move ? 18 : 16, at: 40,
-  go() { stepTo(this.at); crabAt(2.2, L.HOME.edge - 0.12, ST.REST, 0.2, 0.1); L.mind.timer = 30; this.p = [2.75, L.HOME.edge - 0.15];
-    L.PTR.scripted = true; T.cursorPath({ x0: this.p[0] + 0.5, y0: this.p[1] - 0.45, x1: this.p[0], y1: this.p[1], dur: 3, hold: 99 }); this.besideT = -1; },
-  tick(t) { const M = L.mind;
-    if (this.besideT < 0 && M.name === 'beside') this.besideT = t;
-    if (M.name === 'beside') this.dist.push(Math.hypot(L.crab.x - this.p[0], L.crab.y - this.p[1]));
-    if (move && this.besideT >= 0 && t > this.besideT + 4 && !this.moved) { this.moved = t; T.cursorPath({ x0: this.p[0], y0: this.p[1], x1: this.p[0] + 12 / S.PT_PER_M, y1: this.p[1], dur: 0.1, hold: 99 }); }
-    if (this.moved && !this.bolt && M.name === 'flee') this.bolt = t; } });
-T.GESTURES.still = still(false);
-T.GESTURES.move = still(true);
+// ─── beach2s stop 1: the pointer in the drives (the page's 4e) ──────────────────────────────────────────────────
+// Each a seeded scene: the crab hanging out on the strip, calm, never having met the pointer; the pointer scripted as
+// keyframes [t (s from the start), x, y (m from the crab's start), linear?] (eased into each key unless the key says
+// linear) and drawn as the system cursor. Everything the crab does is its drives' doing. A scene's tick may add keys
+// when the crab has done something (`after`: when it has sat still by the pointer that long).
+const KP = { keys: null, x: 0, y: 0, t0: 0 };
+function keysStep() {
+  const K = KP.keys, t = S.clipT - KP.t0;
+  if (!K || t < K[0][0]) { L.PTR.on = false; return; }
+  let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
+  const a = K[i], b = K[Math.min(i + 1, K.length - 1)], u = b === a ? 0 : (t - a[0]) / (b[0] - a[0]), e = b[3] ? u : smooth(0, 1, u);
+  L.pointerAt(KP.x + a[1] + (b[1] - a[1]) * e, KP.y + a[2] + (b[2] - a[2]) * e, true);
+}
+T.POINTER = {
+  // Gentle, then still: the pointer comes in and drifts slowly over the sand, never quite still, then comes to rest.
+  gentle: { secs: 20, keys: [[0.3, 0.85, -0.45], [3.3, 0.6, -0.12], [6.5, 0.38, -0.02, 1], [9.5, 0.12, -0.1, 1], [11, 0.05, -0.08]] },
+  // Still: it glides in and stays.
+  still: { secs: 18, keys: [[0.3, 0.85, -0.4], [3.3, 0.55, 0.02]] },
+  // Still, a move, then still again: once the crab has sat by it 5 s, the pointer moves 12 cm (0.25 s) and stops.
+  move: { secs: 21, keys: [[0.3, 0.85, -0.4], [3.3, 0.55, 0.02]], after: 5, then: [[0, 0, 0], [0.25, -0.05, -0.11]] },
+  // A fast flick: once the crab has sat by it 2 s, the pointer swipes 50 cm past it in 0.3 s.
+  flick: { secs: 12, keys: [[0.3, 0.85, -0.4], [3.3, 0.55, 0.02]], after: 2, then: [[0, 0, 0], [0.3, -0.5, 0.02]] },
+};
+T.pointer = async function (name, enc = null) {
+  const g = T.POINTER[name], at = +(Q.get('at') || 30);   // (?seed=12: no run-up reaches the strip from 30 to 52 s)
+  stepTo(at); crabAt(+(Q.get("cx") || 2.2), L.HOME.edge - +(Q.get("up") || 0.13), ST.REST, 0.2, 0.1); L.mind.timer = 30;
+  const M = L.mind, t0 = S.clipT, drv = [];
+  Object.assign(KP, { keys: g.keys.slice(), x: M.x, y: M.y, t0 }); L.PTR.scripted = true;
+  let sat = 0, added = null, now = 0; const evs = [], EN = Object.keys(CrabMind.E);
+  const ev = M.event, fr = M.fright;   // (logged only: which event or fright set something off, and when)
+  M.event = function (e, late) { const r = ev.call(this, e, late); if (r) evs.push([+now.toFixed(2), EN[e], late ? 'late' : '']); return r; };
+  M.fright = function (p) { evs.push([+now.toFixed(2), 'fright', +p.toFixed(3)]); return fr.call(this, p); };
+  const tick = t => { now = t;
+    const C = L.crab, d = Math.hypot(C.x - L.PTR.x, C.y - L.PTR.y);
+    sat = M.name === 'curious' && !M.moving ? sat + 1 / 60 : 0;
+    if (g.after && added === null && sat > g.after) { added = t; const P = [L.PTR.x - KP.x, L.PTR.y - KP.y]; for (const k of g.then) KP.keys.push([t + k[0] + 1e-3, P[0] + k[1], P[1] + k[2], k[3]]); }
+    keysStep();
+    if (Math.round(t * 60) % 15 === 0) drv.push([+t.toFixed(2), M.name, L.PTR.on ? +d.toFixed(3) : null, +M.fear.toFixed(3), +M.curious.toFixed(3), +M.fam.toFixed(3), +M.gap.toFixed(3), +M.nerve.toFixed(2)]);
+  };
+  const o = await T.run({ secs: g.secs, enc, log: null, tick });
+  KP.keys = null; L.PTR.on = false; M.event = ev; M.fright = fr; o.events = evs;
+  o.pointerMovedAt = added; o.drives = { cols: ['t', 'state', 'distance m', 'fear', 'curious', 'familiar', 'balance m', 'nerve'], every: drv };
+  if (enc) await save(`clips/${enc}.log.json`, JSON.stringify(o, null, 1));
+  return o;
+};
 T.gesture = async function (name, enc = null) {
   const g = T.GESTURES[name]; g.go(); const t0 = S.clipT; g.dist = [];
   const tick = t => { if (g.c) { clickTick(g.c, t0); if (g.c.dropped && g.after && !g.afterDone) { g.afterDone = true; g.after(g.c.k); } } if (g.tick) g.tick(t); };
   const fleaLog = [];
   const o = await T.run({ secs: g.secs, enc, log: enc, tick: t => { tick(t); if ((Math.round(t * 60) % 15) === 0) { const f = L.fleas.f[g.c ? g.c.k ?? 0 : 0]; fleaLog.push([+t.toFixed(2), f.st, +f.x.toFixed(3), +f.y.toFixed(3)]); } } });
   o.click = g.c ? g.c.at : null; o.fleaLog = fleaLog;
-  if (g.p) { o.pointer = g.p; o.besideAt = g.besideT; o.movedAt = g.moved || null; o.boltAt = g.bolt || null; o.besideDist = g.dist.length ? [Math.min(...g.dist), Math.max(...g.dist)].map(v => +v.toFixed(3)) : null; }
   return o;
 };
 T.scene = async function (name, enc = 'crab2m-' + name) {
