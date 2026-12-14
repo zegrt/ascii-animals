@@ -710,6 +710,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     folder, 650 MB). Pictures, sim state, scenes and cellKinds identical to 857d941; frame time unchanged. Noticed:
     the tumble scene's setup finds no run-up on 857d941 either, so `crab2m-tumble.mp4` can't be remade from today's
     code. Shown to the director.
+    The director: "ok" (2026-12-14) to the manager's recommendation: gestures next (plan section 4d).
+  - beach2q, the gestures (`briefs/beach2q.md`): building stage 1, a still of the food in two looks (the same builder
+    thread, fresh context). Then click offers food (on sand it stays, in the water the waves carry it in; the crab
+    comes stop-start, picks, carries a piece off; hungry soon, full in its own time) and hold still (edges over,
+    stays beside, bolts on a move), judged in 10 to 20 s clips and the live page.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
