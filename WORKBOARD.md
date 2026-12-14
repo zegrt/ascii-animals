@@ -753,6 +753,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the pointer first with a stop, then waves and food. The director: "the whole scene as a whole( in its essence
     not, dont think too depp about this)" (2026-12-14). beach2r closed (held at 55a905a, nothing built), superseded by beach2s.
   - beach2s, an emergent scene (`briefs/beach2s.md`, plan 4e): building (the same builder thread, fresh context), from 55a905a.
+    Stop 1 built: beach-sketch @ ec02566 (done with concerns, `reports/beach2s.md`, clips `crab2s-gentle`, `-move`,
+    `-flick`, 12 to 21 s): fear, curiosity and familiarity as continuous drives; it stops where they balance (22 cm
+    while the pointer drifts, closing to about 18 cm when it rests); a fright sized by its peak (flinch, hop back,
+    run); a fright costs familiarity, so it comes back less close; trust/beside, habit, bolt and the pointer's table
+    rows gone. Concerns: frames only, not watched at full speed; the mind 626 -> 673 lines until stop 2. Shown to
+    the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
