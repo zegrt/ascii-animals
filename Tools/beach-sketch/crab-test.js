@@ -254,6 +254,51 @@ T.digStills = async function (name = 'dug', at = { x: 2.43, y: 2.5 }, walk = { x
   out.allGoneAfterHeave = gone; out.marksAt40s = liveMarks();
   return out;
 };
+// ─── beach2q stage 1: the food (stills) ────────────────────────────────────────────────────────────────────────
+// One scripted run (a puppet, not the mind), the same for each look (?food=dark or kelp): a scrap on the dry strip,
+// one on wet sand just after a drain, one dropped in the sea (its ring at 0.2 and 0.6 s), the crab picking at the dry
+// one, and the crab beside a still pointer, eyes up (the pointer drawn into the frame for reference). Each moment a
+// full frame (look/<name>-<moment>.png); returns where to crop (metres) and the water there.
+T.foodStills = async function (name = 'food', bare = false) {
+  S.paused = true;
+  const UPH = -Math.PI / 2, E = L.HOME.edge, out = { view: S.VIEW, pt: S.PT_PER_M, k: S.canvas.width / S.SCR.w, shot: {} };
+  const shot = async (m, x, y) => { S.render(); await T.still(`${name}-${m}`);
+    if (bare) { const on = L.FOOD.map(f => f.on); L.FOOD.forEach(f => { f.on = false; }); L.foodRedraw(); S.render(); await T.still(`${name}-${m}-bare`);
+      L.FOOD.forEach((f, i) => { f.on = on[i]; }); L.foodRedraw(); }   // the same moment without the food, for the no-black check
+    const cells = []; for (let i = 0; i < L.FDA.length; i++) if (L.FDA[i] > 0 && !L.KIND[i]) cells.push([i % S.COLS, (i / S.COLS) | 0]);
+    out.shot[m] = { t: +S.clipT.toFixed(2), x: +x.toFixed(3), y: +y.toFixed(3), water: +S.probe(x, y).h.toFixed(4), crab: [+L.crab.x.toFixed(3), +L.crab.y.toFixed(3)], cells }; };
+  const dry = { x: 1.95, y: E - 0.1 }, wet = { x: 2.3, y: 2.22 }, sea = { x: 1.8, y: 1.1 };
+  // The crab hangs out on the strip, away to the right, eyes wandering.
+  stepTo(18); put(3.05, E - 0.14, UPH, 0, 0.2);
+  let mode = 'rest', ptr = null;
+  T.puppet((cmd, t) => {
+    hold(cmd, UPH); cmd.look[0] = 0.25 * Math.sin(t * 0.9); cmd.look[1] = 0.25 * Math.sin(t * 0.7 + 1);
+    if (mode === 'pick') { cmd.heading = 0; const k = Math.floor(t / 0.45) % 2; cmd.pick[k] = 1; cmd.look[0] = cmd.look[1] = 0; }
+    if (mode === 'pointer') { const c = L.crab; cmd.heading = Math.atan2(ptr[1] - c.y, ptr[0] - c.x); cmd.look[0] = cmd.look[1] = 0.1; cmd.stand = 0.5; }
+  });
+  L.dropFood(dry.x, dry.y, 0, 0, false);
+  run(1); await shot('dry', dry.x, dry.y);
+  // Wet sand: the next run-up over the spot, drained.
+  const w = waterAt(wet.x, wet.y, S.clipT, 0.003, 0.1); out.runUp = w && +w.t.toFixed(2);
+  while (S.probe(wet.x, wet.y).h > 0.0005 || S.probe(wet.x, wet.y + 0.1).h > 0.0005) S.stepFrame();
+  run(0.4); L.dropFood(wet.x, wet.y, 1, 1, true);
+  run(0.8); await shot('wet', wet.x, wet.y);
+  // In the sea: the ring at 0.2 s and 0.6 s.
+  L.dropFood(sea.x, sea.y, 2, 2, false);
+  run(0.2); await shot('ring1', sea.x, sea.y);
+  run(0.4); await shot('ring2', sea.x, sea.y);
+  // Picking at the dry scrap: beside it, facing it, the claws reaching in turn.
+  put(dry.x - 0.2, dry.y + 0.01, 0, 0, 0.2); mode = 'pick';
+  run(1.6); await shot('pick', dry.x - 0.09, dry.y);
+  // Beside a still pointer, eyes up: about one and a half body widths off, facing it.
+  mode = 'pointer'; ptr = [2.62, E - 0.3];
+  put(ptr[0] + 0.26, E - 0.13, Math.PI * 1.2, 0, 0.2);
+  L.pointerAt(ptr[0], ptr[1], true); L.PTR.scripted = true;
+  run(1.5); await shot('pointer', ptr[0] + 0.13, E - 0.2);
+  L.PTR.on = false;
+  return out;
+};
+
 // ─── beach2n: the claws apart from the body (stills), and digging in without a pop (a measure) ─────────────────
 // The crab on the dry strip, facing the sea, in three poses: at rest (claws tucked), alert (the threat stance, claws
 // held out) and walking sideways (two moments of the step). Each a full frame (look/<name>-<pose>.png); returns where

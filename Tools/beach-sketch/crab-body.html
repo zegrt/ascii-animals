@@ -51,6 +51,7 @@
    ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
    the beach2g framing: the crab the same size on screen (bigger in the world) at either;
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
+   ?food=dark (default) or kelp: the food's two looks (beach2q stage 1, for the director to pick);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -797,6 +798,55 @@ function printStep(C, t) {
   }
 }
 
+// ─── Food (beach2q, the page's 4d): a scrap of seaweed where you click ──────────────────────────────────────────
+// A few curled glyphs lying on the ground, in the scrap's own colour (the overlay's third tint): drawn as the legs are,
+// a pale glyph on a dim tile, so the curls read as one thing rather than letters; never black, never the glow's cyan.
+// Two looks for the director to pick (?food=): dark seaweed, olive brown, and a paler kelp. Each scrap is one of a few shapes (rows of glyphs round its middle, mirrored or not); its torn
+// bits (, ' `) are fainter. Under water it shows through, fainter; on wet sand a little darker. Landing in the water it
+// sends out a ring of glow (the sim stirs the plankton in a widening ring, swash-test.html uRing). A fixed pool.
+const FOOD_LOOK = { dark: [92, 84, 54], kelp: [142, 134, 94] };
+const FOOD_TONE = FOOD_LOOK[Q.get('food')] || FOOD_LOOK.dark;
+const FOOD_SHAPES = [[' (~s', "~s ,"], ['~s~ ', "` ~)"], ['{~  ', "'s~s"]];
+const FOOD_MIRROR = { '(': ')', ')': '(', '{': '}', '}': '{', '`': "'", "'": '`' };
+const NFOOD = 3, FOOD = Array.from({ length: NFOOD }, () => ({ on: false, x: 0, y: 0, shape: 0, flip: false, wet: 0, t: 0, c0: 0, r0: 0, c1: -1, r1: -1 }));
+const RING = { on: false, x: 0, y: 0, t: 0 }, FOOD_TILE = 0.32;
+let FDG = new Uint8Array(0), FDA = new Float32Array(0);
+// The cells of one scrap: glyph and strength, written into FDG and FDA (a cell keeps the strongest scrap's glyph).
+function foodCells(f, put) {
+  const cw = CW / PT, ch = CHh / PT, rows = FOOD_SHAPES[f.shape], c0 = Math.floor((f.x - VX) / cw) - 2, r0 = Math.floor((f.y - VY) / ch) - 1;
+  const fade = f.wet >= 2 ? 0.72 : f.wet >= 1 ? 0.9 : 1;
+  f.c0 = c0; f.r0 = r0; f.c1 = c0 + 4; f.r1 = r0 + rows.length - 1;
+  for (let j = 0; j < rows.length; j++) for (let k = 0; k < rows[j].length; k++) {
+    let g = rows[j][f.flip ? rows[j].length - 1 - k : k]; if (g === ' ') continue;
+    if (f.flip && FOOD_MIRROR[g]) g = FOOD_MIRROR[g];
+    const c = c0 + k, r = r0 + j; if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    const i = r * COLS + c, a = (',\'`.'.includes(g) ? 0.45 : 0.8 + 0.2 * hash3(c, r, 31)) * fade;
+    if (put && a > FDA[i]) { FDA[i] = a; FDG[i] = GI[g]; } else if (!put) FDA[i] = 0;
+  }
+}
+function foodRedraw() {
+  for (const f of FOOD) if (f.c1 >= f.c0) { foodCells(f, false); groundBox(f.c0, f.c1, f.r0, f.r1); }
+  for (const f of FOOD) if (f.on) foodCells(f, true);
+  for (const f of FOOD) if (f.on) groundBox(f.c0, f.c1, f.r0, f.r1);
+}
+// A scrap lands at (x, y): wet 0 on dry sand, 1 on wet sand, 2 in the water (then the ring). The oldest goes if all
+// three are out.
+function dropFood(x, y, wet, shape, flip) {
+  let f = FOOD.find(q => !q.on); if (!f) f = FOOD.reduce((a, b) => (b.t < a.t ? b : a));
+  Object.assign(f, { on: true, x, y, wet, t: crab.t, shape: shape ?? (crab.t * 7 | 0) % FOOD_SHAPES.length, flip: flip ?? ((crab.t * 13 | 0) % 2 === 1) });
+  if (wet >= 2) { RING.on = true; RING.x = x; RING.y = y; RING.t = crab.t; }
+  foodRedraw();
+  return FOOD.indexOf(f);
+}
+// The ring: a thin ring of stirred water widening from where it landed, quickly at first (about 20 cm in a second),
+// strongest at the splash and gone in about 1.2 s; the glow it leaves fades with the water's own (0.35 s).
+function ringStep(t) {
+  const r = S.hook.ring; if (!RING.on) return;
+  const a = t - RING.t;
+  if (a > 1.2) { RING.on = false; r[3] = 0; return; }
+  r[0] = RING.x; r[1] = RING.y; r[2] = 0.02 + 0.22 * (1 - Math.exp(-a / 0.6)); r[3] = 2.5 * Math.exp(-a / 0.5);
+}
+
 // The cover (beach2n): sinking in, a body cell is covered by sand once the edge, closing in from outside the legs to
 // just behind the eyes as it goes down, passes it (a little ragged), so the last of it to go under is below the eyes.
 // Only the eye stalks are never covered. key: how far out the cell is (about 0.7 at the back of the shell, 1 at the
@@ -853,6 +903,10 @@ function baseCell(i) {
     const a = markAlpha(i, crab.t);
     if (a > 0.01 && MKI[i]) { SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
     else if (a > 0.01) { SV[0] = MKL[i] * BR.v; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
+  }
+  if (FDA[i] > 0) {                                  // food (beach2q): a curl on a dim tile; a torn bit, only the glyph
+    const g = FDG[i], bit = g === GI[','] || g === GI["'"] || g === GI['`'];
+    SV[0] = FDA[i]; SV[1] = bit ? 0 : FOOD_TILE; SV[2] = 170; setCell(i, 0, FDG[i], -1); KIND[i] = 0; GLY[i] = 0;
   }
   if (LEGF[i] === FRAME && GEO.legs && coverAt(i)) { coverMark(i); LEGF[i] = 0; baseCell(i); return; }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
@@ -1060,7 +1114,7 @@ function onStep(t, dt) {
   const cm = mind.cmd;
   digStep(crab, cm, crab.t); printStep(crab, crab.t);
   if (cm.ball) stampBall(crab, crab.t);
-  grainsStep(dt);
+  grainsStep(dt); ringStep(crab.t);
   senseQ.wx = crab.x - SENSE_N / 2 * SENSE_SX * S.DX; senseQ.wy = crab.y - SENSE_SEA;
   const st = S.hook.stir, hid = crab.dug > 0.5;
   for (let k = 0; k < 8; k++) { const l = crab.legs[k]; st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = hid ? 0 : l.stir; }
@@ -1083,6 +1137,7 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HO
   get S() { return S; }, get crab() { return crab; }, get mind() { return mind; }, get KIND() { return KIND; }, get GLY() { return GLY; },
   get NORD() { return NORD; }, get box() { return hasP ? PBOX : null; }, get counts() { return { painted, partial }; }, BR, GI: () => GI, FPS, SEED,
   DUG, MBOX, markAlpha, COVER, get prints() { return PRINTS; }, wetAt, stampDig, LEG_POST, PF, get MKT() { return MKT; }, get MKW() { return MKW; },
+  FOOD, RING, dropFood, foodRedraw, get FDA() { return FDA; },
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
     crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
@@ -1113,11 +1168,13 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
+  FDG = new Uint8Array(N); FDA = new Float32Array(N);
   S.hook.tint = [1.08, 1.02, 0.9];
   S.hook.tint2 = CLAW_TINT;
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
   S.hook.accent.set([224 / 255 * 0.8, 137 / 255 * 0.8, 44 / 255 * 0.8, 180 / 255 * 0.75, 74 / 255 * 0.75, 224 / 255 * 0.75,
     175 / 255 * 0.5, 245 / 255 * 0.5, 255 / 255 * 0.5]);   // 2: a print's glow, the sparkles' colour at half
+  S.hook.tint3 = FOOD_TONE.map(v => v / 255);   // the food (beach2q)
   S.hook.stirK = [2.2, 150]; S.hook.legK = [6, 1500];
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array(SENSE_N * SENSE_N * 4), x0: 0, y0: 0, n: 0, wait: false };
   ov = S.hook.ov;
