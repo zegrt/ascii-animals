@@ -724,6 +724,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "it doesnt even read as food", "like atleast a greenish color would help" (2026-12-14).
     Correction 1 (`briefs/beach2q.md`): redo the still in two greens (not cyan), same shapes, plus one column of a
     longer ragged strand without tiles; sent to the same run.
+    Built: beach-sketch @ 743b72f (done, `reports/beach2q.md`, `stills/crab-food.png` true, `crab-food-lifted.png`):
+    deep sea green rgb(50, 112, 60) and leaf green rgb(104, 168, 62) on the old shapes, and the leaf green as an
+    18 x 9 cm strand without tiles (`?food=sea|leaf|strand`); no black; water and scenes identical to 177d040.
+    Manager's look: both greens read as plant; the small tiled scraps still read as letters; the strand reads as a
+    piece of seaweed, on sand and in the water. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
