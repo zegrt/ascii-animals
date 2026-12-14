@@ -746,7 +746,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (2026-12-14). Manager's three changes: smaller flinches (only a fast swipe sends it home), curious on its own
     (watches, edges closer; comes over after about 1.5 s still and 4 s calm), a move while beside makes it hop back
     and watch, not bolt. The director: "ok go with all three" (2026-12-14).
-  - beach2r, skittish but curious (`briefs/beach2r.md`): building (the same builder thread, fresh context).
+  - beach2r, skittish but curious (`briefs/beach2r.md`): held (was building, the same builder thread, fresh context).
+    The director: "aslo like the lie and soul of it shoul be emergent not predetermined" (2026-12-14). The brief's
+    fixed numbers and scripted reactions are predetermined; held before more is built, plan in words to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
