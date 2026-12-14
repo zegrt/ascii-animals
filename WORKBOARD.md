@@ -733,6 +733,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     does and what the spider does to it), and ghost crabs hunt at night and barely eat seaweed; proposed a click
     drops a sand flea the crab hunts, judged in clips, no more stills. The director: "ko" (2026-12-14). Plan 4d
     updated; brief rewritten (seaweed dropped, ring kept); a fresh run of the same builder thread.
+    The director: "stop once its done" (2026-12-14): when beach2q reports, show it and dispatch nothing further.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
