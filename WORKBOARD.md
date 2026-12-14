@@ -711,7 +711,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the tumble scene's setup finds no run-up on 857d941 either, so `crab2m-tumble.mp4` can't be remade from today's
     code. Shown to the director.
     The director: "ok" (2026-12-14) to the manager's recommendation: gestures next (plan section 4d).
-  - beach2q, the gestures (`briefs/beach2q.md`): building, the sand flea and hold still in clips (was: stage 1, a still of the food in two looks (the same builder
+  - beach2q, the gestures (`briefs/beach2q.md`): built, the sand flea and hold still in clips (was: stage 1, a still of the food in two looks (the same builder
     thread, fresh context). Then click offers food (on sand it stays, in the water the waves carry it in; the crab
     comes stop-start, picks, carries a piece off; hungry soon, full in its own time) and hold still (edges over,
     stays beside, bolts on a move), judged in 10 to 20 s clips and the live page.
@@ -734,6 +734,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     drops a sand flea the crab hunts, judged in clips, no more stills. The director: "ko" (2026-12-14). Plan 4d
     updated; brief rewritten (seaweed dropped, ring kept); a fresh run of the same builder thread.
     The director: "stop once its done" (2026-12-14): when beach2q reports, show it and dispatch nothing further.
+    Built: beach-sketch @ 55a905a (done with concerns, `reports/beach2q.md`, five clips `clips/crab2q-*.mp4`, 16 to
+    18 s): the flea one pale glyph (ɕ, ' in the air), hops, flees, burrows after 30 to 60 s, carried by the swash
+    and strands; the crab stalks, pounces (76 % caught), eats, about 3 fleas a meal; full it watches; hold still:
+    beside the pointer 0.27 to 0.34 m off, bolts 0.07 s after a move. No click and no still pointer: water, scenes
+    and pictures identical to 177d040 (atlas aside). Frame time, mind CPU and allocation unchanged. Concerns: clips
+    not watched at full speed; the mind 493 -> 626 lines (plus crab-flea.js 132). Manager's look (frames): the flea
+    is one small glyph, hard to spot in a still frame; motion is what has to carry it. Shown to the director;
+    stopped per the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
