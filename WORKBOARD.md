@@ -715,6 +715,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     thread, fresh context). Then click offers food (on sand it stays, in the water the waves carry it in; the crab
     comes stop-start, picks, carries a piece off; hungry soon, full in its own time) and hold still (edges over,
     stays beside, bolts on a move), judged in 10 to 20 s clips and the live page.
+    Stills built: beach-sketch @ 325e2b9 (done, `reports/beach2q.md`, `stills/crab-food.png`): the scrap as a few
+    curled glyphs on dim tiles (about 8 x 6 cm), dark seaweed rgb(92, 84, 54) or pale kelp rgb(142, 134, 94)
+    behind `?food=`; the ring of glow stirred in the sim itself (`uRing`); a fixed pool of 3 scraps. No black; water
+    state, scenes and cell kinds identical to 177d040 (19 pixels differ by 1 level from the wider glyph atlas).
+    Manager's look: kelp reads on dry sand at true brightness, dark seaweed barely does; both read on wet sand and in
+    the ring; the picking pose is hard to read in a still. Shown to the director to pick.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
