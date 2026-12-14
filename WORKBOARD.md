@@ -742,6 +742,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     not watched at full speed; the mind 493 -> 626 lines (plus crab-flea.js 132). Manager's look (frames): the flea
     is one small glyph, hard to spot in a still frame; motion is what has to carry it. Shown to the director;
     stopped per the director.
+    The director opened the live page: "i dont want it to run away to much from the pointer but like also be curious"
+    (2026-12-14). Manager's three changes: smaller flinches (only a fast swipe sends it home), curious on its own
+    (watches, edges closer; comes over after about 1.5 s still and 4 s calm), a move while beside makes it hop back
+    and watch, not bolt. The director: "ok go with all three" (2026-12-14).
+  - beach2r, skittish but curious (`briefs/beach2r.md`): building (the same builder thread, fresh context).
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
