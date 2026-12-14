@@ -711,7 +711,7 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     the tumble scene's setup finds no run-up on 857d941 either, so `crab2m-tumble.mp4` can't be remade from today's
     code. Shown to the director.
     The director: "ok" (2026-12-14) to the manager's recommendation: gestures next (plan section 4d).
-  - beach2q, the gestures (`briefs/beach2q.md`): building stage 1, a still of the food in two looks (the same builder
+  - beach2q, the gestures (`briefs/beach2q.md`): building, the sand flea and hold still in clips (was: stage 1, a still of the food in two looks (the same builder
     thread, fresh context). Then click offers food (on sand it stays, in the water the waves carry it in; the crab
     comes stop-start, picks, carries a piece off; hungry soon, full in its own time) and hold still (edges over,
     stays beside, bolts on a move), judged in 10 to 20 s clips and the live page.
@@ -729,6 +729,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     18 x 9 cm strand without tiles (`?food=sea|leaf|strand`); no black; water and scenes identical to 177d040.
     Manager's look: both greens read as plant; the small tiled scraps still read as letters; the strand reads as a
     piece of seaweed, on sand and in the water. Shown to the director.
+    The director: "take a step back" (2026-12-14). Manager: a still can't show food (the Web's fly reads by what it
+    does and what the spider does to it), and ghost crabs hunt at night and barely eat seaweed; proposed a click
+    drops a sand flea the crab hunts, judged in clips, no more stills. The director: "ko" (2026-12-14). Plan 4d
+    updated; brief rewritten (seaweed dropped, ring kept); a fresh run of the same builder thread.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
