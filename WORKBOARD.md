@@ -957,6 +957,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     widened to 3.4 m so the surge leaves the crab in frame. Manager checked with Video Understanding.
     Crab moves through the breaker at 4–5 s, wake visible at 5–6 s. Solo modes matched. Clip 600 distinct
     frames at 60 fps with no playback drops. Live headless Chrome about 30 fps.
+    Director: "let the manta be a bit dimmer". Building [Correction 1](briefs/beach2x.md#correction-1--slightly-dimmer-manta)
+    from 2b00717 with Codex gpt-6.3-astra. Combined view only, about 10% dimmer skin. Keep wake and crab unchanged.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

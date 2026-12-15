@@ -21,3 +21,13 @@ continuity and unchanged seeded crab-only and manta-only runs against 4a5d63a. R
 Named review risk none. No app, defaults or wallpaper access. No private strings or local paths in
 commits. Commit locally only. Manager handles transplant and publication. Stop for director review.
 End with report in: beach2x, status, commit and local clip location.
+
+## Correction 1 · slightly dimmer manta
+
+Director on 2b00717: "let the manta be a bit dimmer". Combined preview only. Reduce the manta skin's
+rendered brightness by about 10% with the same hue and shading. Keep the lower tip readable. No other
+change to the scene, wake, motion, timing, camera, crab or solo modes. Same seed, capture and URL.
+Check with 6.3 Video Understanding against the base at normal brightness. Measure the reduction and
+confirm the rest of the image is unchanged before encoding. Check clip continuity. Replace only
+swash-test.html, clips/beach2x-together.mp4 and append reports/beach2x.md. Commit locally only.
+Manager publishes on beach2x. Stop for director review.
