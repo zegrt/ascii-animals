@@ -832,7 +832,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     director.
     The director: "cool", then "its good" (2026-12-15). Approved on the branch: beach2s-stop2 @ fae1c49 (beach2q to
     2s). Home stays just off the bottom edge. `beach2s-stop2` is now the sketch's tip (`beach-sketch` stays at
-    55a905a; squash when the sketch lands). The stop 2 builder is done; nothing dispatched.
+    ec02566; squash when the sketch lands). The stop 2 builder is done; nothing dispatched.
+    The director: "cool what next", then "plan the beach move into the app"; mid-plan: "wait", "we need water animals
+    also right?" (2026-12-15). Manager: the concept's ray and hatchlings; finish water life in the sketch before the
+    port. The director: "ok plan the ray first", then "ok go" (2026-12-15). The port plan is paused.
+  - beach2t, the ray in the shallows (`briefs/beach2t.md`): building (the original builder thread, fresh context);
+    `beach-sketch` fast-forwarded to fae1c49 first.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
