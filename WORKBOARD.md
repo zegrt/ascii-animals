@@ -800,6 +800,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "also the tumbling spining around one it gets caught in the wave looked goofy" (2026-12-15).
     Correction 3: swept with the water, legs scrabbling, only a small eased yaw, no spinning; folded into the
     correction 2 run.
+    Built: beach2s-stop2 @ 996b3c8 (done with concerns, `reports/beach2s.md` corrections 2 and 3, six clips): travel
+    85 to 95 % diagonal, 5 to 14 % sideways, under 1 % forward/back (longest shuffle 1.3 cm); a catch carries it
+    23 cm with a 3 degree turn, legs raking then planting. Concerns: at the bottom 20 cm 53 to 75 % (was 28 to 47);
+    similar diagonals repeat; mind 616 -> 663 lines; frames only. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
