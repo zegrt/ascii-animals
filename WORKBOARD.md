@@ -807,6 +807,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director, in "Build Beach Crab Behavior": "yeah how would you make it feel less repetitive?", "deblaotdistill
     and deslop", "yeah do it" (2026-12-15). Correction 4: simpler decisions, longer pauses, fewer reversals,
     remembered patches, variable urgency, fewer pointless approaches; the mind smaller. Same builder, from 996b3c8.
+    Built: beach2s-stop2 @ 9c2d5c9 (done with concerns, `reports/beach2s.md` correction 4, six clips): idle walk timer,
+    random pauses, pointer dash cycle and per-frame give-up rolls removed; one-sided search on fresh sand, memory of
+    the last patch, breaking off approaches. Reversals 4.5 to 5.5 -> 3.5 a minute, median pause 0.75 to 1 -> 1.5 s.
+    Bottom 20 cm: seed 12 75 -> 39 %, seed 7 53 -> 74 %. Mind 663 -> 623 lines; frame time and allocation slightly
+    down. Concerns: seed 7 still hugs the bottom; mind over 400; frames only. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
