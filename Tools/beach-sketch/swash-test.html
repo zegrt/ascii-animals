@@ -460,7 +460,17 @@ float fresh(float ratio) {
   return smoothstep(uBrkH.x, uBrkH.y, ratio) * (1.0 - smoothstep(1.2, 2.2, ratio));
 }
 `;
-const FS_DYE2 = HEAD + WAVES_GLSL + `
+const MANTA = `
+uniform vec4 uRay;                  // centre and heading, metres and unit vector
+uniform vec3 uWing;                 // stroke sine, cosine and effort (zero when absent)
+// Wing surface and stirred edge must travel together.
+vec3 fin(vec2 dr) {
+  float span = abs(dot(dr, vec2(-uRay.w, uRay.z)));
+  float r = span / (0.245 + 0.023 * uWing.x);
+  float beat = uWing.x * cos(3.6 * r) - uWing.y * sin(3.6 * r);
+  return vec3(r, beat, 0.115 - 0.175 * r * r + 0.033 * beat * r);
+}`;
+const FS_DYE2 = HEAD + WAVES_GLSL + MANTA + `
 uniform sampler2D D, F, C;          // original dye, forward-advected dye, curl/strain
 uniform float uDT, uT, uFrame;
 uniform vec4 uFinger; uniform vec2 uFingerV;
@@ -472,8 +482,6 @@ uniform vec2 uPace;                 // ?wave and ?drain: water coming in and goi
 uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
-uniform vec4 uRay;                  // centre and heading, metres and unit vector
-uniform vec3 uWing;                 // stroke sine, cosine and effort (zero when absent)
 uniform vec4 uStir[12];             // a hosted creature's feet (8), then its prey (4: sand fleas landing, beach2q): x, y (m),
                                     // radius (m), strength 0..1 (all 0 unless hosted)
 uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
@@ -564,10 +572,8 @@ void main() {
   vec2 dr = xy - uRay.xy;
   if (uWing.z > 0.0 && dot(dr, dr) < 0.105 && wp > 0.0) {
     float along = dot(dr, uRay.zw);
-    float span = abs(dot(dr, vec2(-uRay.w, uRay.z)));
-    float r = span / (0.245 + 0.023 * uWing.x);
-    float beat = uWing.x * cos(3.6 * r) - uWing.y * sin(3.6 * r);
-    float rim = 0.115 - 0.175 * r * r + 0.033 * beat * r;
+    vec3 f = fin(dr);
+    float r = f.x, beat = f.y, rim = f.z;
     float edge = 1.0 - smoothstep(0.012, 0.046, abs(along - rim));
     float tip = smoothstep(-0.12, 0.85, r) * (1.0 - smoothstep(0.92, 1.06, r));
     stirred += wp * uWing.z * edge * tip * (2.6 + 1.1 * beat);
@@ -642,7 +648,36 @@ void main() {
 }`;
 
 // The cells: each cell samples the sim by coverage (exact box filter over the sim texels under it).
-const FS_CELLS = HEAD + `
+const FS_CELLS = HEAD + MANTA + `
+uniform vec2 uSpine[8];
+layout(location = 2) out vec4 manta;
+// Like the shark painter, shade in body coordinates and give edge cells
+// fractional coverage. Distance to the spine also resolves the thin tail.
+vec4 mantle(vec2 xy, float pixel) {
+  vec2 d = xy - uRay.xy;
+  if (uWing.z == 0.0 || dot(d,d) > 0.11) return vec4(0);
+  vec3 f = fin(d);
+  float u = dot(d, uRay.zw), v = dot(d, vec2(-uRay.w, uRay.z));
+  float r = min(f.x, 1.0);
+  float back = f.z - 0.205 * (1.0 - r) * (1.0 - 0.4 * r);
+  float dist = max(max(u - f.z, back - u), 0.24 * (f.x - 1.0));
+  // Two curled cephalic lobes ahead of the blunt central disc.
+  float horn = length(vec2(u - clamp(u, 0.09, 0.145), abs(v) - 0.042 + 0.18 * (u - 0.1))) - 0.012;
+  dist = min(dist, horn);
+  float keel = 0.0;
+  for (int k = 0; k < 7; k++) {
+    vec2 a = uSpine[k], b = uSpine[k+1] - a;
+    float t = clamp(dot(xy - a, b) / dot(b,b), 0.0, 1.0);
+    float s = float(k) + t, width = 0.006 + 0.065 * (1.0 - smoothstep(0.0, 3.0, s));
+    float offset = length(xy - a - t*b);
+    dist = min(dist, offset - width);
+    keel = max(keel, 1.0 - smoothstep(0.0, width, offset));
+  }
+  float cover = 1.0 - smoothstep(-pixel, pixel, dist);
+  float shade = 0.62 + 0.26 * keel + 0.14 * f.y + 0.2 * smoothstep(0.06, 0.11, u);
+  float key = hash(ivec2(floor(vec2(u,v) / 0.026)), 37);
+  return vec4(cover, shade, 2.0 + floor(6.0 * key), 0.0);
+}
 uniform sampler2D D, U;
 uniform float uT;
 float laceAt(vec2 q) { return smoothstep(0.12, 0.5, worley(q / (DOMAIN_W / 84.0), 84)); }   // 1 foam, 0 hole; holes 2 to 6 cm
@@ -686,6 +721,7 @@ void main() {
   }
   a0 /= wsum; a1 /= wsum;
   a0.w = min(1.5, a0.w * uSparkE);   // mean flash light over the cell × a flash's light: farther cameras see dimmer cells
+  manta = mantle(uView + (vec2(c) + 0.5) * uCell, 0.54 * length(uCell));
   o0 = a0; o1 = a1;
 }`;
 
@@ -696,7 +732,7 @@ const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•' + 'ɕɔ';   // 
                                                     // (crab-body.html; • a sand ball, beach2m; ɕ ɔ a sand flea, beach2q)
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D C0, C1, A;
+uniform sampler2D C0, C1, A, M;
 uniform vec2 uScr;            // screen, pt
 uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
 // A hosted creature (crab-body.html), per cell; off unless a host sets uOv. O0: block level, block alpha, shadow, ink
@@ -733,6 +769,14 @@ void main() {
   vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
   sea = mix(sea, FILM, film / max(water, 0.05));
   ground = mix(ground, sea, water);
+  // Submerged skin, behind all the water light. Fade into deeper water.
+  vec4 skin = texelFetch(M, c, 0);
+  if (skin.x > 0.0 && water > 0.0) {
+    float inset = smoothstep(0.0, 1.5, min(min(local.x, local.y), min(cell.x-local.x, cell.y-local.y)));
+    float light = skin.y * mix(1.0, 0.62, smoothstep(0.025, 0.085, depth));
+    float ink = glyph(skin.z, local, cell);
+    ground += rgb(31., 66., 81.) * light * skin.x * water * inset * (1.0 - 0.82 * ink);
+  }
   ground += CYAN * 0.16 * min(glow, 1.0) * water;
   vec3 col = ground;
   // Dry sand grain: sparse, dim, fixed; gone where the sand is wet.
@@ -895,13 +939,13 @@ const uvData = new Float32Array(NX * NY * 4);
 for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const o = (j * NX + i) * 4; uvData[o] = uvData[o + 2] = (i + 0.5) * DX; uvData[o + 1] = uvData[o + 3] = (j + 0.5) * DX; }
 let UA = target(NX, NY, uvData), UB = target(NX, NY, uvData);
 const DT1 = target(NX, NY), CURL = target(NX, NY), VCT = target(NX, NY);
-const CELLS = target(COLS, ROWS, null, 2);
+const CELLS = target(COLS, ROWS, null, 3);
 let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = -1;
 // A host page (crab-body.html) may put a creature on the beach: it fills HOOK.ov (three COLS × ROWS × 4 arrays, the
 // O0..O2 layouts in FS_DRAW) and HOOK.stir, and gets called once a sim frame (step) and before each picture (draw).
 // With no host nothing here changes the picture.
 // legA, legB, legBox (metres, as FS_VEL's legs() takes them in grid units), legK: see FS_VEL and FS_DYE2.
-const HOOK = { ray: new Float32Array(4), wing: new Float32Array(3), step: null, draw: null, on: false, stir: new Float32Array(48), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
+const HOOK = { spine: null, ray: new Float32Array(4), wing: new Float32Array(3), step: null, draw: null, on: false, stir: new Float32Array(48), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
   legA: new Float32Array(32), legB: new Float32Array(32), legBox: new Float32Array([1, 1, 0, 0]), legK: [0, 0],
   ov: [0, 1, 2].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, -1] };
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
@@ -1166,6 +1210,8 @@ function render() {
   run(P.cells, CELLS, { S: SA.t, B: BED.t, D: DA.t, U: UA.t }, u => {
     gl.uniform1f(u.uT, simT);
     gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
+    gl.uniform4fv(u.uRay, HOOK.ray); gl.uniform3fv(u.uWing, HOOK.wing);
+    if (HOOK.wing[2]) gl.uniform2fv(u.uSpine, HOOK.spine);
     gl.uniform2f(u.uView, VIEW.x, VIEW.y); gl.uniform2f(u.uCell, CELL_W / PT_PER_M, CELL_H / PT_PER_M); gl.uniform1f(u.uSparkE, K.sparkE);
   });
   const dt = easeT < 0 ? 1e9 : Math.max(0, simT - easeT); easeT = simT;
@@ -1179,7 +1225,7 @@ function render() {
   });
   [EA, EB] = [EB, EA];
   if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(); }
-  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2] }, u => {
+  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], M: CELLS.ts[2], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2] }, u => {
     gl.uniform1f(u.uOv, HOOK.on ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvTint2, HOOK.tint2); gl.uniform3fv(u.uOvTint3, HOOK.tint3); gl.uniform3fv(u.uOvAccent, HOOK.accent);
     gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
     gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);

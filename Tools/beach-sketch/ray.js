@@ -5,7 +5,8 @@ class Ray {
   constructor(seed, left, width, top, shore) {
     this.seed = Math.imul(seed, 0x9e3779b9);
     this.left = left; this.width = width; this.top = top; this.shore = shore;
-    this.active = false; this.rest();
+    this.spine = new Float32Array(16);
+    this.rest();
   }
   random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -25,6 +26,22 @@ class Ray {
     this.depth = 0.045; this.hunger = this.random() * 0.55;
     this.phase = this.random() * 6.283;
     this.angle = this.side > 0 ? 0 : Math.PI;
+    for (let i = 0; i < this.spine.length; i += 2) {
+      this.spine[i] = this.x - this.side * i * 0.021; this.spine[i + 1] = this.y;
+    }
+  }
+  // As in the Ocean sharks, each joint follows the one ahead, with a
+  // limited bend. The broad disc is stiffer than the trailing whip.
+  flex() {
+    const p = this.spine;
+    p[0] = this.x; p[1] = this.y;
+    let a = this.angle + Math.PI;
+    for (let i = 2; i < p.length; i += 2) {
+      const x = p[i - 2], y = p[i - 1], limit = i <= 4 ? 0.09 : 0.26;
+      const target = Math.atan2(p[i + 1] - y, p[i] - x);
+      a += clamp(angleDiff(a, target), -limit, limit);
+      p[i] = x + 0.042 * Math.cos(a); p[i + 1] = y + 0.042 * Math.sin(a);
+    }
   }
   step(dt, cur, q, pose, wing) {
     if (!this.active) {
@@ -65,6 +82,7 @@ class Ray {
     }
     q.np = 4; q.pts[6] = this.x; q.pts[7] = this.y;
     this.angle += angleDiff(this.angle, Math.atan2(this.vy, vx)) * (1 - Math.exp(-dt * (3 + 8 * escape)));
+    this.flex();
     this.phase += dt * (3.4 + food + 7 * escape);
     pose[0] = this.x; pose[1] = this.y; pose[2] = Math.cos(this.angle); pose[3] = Math.sin(this.angle);
     wing[0] = Math.sin(this.phase); wing[1] = Math.cos(this.phase);

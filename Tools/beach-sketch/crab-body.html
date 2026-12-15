@@ -1260,6 +1260,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array((SENSE_N * SENSE_N + 4) * 4), x0: 0, y0: 0, n: 0, wait: false,
     pts: new Float32Array(8), np: 0, npRead: 0 };   // (after the window: the fleas' texels, beach2q)
   L.ray = new Ray(SEED, VX, CAM, VY, S.Y_SHORE);
+  S.hook.spine = L.ray.spine;
   if (Q.get('ray') === '1') L.ray.wait = 0;
   addEventListener('keydown', e => {
     if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !L.ray.active) L.ray.wait = 0;
