@@ -867,6 +867,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     manager thread takes over; the old manager thread stops dispatching.
     Manager contact (2026-12-15): the T3 thread "ASCII Animals manager", id `mcp:52ef3c0f-087f-4974-87a3-71967eddb2dd`
     (agent-created). Report-ins go there. Waiting on the director's answer about the fish; nothing dispatched.
+    The director: "too faint and doesnt read as fiseverything" (2026-12-15). Manager's look (frames every 2.5 s):
+    faint bands of parallel dotted dashes, like rain hatching; no single fish, head or tail beat. Asked: redo the look
+    once (each fish lit as its own body outline with a tail beat and a short bright wake, fewer and nearer, as
+    bright as a crest) or drop the fish for the manta.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
