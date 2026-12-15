@@ -894,8 +894,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (https://commons.wikimedia.org/wiki/File:Manta_Above.JPG; the camera's own view: dark diamond, swept curved
     wings, two head lobes, a long thin tail), plus three from below or the side (BIOT 7413024568, Palmyra Atoll
     52922542711 and 53004279275); motion from the literature: stroke about 0.3 Hz, wingtip travel about 0.74 body
-    lengths, glides with the wings still. Night video (Kona drone, mantas feeding under lights; the water glows only
-    where it's stirred). No free photo of a manta in glowing water. Shown to the director to pick the target.
+    lengths, glides with the wings still.
+    Correction: Kona uses artificial feeding lights. Disregard the earlier inference about a glowing wake.
+    Director: "thnk more", then "ok go" to studying a complete overhead stroke and glide and building the
+    larger manta with its glow off. Manager checked Video S1 (https://www.mdpi.com/2504-446X/6/5/111).
+    Building: [beach2v](briefs/beach2v.md), Codex gpt-6.3-astra, one 10 s pass only, for director review.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
