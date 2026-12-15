@@ -965,7 +965,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - [beach2y](briefs/beach2y.md), optional seabed shadow experiment from 7fd837d. Director: "try".
     Built with Codex gpt-6.3-astra, beach2y @ 17da86d, reports/beach2y.md, beach2y-shadow.mp4.
     Manager compared both clips with Video Understanding. Barely visible at 4–5 s below the lower fin.
-    Mean luma drop 2.42/255 in sampled shadow cells. Default unchanged. Director review pending, no merge.
+    Mean luma drop 2.42/255 in sampled shadow cells. Director: "ok leave it off whats next".
+    Closed without merge. Continue from the shadow-free beach2x @ 7fd837d.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
