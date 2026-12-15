@@ -43,3 +43,9 @@ in use; use another.
 
 ## Output and done when
 Commit and push on `beach2t`; end with `report in: beach2t, <status>, beach2t @ <hash>`.
+
+## Correction 1 (the director, 2026-12-15)
+The director, in the beach2t thread: "we should be abot too see the manta a bit and like we can use the shark work as
+reference for its bulding". The ray is a manta and its body shows a little, not only its glow; use the Ocean's sharks
+(`Sources/OceanKit/Domain/World.swift` and the shark painter: a body drawn from a simulated spine in cells) as the
+reference for how its body is built and drawn. Same task and scope; the glow-only build stays at b8789e3 with its clips.
