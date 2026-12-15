@@ -785,6 +785,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     turn only on a deliberate change of attention, eased. Same builder, same branch, from 5654156.
     The director: "not just ghost crabs but a crab in general" (2026-12-15). Added to correction 1: it moves the way
     crabs in general do, sideways or diagonally with the body staying put, turning rarely and only for attention.
+    Built: beach2s-stop2 @ 93a4650 (done with concerns, `reports/beach2s.md` correction 1, six clips replaced): no
+    steering from travel direction and no idle turns; the eyes track first, after 0.4 s on a new target well off
+    to the side the shell turns partway once, spring eased; braking keeps the stance. 0 turn-backs over 92 stops;
+    6 and 7 turns in 2 minutes, peak 34 degrees a second. At the bottom 20 cm 28 to 47 % (was 49 to 61). Water hash
+    unchanged; marks fade by 28 s; speed rule held. Concerns: frames only, not watched at full speed; allocation
+    about 14 B a frame; mind 616 lines. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
