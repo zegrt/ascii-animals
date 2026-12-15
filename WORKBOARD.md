@@ -842,6 +842,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director, in the beach2t thread: "we should be abot too see the manta a bit and like we can use the shark
     work as reference for its bulding" (2026-12-15). Correction 1: a manta whose body shows a little, built like the
     Ocean's sharks; the glow-only build kept at b8789e3 with its clips. Same builder, same branch.
+    Built: beach2t @ e33a7be (done with concerns, `reports/beach2t.md`, clips `ray2t-life` 30 s, `-pass`, `-feed`,
+    `-wash`, `-bolt`): a faint submerged manta (8-point spine, stiff disc, flexible tail, head lobes; body dimmer with
+    depth, wingtips brightest) whose wing strokes stir the glow; drives: appetite, depth, fear; arrives every 2 to 6
+    min (`VISITS` in ray.js), R calls one. No ray: water hash, pictures and crab runs identical to fae1c49. Frame
+    time within noise; ray.js 91 lines. Concerns: frames only; shallowest 26.5 mm under its centre. Manager's look
+    (one frame): reads as a glowing crescent with a dim body and tail. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
