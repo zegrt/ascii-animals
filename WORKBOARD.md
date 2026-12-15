@@ -825,6 +825,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "emergent behavior not scripted" (2026-12-15). Builder found four seeds open with nearly the same
     pivot (same dry patch, fixed search side); folding the live water edge and appetite into patch choice and
     readiness, within correction 6.
+    Built: beach2s-stop2 @ fae1c49 (done with concerns, `reports/beach2s.md` correction 6, six clips): lines up the
+    nearer side with the goal, up to a quarter turn; patch choice from the sensed waterline, memory, sand age,
+    appetite and caution; four seeds now open differently (turns -77, +53, -44, +52 degrees). Shell p90 21 -> 31 to
+    45 degrees. Concerns: bottom 20 cm up again, 53 to 62 %; mind 636 -> 664 lines; frames only. Shown to the
+    director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
