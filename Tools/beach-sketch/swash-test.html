@@ -481,7 +481,7 @@ uniform vec2 uStirK;                // their glow per second, their flashes per 
 uniform vec4 uRing;                 // a hosted thing landing in the water (beach2q, a sand flea): x, y (m), the ring's radius (m),
                                     // its strength 0..1; it stirs as the feet do, in a thin ring (0 unless hosted)
 uniform vec4 uLegA[8], uLegB[8], uLegBox;   // its legs in the water (as the velocity pass)
-${school ? `uniform vec4 uFish[${school.n}], uFishBox; uniform float uBeat[${school.n}];` : ''}
+${school ? `uniform vec4 uFish[${school.n}], uFishBox; uniform vec2 uBeat[${school.n}];` : ''}
 uniform vec2 uLegK;                 // water running past a leg: glow per second and flashes per m² per s, per m/s
 out vec4 o;
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
@@ -555,16 +555,16 @@ void main() {
   // deep enough for the cells to follow, brighter than anything the wave does later)
   glow -= uDT * glow / 0.35;
   ${school ? `
-  // Stir a soft strip along each body. The existing dye carries the wake.
-  // Overlaps share one light budget and breaking waves keep their own glow.
+  // The tail churns a patch of plankton. Its motion sweeps out the wake,
+  // which advects with the water and loses 95% of its glow in a second.
   if (all(greaterThanEqual(xy, uFishBox.xy)) && all(lessThanEqual(xy, uFishBox.zw))) {
     float wake = 0.0;
     for (int k = 0; k < ${school.n}; k++) {
-      vec2 d = xy - uFish[k].xy, a = uFish[k].zw;
-      vec2 r = d - a * clamp(dot(d,a) / max(dot(a,a), 1e-8), -1.0, 1.0);
-      wake = max(wake, uBeat[k] * (1.0 - smoothstep(0.0, 0.00031, dot(r,r))));
+      vec2 a = uFish[k].zw;
+      vec2 r = xy - uFish[k].xy + 0.82*a - vec2(-a.y,a.x)*uBeat[k].x*0.65;
+      wake = max(wake, 1.0 - smoothstep(0.0, 0.0013, dot(r,r)));
     }
-    glow += min(max(0.0, 0.405 - glow), uDT * wp * 4.8 * wake);
+    glow += min(max(0.0, 0.34 - glow), uDT * wp * 10.0 * wake);
   }` : ''}
   float stirred = 0.0;                // feet on wet sand or in the water stir the glow where they land
   for (int k = 0; k < 12; k++) {
@@ -698,6 +698,7 @@ const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•' + 'ɕɔ';   // 
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D C0, C1, A;
+${school ? `uniform vec4 uFish[${school.n}], uFishBox; uniform vec2 uBeat[${school.n}];` : ''}
 uniform vec2 uScr;            // screen, pt
 uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
 // A hosted creature (crab-body.html), per cell; off unless a host sets uOv. O0: block level, block alpha, shadow, ink
@@ -774,6 +775,41 @@ void main() {
     float gi = r < 0.45 ? 1.0 + 9.0 + 1.0 : (r < 0.8 ? 1.0 + 9.0 + 2.0 : 1.0 + 9.0);   // * + ·
     col = mix(col, rgb(175., 245., 255.), sa * glyph(gi, local, cell));
   }
+  ${school ? `
+  // Instantaneous plankton light on thirds of a tile. At the normal grid
+  // resolution a tail would be less than one row high. Keep the crest tint.
+  vec2 sub = cell / 3.0, subLocal = mod(pt, sub);
+  vec2 xy = vec2(${VIEW.x}, ${VIEW.y}) + (pt - subLocal + 0.5*sub) / ${PT_PER_M};
+  if (water > 0.0 && all(greaterThanEqual(xy,uFishBox.xy)) && all(lessThanEqual(xy,uFishBox.zw))) {
+    float light = 0.0;
+    for (int k = 0; k < ${school.n}; k++) {
+      vec2 d = xy - uFish[k].xy, a = uFish[k].zw;
+      vec2 q = vec2(dot(d,a), dot(d,vec2(-a.y,a.x))) / max(dot(a,a),1e-8);
+      // Nose at +1, narrow wrist at -0.60, two swept lobes at -1.
+      float bend = smoothstep(-0.18,0.65,-q.x);
+      float y = abs(q.y - mix(bend*uBeat[k].y, uBeat[k].x, smoothstep(0.58,1.0,-q.x)));
+      float x = (q.x-0.17)/0.83;
+      float width = 0.245 * max(0.5, 1.0 + 0.33*x);
+      float body = length(vec2(x,y/width));
+      float spindle = (1.0-smoothstep(0.83,1.13,body)) * (0.56+0.44*smoothstep(-0.35,0.62,q.x));
+      float fork = abs(y - max(0.0,-q.x-0.64)*0.74);
+      float fin = (1.0-smoothstep(0.052,0.134,fork)) * smoothstep(0.39,0.59,-q.x)
+                  * (1.0-smoothstep(0.96,1.08,-q.x));
+      // The fresh turbulent core narrows into the older, advected flecks.
+      float age = clamp((-q.x-0.82)/1.75,0.0,1.0);
+      float core = abs(q.y - uBeat[k].x * (1.0-smoothstep(0.0,0.32,age)));
+      float comet = (1.0-smoothstep(0.0,0.29-0.22*age,core)) * (1.0-age)
+                    * smoothstep(0.80,1.04,-q.x);
+      light = max(light, 0.49*comet);
+      light = max(light, max(spindle,0.84*fin));
+    }
+    if (light > 0.0) {
+      vec2 edge = min(subLocal,sub-subLocal);
+      float inset = smoothstep(0.0,0.85,min(edge.x,edge.y));
+      float cut = glyph(1.0+floor(5.0*(1.0-light)),subLocal*3.0,cell);
+      col = max(col, CYAN * water * light * mix(0.52,1.0,inset) * (1.0-0.48*cut));
+    }
+  }` : ''}
   if (uOv > 0.0) {
     vec4 q0 = texelFetch(O0, c, 0), q1 = texelFetch(O1, c, 0), q2 = texelFetch(O2, c, 0);
     col *= 1.0 - q0.z;                                   // its shadow on the ground
@@ -1137,7 +1173,7 @@ function stepFrame() {
     if (school && warmed) {
       school.step(simT - clipT0, DT_FRAME);
       gl.uniform4fv(u.uFish, school.fish);
-      gl.uniform1fv(u.uBeat, school.beat);
+      gl.uniform2fv(u.uBeat, school.beat);
       gl.uniform4fv(u.uFishBox, school.box);
     }
     gl.uniform4fv(u.uStir, HOOK.stir); gl.uniform2f(u.uStirK, HOOK.stirK[0], HOOK.stirK[1]); gl.uniform4fv(u.uRing, HOOK.ring);
@@ -1187,6 +1223,11 @@ function render() {
   if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(); }
   run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2] }, u => {
     gl.uniform1f(u.uOv, HOOK.on ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvTint2, HOOK.tint2); gl.uniform3fv(u.uOvTint3, HOOK.tint3); gl.uniform3fv(u.uOvAccent, HOOK.accent);
+    if (school && warmed) {
+      gl.uniform4fv(u.uFish, school.fish);
+      gl.uniform2fv(u.uBeat, school.beat);
+      gl.uniform4fv(u.uFishBox, school.box);
+    }
     gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
     gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);
     gl.uniform1f(u.uSlotW, slotW); gl.uniform1f(u.uSlotH, slotH); gl.uniform1f(u.uNG, GLYPHS.length);
