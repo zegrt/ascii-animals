@@ -937,6 +937,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     separate and drift at 5–6 s. In beach2w-pass.mp4 the flashes are faint and stay where triggered.
     2D approximation, no feedback to swimming. Body matched all 600 steps. Disabled parity passed.
     Chrome dropped one frame per playback, files complete.
+    Director: "interesting", then "dont overdo it tho" on refining the glow. Building
+    [subtle light refinement](briefs/beach2w.md#light-refinement--keep-it-subtle) from c9c27f9, Codex
+    gpt-6.3-astra. Strongest swirls only. Keep swimming and water motion fixed.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

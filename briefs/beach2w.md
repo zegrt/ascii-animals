@@ -30,3 +30,15 @@ disabled parity to b5b286d, unchanged trajectory, frame cost and clip continuity
 diagnostic scale and playback. No app, defaults or wallpaper access. No private strings or local paths
 in commits. Named review risk none. Commit locally, no push. End with report in: beach2w, status,
 commit and clip locations. No merge.
+
+## Light refinement · keep it subtle
+
+Director: "dont overdo it tho" on bringing out small clusters in the swirling water. Base c9c27f9.
+Only a subtle increase in the likelihood of flashes in the strongest rotating shear. Try a modest
+increase at the high end only. Let successive flashes pick out the moving water. Preserve dark gaps.
+Keep individual brightness and lifetime, ordinary water, swimming, fluid solver and diagnostic unchanged.
+No continuous trail, body outline, new effects, integration or behavior. Same URL and seed.
+Use 6.3 Video Understanding on both passes. Check the effect against c9c27f9 and the unforced control
+including quiet stretches. Measure the change in spark counts. Verify water and motion parity and clip
+continuity. Change only swash-test.html, replacement beach2w-pass.mp4 and appended reports/beach2w.md.
+Same delivery rules. Manager publishes on beach2w. Stop for the director.
