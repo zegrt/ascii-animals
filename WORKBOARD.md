@@ -797,6 +797,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Ruling (manager, 2026-12-15, builder asked): `crab-body.html` added to Files for a small final limit on the
     crab's own velocity only (the body's wander and acceleration can turn a diagonal forward); water drift, tumble
     and pose unchanged.
+    The director: "also the tumbling spining around one it gets caught in the wave looked goofy" (2026-12-15).
+    Correction 3: swept with the water, legs scrabbling, only a small eased yaw, no spinning; folded into the
+    correction 2 run.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

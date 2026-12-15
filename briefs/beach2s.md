@@ -127,3 +127,10 @@ On `beach2s-stop2` from 93a4650. Files: `crab-mind.js`, `crab-test.js`, the clip
 `crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 2"). Checks as correction 1, plus: over the two
 2-minute runs, the share of travel distance by direction relative to the body (sideways, diagonal, forward/back) and
 the longest forward/back move. End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
+
+## Stop 2, correction 3 (the director, 2026-12-15)
+The director: "also the tumbling spining around one it gets caught in the wave looked goofy". When a run-up catches
+it: swept along with the water, legs splayed and scrabbling for grip, the body yawing only a little (a partial turn
+at most, eased), then it digs its legs in and stops; no spinning round. Folded into correction 2's run (same files,
+including `crab-body.html` for the tumble's pose); re-encode `crab2s-caught`. Report the largest body turn during a
+tumble.
