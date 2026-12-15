@@ -339,6 +339,7 @@ void main() {
 
 // Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
 const MANTA = ZOOM && Q.get('manta') === '1';
+const SHADOW = TOGETHER && Q.get('shadow') === '1';
 // The extra 60 cm takes just over three seconds to cross at glide speed.
 const PASS_END = TOGETHER ? 17 : 13;
 const WAKE = MANTA && Q.get('wake') !== '0';
@@ -769,6 +770,10 @@ void main() {
   ground = mix(ground, FILM, 0.7 * sheen);
   vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
   sea = mix(sea, FILM, film / max(water, 0.05));
+  ${SHADOW ? `
+  float bed = smoothstep(0.003, 0.018, depth) *
+              (1.0 - smoothstep(0.065, 0.15, depth / max(water, 0.05)));
+  sea *= 1.0 - 0.76 * bed * min(1.0, texelFetch(Skin, c, 0).w);` : ''}
   ground = mix(ground, sea, water);
   ground += CYAN * 0.16 * min(glow, 1.0) * water;
   vec3 col = ground;
@@ -998,7 +1003,7 @@ if (MANTA) {
   const track = x => 83 + .00073*(x-223)**2;
   // Scan projected strips at sub-row spacing, integrating horizontal
   // coverage exactly so the thin edges don't sparkle across the grid.
-  function triangle(a,b,c,shade) {
+  function triangle(a,b,c,shade,height) {
     if (a[1]>b[1]) [a,b]=[b,a];
     if (b[1]>c[1]) [b,c]=[c,b];
     if (a[1]>b[1]) [a,b]=[b,a];
@@ -1013,6 +1018,7 @@ if (MANTA) {
         const w = (Math.min(i+1,r)-Math.max(i,l))/n, idx = 4*(j*COLS+i);
         body[idx] += shade*w;
         body[idx+1] += w;
+        if (SHADOW) body[idx+2] += height*w;
       }
     }
   }
@@ -1100,8 +1106,8 @@ if (MANTA) {
           const sky = exp(-((tilt+.08)**2/.052+(pitch+.12)**2/.14));
           const shade = k===17 ? .96 : Math.max(.22,Math.min(1.12,
             .1+.53*normal+.009*height+.33*ridge+.25*f**6+.15*exp(-r*r/19)+.39*sky*Math.min(1,u*5)));
-          triangle(prev[k-1],prev[k],row[k],shade);
-          triangle(prev[k-1],row[k-1],row[k],shade);
+          triangle(prev[k-1],prev[k],row[k],shade,height);
+          triangle(prev[k-1],row[k-1],row[k],shade,height);
         }
         prev = row;
       }
@@ -1111,6 +1117,7 @@ if (MANTA) {
       const a = body[p+1];
       if (!a) continue;
       const level = body[p]/a, g = Math.min(9,1+8*level*Math.sqrt(a));
+      if (SHADOW) body[p+2] /= a;
       body[p] = level; body[p+1] = Math.min(1,a);
       ink[p] = Math.floor(g); ink[p+1] = Math.ceil(g); ink[p+2] = g-ink[p];
     }
@@ -1126,10 +1133,35 @@ if (MANTA) {
       for (let j=Math.floor(row); j<=Math.ceil(row); j++) {
         if (j<0 || j>=ROWS) continue;
         const p = 4*(j*COLS+i);
+        if (SHADOW) body[p+2] = 0;
         body[p] = .79; body[p+1] = (1-Math.abs(row-j))*(1-.65*d/72);
         ink[p] = GLYPHS.indexOf('-');
         ink[p+1] = GLYPHS.indexOf(j<row ? '_' : '¯');
         ink[p+2] = Math.min(1,2*Math.abs(row-j));
+      }
+    }
+    if (SHADOW) castShadow();
+  }
+
+  // Soft light from upper left. The mesh gives relative lift, not clearance.
+  // Scatter coverage into Skin.w with a wider, fainter footprint as fins rise.
+  // Keep the Gaussian in metres so the tall glyph cells don't stretch it.
+  const wx = SHADOW && new Float32Array(COLS);
+  function castShadow() {
+    const cw = dx*unit, ch = dy*unit;
+    for (let p=0; p<body.length; p+=4) {
+      const cover = body[p+1];
+      if (!cover) continue;
+      const lift = Math.max(0, Math.min(1, (body[p+2]+20)/65));
+      const sigma = .035 + .049*lift, k = .5/(sigma*sigma);
+      const x = (p/4)%COLS + (.055+.025*lift)/cw;
+      const y = Math.floor(p/4/COLS) + (.085+.035*lift)/ch;
+      const scale = cover*(1-.4*lift)*cw*ch*k/PI;
+      const left = Math.max(0, Math.ceil(x-3*sigma/cw)), right = Math.min(COLS-1, x+3*sigma/cw);
+      for (let i=left; i<=right; i++) wx[i] = exp(-k*((i-x)*cw)**2);
+      for (let j=Math.max(0, Math.ceil(y-3*sigma/ch)); j<ROWS && j<=y+3*sigma/ch; j++) {
+        const weight = scale*exp(-k*((j-y)*ch)**2);
+        for (let i=left; i<=right; i++) body[4*(j*COLS+i)+3] += weight*wx[i];
       }
     }
   }
