@@ -78,7 +78,7 @@ T.driveChecks = function () {
   // The same sand drive can pick a genuinely new target. A brief look or
   // switching the leading feet should never pivot the shell.
   const scout = make();
-  scout.t = 1; scout.x = 2; scout.y = scout.reach; scout.focus = CrabMind.E.SAND;
+  scout.t = 1; scout.appetite = 0.6; scout.x = 2; scout.y = scout.reach + 0.16; scout.focus = CrabMind.E.SAND;
   scout.set(CrabMind.S.FORAGE); scout.cmd.heading = body.h;
   for (const side of [-1, 1]) {
     scout.lastPatch = scout.x - side * 0.2;
@@ -87,10 +87,44 @@ T.driveChecks = function () {
     if (scout.cmd.heading !== start) throw Error('Turned before looking at sand');
     scout.fix = 0.5; scout.plan(body);
     const aimed = scout.cmd.heading;
-    if ((aimed - start) * side <= 0) throw Error('Ignored a sustained look at a new patch');
+    // The nearer side now points at the patch. The shell turns opposite the gaze.
+    if (Math.abs(aimed - body.h) > Math.PI / 2 || (aimed - body.h) * side >= 0 ||
+        Math.abs(Math.cos(aimed - scout.patchA)) > 1e-6) throw Error('Patch was not aligned to the nearer side');
     scout.moving = false; scout.plan(body);
     if (scout.cmd.heading !== aimed) throw Error('Lost the patch stance when braking');
   }
+  // Straight ahead and behind both need a quarter turn. Exercise the actual
+  // spring and legs, not just the requested heading.
+  for (const sign of [-1, 1]) {
+    const crab = new L.crab.constructor(2, 2, body.h), m = make();
+    m.set(CrabMind.S.FORAGE); m.focus = CrabMind.E.SAND;
+    m.appetite = 0.6; m.patchA = m.lookA = sign * Math.PI / 2; m.cmd.heading = body.h;
+    m.goTo(2, 2 + sign * 0.32, 0.2, false);
+    let peak = 0, arc = 0;
+    for (let i = 0; i < 360; i++) {
+      const h = crab.h;
+      m.t = m.fix = (i + 1) / 60; m.x = crab.x; m.y = crab.y;
+      m.plan(crab); crab.update(m.cmd, m);
+      const turn = Math.abs(Math.atan2(Math.sin(crab.h - h), Math.cos(crab.h - h)));
+      arc += turn; peak = Math.max(peak, turn * 60);
+      if (i < 23 && (arc > 1e-6 || crab.y !== 2)) throw Error('Moved on a brief look');
+    }
+    if (Math.abs(arc - Math.PI / 2) > 0.03 || peak > 1.2 || Math.hypot(crab.x - m.gx, crab.y - m.gy) > 0.025)
+      throw Error('Quarter turn or sideways arrival failed ' + [arc, peak, crab.x, crab.y]);
+  }
+  // Same seed and appetite, with only the nearby wet margin mirrored.
+  const goals = [];
+  for (const side of [-1, 1]) {
+    const m = make(), water = new Float32Array(8 * 8 * 4);
+    water[4 * (2 * 8 + (side < 0 ? 1 : 6))] = 0.002;
+    m.x = 2; m.y = 2.6; m.appetite = 0.7;
+    m.sense(water, 8, 1.6, 2.2, 0.1, 0.1, m.x, m.y);
+    m.patch();
+    if ((m.gx - m.x) * side <= 0) throw Error('Ignored the nearby wet margin');
+    goals.push([m.gx, m.gy]);
+  }
+  if (Math.abs(goals[0][0] + goals[1][0] - 4) > 1e-6 || goals[0][1] !== goals[1][1])
+    throw Error('Mirrored water gave different approach distances');
   const hit = make(); body.push = 3; hit.update(body);
   if (hit.state !== CrabMind.S.TUMBLE || hit.caution !== 1) throw Error('Lost grip without a tumble');
   return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
@@ -211,9 +245,10 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   let stopped = 60, near = 0, bottom = 0, prevFocus = -1, prevFix = 0, prevWet = false;
   // A stop begins at the former heading switch. Count new steering commands separately
   // from the spring finishing a turn that began while moving. Use actual shell angles for speed.
+  const opening = {};
   const turns = { stops: 0, redirects: 0, stopResets: 0, peakDegPerSec: 0 };
   const degrees = d => Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI;
-  let walking = false, held = false;
+  let walking = false, held = false, patchChanged = false;
   // Integrate the body's own velocity after acceleration, sway in the path and the step surge.
   // Keep external push separate. Angles are from either sideways axis (0 to 90 degrees).
   const travel = { side: 0, diagonal: 0, axial: 0, longestAxial: 0, peakAxial: 0, drift: 0, tumble: 0 };
@@ -238,10 +273,14 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   for (let f = 0; f < F; f++) {
     if (tick) tick(S.clipT - t0);
     cursorStep(S.clipT - t0, passes);
+    const gx = M.gx, gy = M.gy;
     const before = M.startles, h = C.h, surge = C.surge, requested = M.cmd.heading;
     S.stepFrame(); speeds.push(C.drawn);
     if (!Number.isFinite(C.x + C.y + C.h + C.drawn + M.lookA)) throw Error('Invalid pose at frame ' + f);
     turns.peakDegPerSec = Math.max(turns.peakDegPerSec, degrees(C.h - h) * 60);
+    if (M.state === ST.FORAGE && !opening.patch) opening.patch = [M.gx, M.gy, M.t];
+    if (opening.patch && opening.turn === undefined && degrees(M.cmd.heading - requested) > 0.01 && !M.cmd.tumble)
+      opening.turn = [M.t, Math.atan2(Math.sin(M.cmd.heading - h), Math.cos(M.cmd.heading - h)) * 180 / Math.PI, M.focus];
     const speed = Math.hypot(C.vx, C.vy) * surge, ds = speed / 60;
     if (C.y <= M.edge0) {
       shell.push([degrees(Math.asin(Math.cos(C.h))), 1]);
@@ -266,10 +305,18 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
     if (M.cmd.braced) wash.peakAtPlant = Math.max(wash.peakAtPlant, Math.hypot(C.pvx, C.pvy));
     const stride = Math.hypot(M.cmd.vx, M.cmd.vy) > 0.05;
     if (walking && !stride) { turns.stops++; held = true; }
+    // Keep the original same-drive count, and distinguish a new sand target
+    // selected during a pause from a reset with the same attention target.
     if (stride || M.focus !== prevFocus) held = false;
+    if (held && M.focus === E.SAND && (gx !== M.gx || gy !== M.gy)) patchChanged = true;
+    if (!held || (walking && !stride)) patchChanged = false;
     if (degrees(M.cmd.heading - requested) > 0.01 && !M.cmd.tumble) {
       turns.redirects++;
-      if (held) turns.stopResets++;
+      turns.largestRequest = Math.max(turns.largestRequest || 0, degrees(M.cmd.heading - h));
+      if (held) {
+        turns.stopResets++;
+        if (patchChanged) turns.newPatchTurns = (turns.newPatchTurns || 0) + 1;
+      }
     }
     walking = stride;
     if (M.startles > before) causes.push([+(f / 60).toFixed(2), Object.keys(E)[M.cause]]);
@@ -305,7 +352,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, shell: spread(shell), path: spread(path), rhythm: rhythm(track), turns, travel, wash, looks, causes, contacts,
+  const out = { seed: L.SEED, fps, secs, states, opening, shell: spread(shell), path: spread(path), rhythm: rhythm(track), turns, travel, wash, looks, causes, contacts,
     nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },

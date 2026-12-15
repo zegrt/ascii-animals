@@ -66,7 +66,7 @@ class CrabMind {
     // felt is the last fear answered. peak accumulates during reaction time.
     this.fear = 0; this.curious = 0; this.fam = 0; this.bored = 0; this.felt = 0; this.react = 0; this.peak = 0; this.motion = 0; this.gap = 0.3;
     this.gx = hx; this.gy = hy; this.spd = 0; this.moving = false; this.run = false; this.facing = -1; this.lead = 0;
-    this.lastPatch = hx; this.search = -1; this.patchA = UP;
+    this.lastPatch = hx; this.search = 0; this.patchA = UP; this.leftEdge = this.rightEdge = -1;
     this.reach = edge - 0.35;                          // how far up the last run-ups came (m): below it the sand is wet
     this.refr = new Float64Array(7).fill(-99);         // when each event last set something off
     this.eyeT = new Float64Array(2); this.eyeL = new Float64Array(2); this.flickT = new Float64Array(2);
@@ -101,8 +101,7 @@ class CrabMind {
     const home = this.state === S.HOME || (this.state === S.FLEE && y >= this.hy - 0.01);
     this.gx = clamp(x, b[0], b[1]); this.gy = clamp(y, b[2], home ? this.hy : b[3]); this.spd = spd; this.run = run; this.moving = true;
   }
-  // Feeding and retreat have a target depth, not a required x. Pick a strip
-  // of sand reachable on one diagonal. Keep the current lead while following a drain.
+  // Retreat to a safe depth on a reachable diagonal without waiting to turn.
   strand(y, offset, speed, run) {
     const dy = y - this.y, x = Math.cos(this.attnH), z = Math.sin(this.attnH);
     let dx = offset, cost = Infinity;
@@ -128,6 +127,7 @@ class CrabMind {
   // depth and flow under the body, how soon water running up from the sea gets here, where the water's edge is
   // straight seaward, and the brightest light close by.
   sense(win, n, x0, y0, dx, dy, cx, cy) {
+    let left = -1, right = -1;
     let wsum = 0, fx = 0, fy = 0, arrive = 99, edge = -1, light = 0, cnt = 0;
     for (let j = 0; j < n; j++) {
       const ry = y0 + (j + 0.5) * dy - cy;
@@ -137,6 +137,11 @@ class CrabMind {
         if (d2 < 0.0081) { wsum += h; fx += h * win[o + 1]; fy += h * win[o + 2]; cnt++; }          // under the body
         if (d2 > 0.026 && d2 < 0.064 && win[o + 3] > light) { light = win[o + 3]; this.lx = rx; this.ly = ry; }   // 16 to 25 cm off: not its own legs' wake
         if (h < 0.0006) continue;
+        // Compare the run-up within a stride on either side.
+        if (ry < 0 && Math.abs(rx) < 0.28) {
+          if (rx < -0.1) left = Math.max(left, ry);
+          if (rx > 0.1) right = Math.max(right, ry);
+        }
         if (Math.abs(rx) < 0.1 && ry < 0 && ry > edge) edge = ry;   // the water's edge straight seaward
         // Water running up toward it, felt through the sand: a front at speed v climbs about v² / 2a further up the
         // slope, slowing as it goes (a: about 0.25 m/s² in this sim, measured: run-ups at 0.3 to 0.45 m/s climb about
@@ -148,6 +153,7 @@ class CrabMind {
         }
       }
     }
+    this.leftEdge = left; this.rightEdge = right;
     this.wet = cnt ? wsum / cnt : 0; this.fx = wsum > 1e-6 ? fx / wsum : 0; this.fy = wsum > 1e-6 ? fy / wsum : 0;
     // (A run-up counts once it has been felt three frames running: a single jet at a draining edge is not one.)
     this.arriveN = arrive < 99 ? this.arriveN + 1 : 0;
@@ -452,20 +458,33 @@ class CrabMind {
   }
   // Work along fresh sand, away from the last search. A dry patch takes fewer picks.
   searchSide(step) {
-    const side = Math.abs(this.x - this.lastPatch) > 0.1 ? Math.sign(this.x - this.lastPatch) : this.search;
+    // Work away from the last patch. On dry sand seek the nearer wet margin,
+    // unless a rising front makes the more sheltered side preferable.
+    let side = Math.abs(this.x - this.lastPatch) > 0.1 ? Math.sign(this.x - this.lastPatch) : this.search;
+    const slope = this.rightEdge - this.leftEdge;
+    if (this.wetAge > 30 && Math.abs(slope) > 0.03) side = Math.sign(slope) * (this.surf > this.appetite ? -1 : 1);
+    if (!side) side = this.x < (this.bounds[0] + this.bounds[1]) / 2 ? 1 : -1;
     const x = this.x + step * side;
     return x < this.bounds[0] || x > this.bounds[1] ? -side : side;
   }
   patch() {
     const step = this.r(0.16, 0.29);
     this.search = this.searchSide(step);
-    const dx = this.search * step, speed = WALK[0] + 0.14 * Math.max(0, this.appetite);
+    const speed = WALK[0] + 0.14 * Math.max(0, this.appetite);
     const dry = smooth(10, 70, this.wetAge);
     this.picks = 8 - Math.round(5 * dry);
-    const y = Math.min(this.y, this.reach + this.caution * 0.09) - dry * 0.06;
-    if (Math.abs(y - this.y) > 0.15) this.strand(y, dx, speed, false);
-    else this.goTo(this.x + dx, y, speed, false);
-    this.patchA = Math.atan2(Math.min(-0.12, this.gy - this.y), this.gx - this.x);
+    const edge = this.search < 0 ? this.leftEdge : this.rightEdge;
+    // The edge moves during the approach. A hungry crab will follow it
+    // toward the last wet strip, while a wary one stays by the visible margin.
+    const strip = this.reach - dry * 0.06;
+    const margin = Math.max(0, this.y + edge + 0.04 - strip);
+    const y = Math.min(this.y, strip + margin * (1 - clamp(this.appetite, 0, 1)) + this.caution * 0.09);
+    // Cross dry sand by the shortest route. Once on the feeding strip,
+    // spread out along it instead of marching farther into the surf.
+    const dx = this.search * step * (1 - smooth(0.06, 0.4, this.y - y));
+    this.goTo(this.x + dx, y, speed, false);
+    this.patchA = Math.atan2(this.gy - this.y, this.gx - this.x);
+    this.pickT = 0;
     if (this.focus === E.SAND) {
       this.lookA = this.patchA; this.fix = 0; this.facing = -1;
     }
@@ -481,7 +500,7 @@ class CrabMind {
     c.freeze = st === S.FREEZE || st === S.STARTLE ? 1 : 0; c.threat = st === S.THREAT ? 1 : 0;
     c.braced = this.t < this.plantedUntil;
     c.slip = st === S.TUMBLE ? this.since / (this.since + this.timer) : 0;
-    c.tumble = st === S.TUMBLE ? 1 : 0; c.skid = 0; c.acc = 1.2; c.turnK = 5;
+    c.tumble = st === S.TUMBLE ? 1 : 0; c.skid = 0; c.acc = 1.2; c.turnK = 2;
     c.dug = st === S.DUGIN ? 1 : 0; c.dugFast = st === S.DUGIN && this.why === DUG_BRACE ? 1 : 0;
     c.carry = st === S.THREAT || st === S.POUNCE ? 1 : 0.06;
     // After a flea: stop-start, a dash, then a freeze (only the eyes move), each its own length.
@@ -506,11 +525,18 @@ class CrabMind {
       else if (d < gap - 0.05) this.goTo(cur.x + ax * k, cur.y + ay * k, 0.08 + 0.5 * this.fear, false);
       else this.moving = false;
     }
+    const sand = this.focus === E.SAND;
+    const ready = sand ? this.fix * Math.max(0.2, this.appetite) >= 0.24 : this.fix >= 0.4;
     let vx = 0, vy = 0; c.nudge = false;
     if (this.moving && !c.freeze && st !== S.TUMBLE && st !== S.THREAT && st !== S.DUGIN && st !== S.AWAY) {
       const dx = this.gx - this.x, dy = this.gy - this.y, d = hyp(dx, dy);
       let v = Math.min(this.spd, this.top());
       v *= smooth(0, st >= S.STALK ? 0.03 : 0.03 + 0.3 * v, d);
+      // For a deliberate approach, wait for the nearer side to come round.
+      // A retreat can use the existing diagonal immediately.
+      if (st === S.FORAGE && this.focus === E.SAND &&
+          (!ready || (Math.abs(Math.cos(this.patchA - body.h)) > 0.6 &&
+           (this.facing !== E.SAND || Math.abs(angleDiff(body.h, c.heading)) > 0.1)))) v = 0;
       if (d < 0.02) this.moving = false;
       else if (v > 0) {
         // Resolve the goal along the shell and across it. For a goal out of the
@@ -546,14 +572,16 @@ class CrabMind {
     c.vx = vx; c.vy = vy;
     // Only a new sustained interest turns the shell.
     if (this.t <= dt || c.tumble || c.braced) c.heading = body.h;
-    const sand = this.focus === E.SAND;
-    if (sand && st !== S.FORAGE) return;
-    if (this.focus >= 0 && this.focus !== this.facing && this.fix >= 0.4 &&
+    if (sand && (st !== S.FORAGE || !this.moving)) return;
+    if (this.focus >= 0 && this.focus !== this.facing && ready &&
         !c.freeze && !c.tumble && !c.dug && !this.away() && !c.braced) {
       this.facing = this.focus;
-      const target = sand ? UP + clamp(angleDiff(UP, this.lookA), -0.75, 0.75) : this.lookA;
-      const delta = angleDiff(c.heading, target);
-      if (Math.abs(delta) > 0.55) c.heading = (c.heading + clamp(delta * 0.45, -0.48, 0.48)) % TAU;
+      // The two sides are equivalent. Choose the shorter pivot, at most a quarter turn.
+      const approach = sand || (this.focus === E.PTR && st === S.CURIOUS) || (this.focus >= E.FLEA && st === S.STALK);
+      const from = approach ? body.h : c.heading;
+      const bearing = angleDiff(from, this.lookA);
+      const delta = approach ? bearing + (bearing < 0 ? Math.PI / 2 : -Math.PI / 2) : bearing;
+      if (Math.abs(delta) > 0.55) c.heading = from + (approach ? delta : clamp(delta * 0.45, -0.48, 0.48));
     }
   }
 
@@ -572,8 +600,8 @@ class CrabMind {
     if (this.focus < 0 && this.state === S.STARTLE && this.since < 0.2) { c.look[0] = c.look[1] = this.since < 0.1 ? 0.7 : -0.7; }   // the eyes flick
     // Claws: pick at the sand when stopped while foraging; wipe the mouth now and then at rest.
     this.pickT -= dt; c.pick[0] = c.pick[1] = 0;
-    this.pickOn = (L & 2) && still && this.state === S.FORAGE ? 1 : 0;
-    if ((L & 2) && still) {
+    this.pickOn = still && !this.moving && this.state === S.FORAGE ? 1 : 0;
+    if ((L & 2) && still && !this.moving) {
       if (this.pickT <= 0) {
         if (this.pickOn) {
           this.pickS = 1 - this.pickS; this.pickT = this.r(0.3, 0.8); this.wipe = 0.3;

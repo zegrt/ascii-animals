@@ -336,3 +336,81 @@ Six clips at 60 fps with the same cuts as correction 4. Hunt uses catch since
 beside now causes flight. The recorded life track matched the 30 s angle test.
 Compared matching frames of both life clips and sampled caught and hunt. The
 shell holds its slant while picking. Continuous full-speed playback unverified.
+
+## Stop 2, correction 6
+
+A deliberate approach lines up the nearer side with the goal, up to a quarter
+turn on a softer spring. A retreat can still start immediately. Food choices
+use the sensed waterline on each side, memory of the last search, sand age,
+appetite and caution. The time it takes to commit depends on the strength of
+the pull. No timed turn, route, camera, body, water or flea changes.
+
+An early version always opened to the left at 74–78°. On the final build,
+mirroring just the water with seed and appetite fixed mirrored the patch.
+Four unattended openings from the same spot, with no input or staging, gave
+these first patch offsets and first requested turns. Positive is clockwise.
+
+| Seed | Across cm | Seaward cm | Turn ° | Time s |
+|---|---:|---:|---:|---:|
+| 3 | +6.6 | 28.0 | −76.8 | 0.82 |
+| 7 | −15.4 | 20.6 | +53.2 | 0.83 |
+| 12 | +19.3 | 18.6 | −43.9 | 0.95 |
+| 19 | −14.6 | 18.7 | +52.0 | 0.88 |
+
+5a71266 → current using correction 5's angle and time measures. Same unattended
+30 s opening and 120 s scripted passes. Shell and path columns are p10/median/p90
+in degrees from parallel to the bottom. Flat is within 10°, bottom is the last 20 cm.
+
+| Scene | Shell ° | Flat shell % | Path ° | Flat path % | Bottom % |
+|---|---|---|---|---|---|
+| Life | 2/19/21 → 0/15/42 | 30.7 → 44.4 | 7/27/55 → 5/32/54 | 15.3 → 16.9 | 20.7 → 53.1 |
+| 7 | 15/19/19 → 6/16/31 | 1.7 → 12.7 | 5/23/61 → 4/41/65 | 18.3 → 12.4 | 56.9 → 61.1 |
+| 12 | 7/17/19 → 2/24/45 | 10.9 → 22.9 | 7/42/57 → 5/31/54 | 15.2 → 17.4 | 37.1 → 61.6 |
+
+The upper shell angles widened. Time near the bottom also increased, and this
+opening includes longer stretches close to level. Both runs finished a meal.
+
+| Seed | Reversals/min | Median pause s | Revisits / pauses | Cells | Directions |
+|---|---|---|---|---|---|
+| 7 | 2.5 → 2.5 | 4.88 → 2 | 0/8 → 2/11 | 37 → 37 | 16 → 21 |
+| 12 | 3.5 → 3.5 | 2.5 → 3.75 | 4/11 → 3/13 | 39 → 39 | 20 → 19 |
+
+| Seed | Side / diagonal / axial % | Longest axial cm | Legs / water m | Stops | Turns | Largest request / peak °/s |
+|---|---|---:|---|---:|---:|---|
+| 7 | 12.14 / 86.81 / 1.06 | 1.96 | 4.00 / 0.085 | 14 | 7 | 53.23 / 39.03 |
+| 12 | 19.21 / 80.22 / 0.58 | 2.49 | 4.31 / 0 | 16 | 13 | 63.67 / 46.79 |
+
+| Seed | Hang incl. chill / feed / dug / home % | Near % | Prior focus / median | Startles/min |
+|---|---|---:|---|---:|
+| 7 | 49.2 / 20.2 / 5.6 / 13.1 | 0.3 | 7/9 / 317 ms | 2.5 |
+| 12 | 55.9 / 22.5 / 0 / 12.5 | 0.6 | 12/13 / 317 ms | 4 |
+
+Seed 7 flashes at 5.53, 28.27, 97 and 115.33 s, pointer at 74.2 s.
+Seed 12 flashes at 9.27, 29.87, 44.8, 62.13 and 113.13 s, waves at
+21.27 and 31.07 s, pointer at 74.2 s.
+
+Both logs repeated exactly. The original stop counter flagged two commands on
+seed 12 while the drive was still sand. Both followed a new patch, verified
+by tracking the goal during the pause. No turn after braking with an unchanged
+target. Sand pivots followed 0.28 to 0.45 s of attention across the two runs.
+
+Changed the patch test to require the nearer side to align with the patch,
+replacing the old expectation that the front turned toward it. Straight ahead
+and behind both passed a 90° pivot with the real spring and reached the goal
+within 2.5 cm. All 216 travel goals reached. Neither long run lost grip.
+Caught uses a staged start at the same crest 0.15 s later than correction 5.
+Water carried it 24.3 cm with 4.73° total yaw.
+
+All five flea scenes ran. Catch and beside led to eating. Escape missed.
+A live click led to eating. Move prompted retreat, flick prompted flight.
+The life track matched the unattended seed 12 test. Sampled frames show a
+steeper first crossing and a level stretch while feeding. I could not judge
+continuous full-speed playback. Mind 636 → 664 lines, tests 907 → 954.
+
+Feed also matched the unattended seed 7 opening. Peak drawn speeds at
+60/30/15 fps were 0.65/0.449/0.364 m/s. Water hash matched ec02566.
+Across 60 samples, 1788 marked cells, minimum mark/plain luma 2.3/1.8,
+oldest mark 27.7 s. Same 450-frame test in ms, ec02566 → current, frame
+median 7.9 → 5.3, p95 10.4 → 6.7, mean mind 0.052 → 0.022, read-back
+0.114 → 0.053. Activity differs. Dry allocation sampling estimated
+18.6 → 14.1 bytes/frame, still above zero.
