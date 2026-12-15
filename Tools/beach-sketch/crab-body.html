@@ -17,6 +17,7 @@
 <div id="ui"><label>crab brightness <input id="br" type="range" min="0.4" max="1.6" step="0.05"> <span id="brv"></span></label> <span id="st"></span></div>
 <script src="crab-mind.js"></script>
 <script src="crab-flea.js"></script>
+<script src="ray.js"></script>
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -54,6 +55,7 @@
    ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
    the beach2g framing: the crab the same size on screen (bigger in the world) at either;
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
+   ?ray=1 calls a ray on opening. Press R to call the next visitor while the sea is empty.
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -1193,6 +1195,7 @@ function onStep(t, dt) {
   digStep(crab, cm, crab.t); printStep(crab, crab.t);
   if (cm.ball) stampBall(crab, crab.t);
   fleaStep(dt, crab.t); grainsStep(dt); ringStep(crab.t);
+  L.ray.step(dt, mind.cur, senseQ, S.hook.ray, S.hook.wing);
   senseQ.wx = crab.x - SENSE_N / 2 * SENSE_SX * S.DX; senseQ.wy = crab.y - SENSE_SEA;
   const st = S.hook.stir, hid = crab.dug > 0.5;
   for (let k = 0; k < 8; k++) { const l = crab.legs[k]; st[k * 4] = l.fx; st[k * 4 + 1] = l.fy; st[k * 4 + 2] = 0.014; st[k * 4 + 3] = hid ? 0 : l.stir; }
@@ -1256,6 +1259,11 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   S.hook.stirK = [2.2, 150]; S.hook.legK = [6, 1500];
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array((SENSE_N * SENSE_N + 4) * 4), x0: 0, y0: 0, n: 0, wait: false,
     pts: new Float32Array(8), np: 0, npRead: 0 };   // (after the window: the fleas' texels, beach2q)
+  L.ray = new Ray(SEED, VX, CAM, VY, S.Y_SHORE);
+  if (Q.get('ray') === '1') L.ray.wait = 0;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyR' && !e.repeat && !e.metaKey && !e.ctrlKey && !L.ray.active) L.ray.wait = 0;
+  });
   ov = S.hook.ov;
   HOME.edge = VY + S.SCR.h / PT; HOME.y = HOME.edge + 0.25;
   // It starts hanging out on the strip, facing the sea.

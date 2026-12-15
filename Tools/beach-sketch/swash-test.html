@@ -472,6 +472,8 @@ uniform vec2 uPace;                 // ?wave and ?drain: water coming in and goi
 uniform vec2 uFilm;                 // foam life on the thin film (s), wet sheen time (s)
 uniform vec4 uK2;                   // wet-sand sparkle rate, finger sparkle rate, foam life in water, foam life on sand
 uniform float uSparkWake;           // flashes on the ridges of a finger's wake (per m² per s at full ridge)
+uniform vec4 uRay;                  // centre and heading, metres and unit vector
+uniform vec3 uWing;                 // stroke sine, cosine and effort (zero when absent)
 uniform vec4 uStir[12];             // a hosted creature's feet (8), then its prey (4: sand fleas landing, beach2q): x, y (m),
                                     // radius (m), strength 0..1 (all 0 unless hosted)
 uniform vec2 uStirK;                // their glow per second, their flashes per m² per s
@@ -556,6 +558,19 @@ void main() {
     if (q.w <= 0.0) continue;
     vec2 dd = xy - q.xy; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
     stirred += q.w * (1.0 - smoothstep(0.5 * q.z, 1.6 * q.z, length(dd)));
+  }
+  // A wave travels out along each fin. Only the moving rim excites plankton.
+  // The same dye advection, decay and flashes as the feet leave the wake.
+  vec2 dr = xy - uRay.xy;
+  if (uWing.z > 0.0 && dot(dr, dr) < 0.105 && wp > 0.0) {
+    float along = dot(dr, uRay.zw);
+    float span = abs(dot(dr, vec2(-uRay.w, uRay.z)));
+    float r = span / (0.245 + 0.023 * uWing.x);
+    float beat = uWing.x * cos(3.6 * r) - uWing.y * sin(3.6 * r);
+    float rim = 0.115 - 0.175 * r * r + 0.033 * beat * r;
+    float edge = 1.0 - smoothstep(0.012, 0.046, abs(along - rim));
+    float tip = smoothstep(-0.12, 0.85, r) * (1.0 - smoothstep(0.92, 1.06, r));
+    stirred += wp * uWing.z * edge * tip * (2.6 + 1.1 * beat);
   }
   if (uRing.w > 0.0) {
     vec2 dd = xy - uRing.xy; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
@@ -886,7 +901,7 @@ let EA = target(COLS, ROWS, null, 2), EB = target(COLS, ROWS, null, 2), easeT = 
 // O0..O2 layouts in FS_DRAW) and HOOK.stir, and gets called once a sim frame (step) and before each picture (draw).
 // With no host nothing here changes the picture.
 // legA, legB, legBox (metres, as FS_VEL's legs() takes them in grid units), legK: see FS_VEL and FS_DYE2.
-const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(48), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
+const HOOK = { ray: new Float32Array(4), wing: new Float32Array(3), step: null, draw: null, on: false, stir: new Float32Array(48), stirK: [0, 0], ring: new Float32Array(4), tint: [1, 1, 1], tint2: [1, 1, 1], tint3: [1, 1, 1], accent: new Float32Array(12),
   legA: new Float32Array(32), legB: new Float32Array(32), legBox: new Float32Array([1, 1, 0, 0]), legK: [0, 0],
   ov: [0, 1, 2].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, -1] };
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
@@ -1118,6 +1133,7 @@ function stepFrame() {
     gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);
+    gl.uniform4fv(u.uRay, HOOK.ray); gl.uniform3fv(u.uWing, HOOK.wing);
     gl.uniform4fv(u.uStir, HOOK.stir); gl.uniform2f(u.uStirK, HOOK.stirK[0], HOOK.stirK[1]); gl.uniform4fv(u.uRing, HOOK.ring);
     legUniforms(u); gl.uniform2f(u.uLegK, HOOK.legK[0], HOOK.legK[1]);
     gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u);
