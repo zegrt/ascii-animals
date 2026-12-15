@@ -899,6 +899,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Director: "thnk more", then "ok go" to studying a complete overhead stroke and glide and building the
     larger manta with its glow off. Manager checked Video S1 (https://www.mdpi.com/2504-446X/6/5/111).
     Building: [beach2v](briefs/beach2v.md), Codex gpt-6.3-astra, one 10 s pass only, for director review.
+    Director: "use 6.3s video unstranding instaead of looking at frames". Use Video Understanding and
+    motion measurements. Manager measured narrowest spans near 3.70, 7.67 and 11.88 s in S1.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

@@ -8,9 +8,9 @@ then a larger ASCII manta in deeper water with its glow off. Previous work e33a7
 
 ## Reference to open before building
 [Drone study](https://www.mdpi.com/2504-446X/6/5/111), [supplement](https://mdpi-res.com/d_attachment/drones/drones-06-00111/article_deploy/drones-06-00111-s001.zip),
-Video_S1.mp4, traveling, first 10 s. Inspect at closely spaced intervals. At 0 s the wings are wide,
-around 1.5–2.25 s the tips sweep back and the pose holds, near 2.75 s they extend again, at 3.75 s
-the span looks shortest. Repeat near 7.75 s. Keep the disc steady as the bend travels outward and
+Video_S1.mp4, traveling, first 10 s. Use the Video Understanding skill on the moving clip and the output, per director. No still sheets. At 0 s the wings are opening,
+around 1.5–2.25 s the tips sweep back and the pose holds, near 2.5 s they extend again, at 3.75 s
+the span looks shortest. Repeat near 7.7 s. Measured dark span falls to roughly 74% of maximum. Keep the disc steady as the bend travels outward and
 the trailing edge follows. Use the actual silhouettes and timing, including slight asymmetry and coasting.
 [Manta Above](https://commons.wikimedia.org/wiki/File:Manta_Above.JPG) for the scooped head, paired lobes and fine tail.
 Kona feeding lights are artificial and give no evidence for a luminous wake.
