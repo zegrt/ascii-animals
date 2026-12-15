@@ -880,6 +880,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     after 1 s. No fish: water and crab runs identical to fae1c49; frame time 2.0 -> 2.1 ms median; no allocation.
     Frames only. Manager's look (frames): each fish now reads, and the school turns as one; but the bodies are
     solid flat cyan, more drawn than glowing, and the thin forked tail behind a round head leans tadpole. Shown to the director.
+    The director: "eww" (2026-12-15). Second failed look on the fish (review.restart): held, no more fixes. Manager
+    recommends closing the fish and moving to the queued manta, look first. Asked the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
