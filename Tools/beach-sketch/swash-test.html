@@ -336,8 +336,18 @@ void main() {
 }`;
 
 // Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
+const MANTA = ZOOM && Q.get('manta') === '1';
+const WAKE = MANTA && Q.get('wake') !== '0';
+const FLOW = WAKE && Q.get('flow') === '1';
+const FORCE = WAKE && Q.get('wake') !== 'control';
+const FLASH = WAKE && !FLOW && Q.get('light') !== '0';
+const FIN_COUNT = 16;
 const FS_VC = HEAD + `
 uniform sampler2D C; uniform float uVC;
+${WAKE ? `
+uniform vec4 uEdge[${FIN_COUNT}], uMotion[${FIN_COUNT}];
+uniform vec2 uAxis, uCenter;
+uniform bool uForce;` : ''}
 out vec4 o;
 float w(ivec2 p) { return abs(texelFetch(C, W(p), 0).x); }
 void main() {
@@ -346,6 +356,25 @@ void main() {
   n /= length(n) + 1e-5;
   float c = texelFetch(C, W(p), 0).x;
   o = vec4(uVC * vec2(n.y * c, -n.x * c) * DX, 0.0, 0.0);
+  ${WAKE ? `
+  // Spread each moving strip's impulse over a few grid cells. The projected
+  // edge entrains water, while both signs of heave shed an aft jet.
+  vec2 xy = gl_FragCoord.xy * DX;
+  // The breaker confinement gain can sustain grid-scale eddies
+  // in open water. Fade it out offshore in both arms of the experiment.
+  o.xy *= smoothstep(0.95,1.32,xy.y);
+  if (uForce && distance(xy,uCenter) < 0.59) {
+    vec2 water = 0.5 * (st(p).gb + vec2(st(p-ivec2(1,0)).g, st(p-ivec2(0,1)).b));
+    for (int i=0; i<${FIN_COUNT}; i++) {
+      vec4 edge = uEdge[i], motion = uMotion[i];
+      vec2 d = (xy-edge.xy)/0.034;
+      float w = max(0.0, 1.0-dot(d,d)*0.16);
+      vec2 slip = motion.xy-water;
+      float heave = abs(motion.z);
+      float drive = heave * (0.45 + max(0.0,dot(slip,uAxis)));
+      o.xy += w*w*w*edge.z*( (0.28 + 5.0*heave)*slip - 5.2*drive*uAxis );
+    }
+  }` : ''}
 }`;
 
 // The lace's coordinates, carried by the flow: two layers (metres), each reset to the world in turn and crossfaded
@@ -589,6 +618,11 @@ void main() {
     float rate = uK.w * wp * max(0.0, stir - 0.12) * seaLit + uK2.x * min(wet, 1.0) * (1.0 - wp);
     rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
     if (stirred > 0.0) rate += uStirK.y * stirred * wetHere;
+    ${FLASH ? `
+    // Use rotational shear in open water. Exclude the compressive front
+    // and solid-body rotation. No distance to the animal or stroke clock.
+    float shear = min(abs(c.x),max(0.,strain-1.4*conv));
+    rate += 1150.0 * smoothstep(0.035,0.055,-bed(p)) * smoothstep(0.75,2.9,shear) * wp;` : ''}
     if (legWake > 0.0) rate += uLegK.y * legWake * wp;
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
       vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);
@@ -679,7 +713,7 @@ void main() {
 const RAMP = ':;t%SX8#@';
 const GLYPHS = ' ' + RAMP + '·*+.,\'`' + '/\\|-_¯●=' + '•' + 'ɕɔ';   // the last 12 are for a hosted creature
                                                     // (crab-body.html; • a sand ball, beach2m; ɕ ɔ a sand flea, beach2q)
-const MANTA = ZOOM && Q.get('manta') === '1';
+
 const FS_DRAW = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D C0, C1, A;
@@ -690,6 +724,9 @@ uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
 // The ink's tens (beach2o) are how far the cell takes the second tint (uOvTint2) instead of uOvTint, in 16ths: a
 // crab's claws in their own shade. Below 10 the cell is as before. Tens of 17 take a third tint, uOvTint3 (beach2q: a sand flea).
 uniform sampler2D O0, O1, O2;
+${FLOW ? `
+uniform sampler2D Forced, Free;
+vec2 delta(ivec2 p) { return texelFetch(Forced,p,0).gb-texelFetch(Free,p,0).gb; }` : ''}
 uniform float uOv; uniform vec3 uOvTint, uOvTint2, uOvTint3; uniform vec3 uOvAccent[4];
 out vec4 o;
 uint pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u;
@@ -790,6 +827,21 @@ void main() {
       col = mix(col, ink, q2.w * g);
     }
   }
+  ${FLOW ? `
+  // Amber vectors, including the sign, at fixed world locations.
+  vec2 q = mod(pt,24.0)-12.0;
+  ivec2 p = ivec2((vec2(${VIEW.x},${VIEW.y})+(pt-q)/${PT_PER_M.toFixed(5)})/${DX});
+  vec2 dv = 0.5*(delta(p)+vec2(delta(p-ivec2(1,0)).x,delta(p-ivec2(0,1)).y));
+  float speed = length(dv);
+  if (speed>0.007) {
+    vec2 dir = dv/speed;
+    vec2 v = vec2(dot(q,dir),abs(dot(q,vec2(-dir.y,dir.x))));
+    float tip = min(10.,3.+90.*speed);
+    float shaft = length(vec2(max(abs(v.x)-tip,0.),v.y));
+    float wing = length(v-vec2(tip,0.)-vec2(-1.,1.)*clamp((tip-v.x+v.y)*.5,0.,tip*.48));
+    float mark = 1.-smoothstep(.65,1.7,min(shaft,wing));
+    col = mix(col,vec3(1.,.68,.26),mark*smoothstep(.007,.05,speed));
+  }` : ''}
   o = vec4(col, 1.0);
 }`;
 
@@ -949,12 +1001,34 @@ if (MANTA) {
     }
   }
   HOOK.on = true;
-  HOOK.draw = t => {
-    body.fill(0); ink.fill(0);
-    HOOK.dirty = [0, ROWS-1];
-    if (t > 13) return;
+  // Evaluate the very same strips at the ends of a physics frame, even
+  // when several physics frames run between draws. Never read back the GPU.
+  const edge = new Float32Array(4*FIN_COUNT), motion = new Float32Array(4*FIN_COUNT);
+  const axis = [0,0], center = [0,0];
+  HOOK.force = (u,t) => {
+    pose(t,edge);
+    pose(t+DT_FRAME,motion);
+    for (let i=0; i<edge.length; i+=4) {
+      for (let j=i; j<i+3; j++) motion[j] = (motion[j]-edge[j])/DT_FRAME;
+      edge[i+2] = edge[i+3];
+    }
+    gl.uniform4fv(u.uEdge,edge); gl.uniform4fv(u.uMotion,motion);
+    gl.uniform2fv(u.uAxis,axis); gl.uniform2fv(u.uCenter,center);
+  };
+  HOOK.draw = t => pose(t);
+  function pose(t,samples) {
+    if (!samples) {
+      body.fill(0); ink.fill(0);
+      HOOK.dirty = [0, ROWS-1];
+    }
+    let index = 0;
+    if (!samples && t > 13) return;
     const x = distance(t), y = track(x), yaw = Math.atan(.00146*(x-223));
     const bank = .15*exp(-(((x-217)/155)**2));
+    if (samples) {
+      axis[0] = cos(yaw); axis[1] = sin(yaw);
+      center[0] = VIEW.x+x*unit; center[1] = VIEW.y+y*unit;
+    }
     function project(h,r,z) {
       const v = r*cos(bank)+z*sin(bank);
       return [(x+h*cos(yaw)-v*sin(yaw))/dx, (y+h*sin(yaw)+v*cos(yaw))/dy];
@@ -981,6 +1055,18 @@ if (MANTA) {
           -30.51*(1-u) + sin(PI*u)*(4-7*angle(phase-.24)) + sweep;
         const front = r<=17 ? 30+.018*r*r :
           35.2*(1-u)*(1-.49*sin(PI*u)) + 14*u*(1-u) + sweep;
+        if (samples) {
+          // Eight trailing-edge stations per side, from r=25 to the tip.
+          if (r>=25 && (r-25)%7===0) {
+            const chord = -.5*(front-rear), z = lift+chord*sin(twist);
+            const point = project((rear+front)/2+chord*cos(twist),side*span,z);
+            samples[index++] = VIEW.x+point[0]*dx*unit;
+            samples[index++] = VIEW.y+point[1]*dy*unit;
+            samples[index++] = (z*cos(bank)-side*span*sin(bank))*unit;
+            samples[index++] = (.32+.68*u)*(1-side*bank);
+          }
+          continue;
+        }
         const lobe = r>9 && r<17 ? 13*sin(PI*(r-9)/8)**.65 : 0;
         const row = [];
         for (let k=0; k<=17; k++) {
@@ -1005,6 +1091,7 @@ if (MANTA) {
         prev = row;
       }
     }
+    if (samples) return;
     for (let p=0; p<body.length; p+=4) {
       const a = body[p+1];
       if (!a) continue;
@@ -1030,7 +1117,7 @@ if (MANTA) {
         ink[p+2] = Math.min(1,2*Math.abs(row-j));
       }
     }
-  };
+  }
 }
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
 function uploadOverlay() {
@@ -1225,6 +1312,26 @@ function fingerUniforms(u) {
   gl.uniform4f(u.uFinger, finger.x / DX, finger.y / DX, FINGER_R, finger.strength);
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
 }
+let control = null, ready = false;
+function advanceWater(state,force) {
+  run(P.curl, CURL, { S: state.t, B: BED.t });
+  run(P.vc, VCT, { S: state.t, B: BED.t, C: CURL.t }, u => {
+    gl.uniform1f(u.uVC, K.VC);
+    if (WAKE) gl.uniform1i(u.uForce,force);
+    if (force) HOOK.force(u,simT-clipT0);
+  });
+  for (let k = 0; k < NSUB; k++) {
+    const t = simT + k * DT;
+    run(P.vel, SB, { S: state.t, B: BED.t, VC: VCT.t }, u => {
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN * WAVE); gl.uniform1f(u.uG, G_EFF); gl.uniform2f(u.uBack, BACK_DRAG, K.backDrag * Math.max(0, WAVE / DRAIN - 1));
+      gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u); legUniforms(u);
+    });
+    run(P.h, state, { S: SB.t, B: BED.t }, u => {
+      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF * WAVE);
+      gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB);
+    });
+  }
+}
 function stepFrame() {
   sensePick();
   if (HOOK.step) HOOK.step(simT - clipT0, DT_FRAME);
@@ -1232,20 +1339,8 @@ function stepFrame() {
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
   run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
-  // Once a frame: curl, confinement.
-  run(P.curl, CURL, { S: SA.t, B: BED.t });
-  run(P.vc, VCT, { S: SA.t, B: BED.t, C: CURL.t }, u => gl.uniform1f(u.uVC, K.VC));
-  for (let k = 0; k < NSUB; k++) {
-    const t = simT + k * DT;
-    run(P.vel, SB, { S: SA.t, B: BED.t, VC: VCT.t }, u => {
-      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t); gl.uniform1f(u.uCF, K.CF); gl.uniform1f(u.uKLIN, K.KLIN * WAVE); gl.uniform1f(u.uG, G_EFF); gl.uniform2f(u.uBack, BACK_DRAG, K.backDrag * Math.max(0, WAVE / DRAIN - 1));
-      gl.uniform1f(u.uUMAX, 0.5 * DX / DT); gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB); fingerUniforms(u); legUniforms(u);
-    });
-    run(P.h, SA, { S: SB.t, B: BED.t }, u => {
-      gl.uniform1f(u.uDT, DT); gl.uniform1f(u.uT, t + DT); gl.uniform1f(u.uKINF, K.KINF * WAVE);
-      gl.uniform4fv(u.uWA, WA); gl.uniform4fv(u.uWB, WB);
-    });
-  }
+  if (control) advanceWater(control,false);
+  advanceWater(SA,FORCE && ready && simT-clipT0 < 13);
   simT += DT_FRAME; frameN++;
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
@@ -1306,7 +1401,7 @@ function render() {
   });
   [EA, EB] = [EB, EA];
   if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(); }
-  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2] }, u => {
+  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2], ...(FLOW ? {Forced:SA.t, Free:control.t} : {}) }, u => {
     gl.uniform1f(u.uOv, HOOK.on && !MANTA ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvTint2, HOOK.tint2); gl.uniform3fv(u.uOvTint3, HOOK.tint3); gl.uniform3fv(u.uOvAccent, HOOK.accent);
     gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
     gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);
@@ -1464,6 +1559,12 @@ async function start() {
   const warm = Q.has('warm') ? +Q.get('warm') : 16;
   for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
   clipT0 = simT;
+  ready = true;
+  if (FLOW) {
+    control = target(NX,NY);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,SA.fb);
+    gl.blitFramebuffer(0,0,NX,NY,0,0,NX,NY,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  }
   render();
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
