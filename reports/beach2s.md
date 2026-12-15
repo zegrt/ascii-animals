@@ -92,3 +92,52 @@ Rulings:
 Suggestions: none.
 Noticed: none.
 Pushed and clean: yes (see the commit).
+
+## Stop 2
+
+Status: done with concerns. Board 945b505. Work is the commit adding this section on beach2s-stop2 from ec02566.
+Files: crab-mind.js (673 → 616 lines), crab-flea.js (132 → 137), crab-body.html (1236 → 1238),
+crab-test.js (700 → 748), six clips and this report. Frame, water solver, marks and app unchanged.
+
+Before editing, seed 7 on ec02566 foraged at 2 s and startled at 4.93 s. Its random alarms, weighted task
+picker and wave response table are gone. The eyes now track the strongest stimulus. The body starts to turn
+after 120 ms of sustained attention. Hunger competes with danger and distraction. Contact leaves caution that
+decays over a 27 s time scale. Fleas bias hops toward damp sand and away from the crab.
+
+### Playback
+
+Start with [30 seconds unattended](../Tools/beach-sketch/clips/crab2s-life.mp4), seed 12 from 0 s.
+All clips are 2.8 m, normal brightness, 60 fps, one row of padding for H.264. Under Tools/beach-sketch/clips:
+- crab2s-look, 12 s. Compare crab2s-gentle at ec02566. Seed 12, pointer('gentle'), first stride at 5.55 s.
+- crab2s-feed and crab2s-chill, seed 7 from 8 and 30 s. Meal ends at 3.67 s in chill, digs in at 17 s.
+- crab2s-caught, seed 12 from 26 s. Contact at 2.93 and 3.67 s, back to feeding at 9.77 s.
+- crab2s-hunt, seed 7, gesture('catch'). Stalk at 1.48 s, pounce at 4.35 s, eats from 4.52 s.
+
+### Checks
+
+Headless Chrome, WebGL over Metal. Live page without test code received a click and the crab stalked the flea.
+Inspected sampled frames, not uninterrupted full-speed playback. Fresh crab-body.html?test=1&freeze=1&ui=0
+with each seed, default warm-up. Repeated crabTest.run({secs:120, passes:crabTest.PASSES()}) gave byte-identical
+JSON per seed. Shares are percentages. Hang includes chill. Within 30 cm of the pointer and the last 20 cm of
+visible sand overlap other categories.
+
+| Seed | Hang | Feed | Dug | Home | Near | Bottom | Startles/min | Prior focus | Median lead |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 38.1 | 20.1 | 15.3 | 15.4 | 2.9 | 61.4 | 3 | 20/21 | 550 ms |
+| 12 | 31.3 | 34.9 | 10.3 | 16.4 | 0.3 | 49.0 | 1.5 | 32/34 | 483 ms |
+
+Lead uses the intended gaze target during a pause of at least 100 ms before a directed stride, capped at
+the pause length. Excludes six untargeted departures per seed. This measures intent, not visible eye pixels.
+Startles (seconds): 7 flashes 5.07/10.33/98.27, wave 6.53, pointer 74.20/74.38. 12 flashes 5.53/43.93, pointer 74.25.
+The five flea scenes completed, including catch, escape and full watching. In beside the incoming pointer scares
+it off before the hunt. Pointer move and flick still give retreat/return and flight respectively.
+driveChecks passed, including paired water contact, quiet, hunger and forced loss of grip. The old tumble search
+found no qualifying wave in its window. At 51.52 s it stepped back as in beach2p. No natural tumble verified.
+Peak drawn speed 0.65 m/s at 60 fps, 0.532/0.386 in 20 s at 30/15 fps. markCheck(120,2) sampled 2821 mark
+cells, minimum luma 2.3, oldest 27.8 s. Water SHA-256 after 300 steps with host and pointer off matched ec02566:
+7c60ee2ac0a822daf4d32f2b62b74ed5b45e4ac440f06a6017eea9c7fd1f4264.
+
+Seed 7, 2560 × 1440, timing(450), ec02566 → Stop 2 in ms: frame median 7.9 → 8.0, p95 10.4 → 9.9,
+mind mean 0.052 → 0.060, read-back 0.114 → 0.116. Chrome allocation sampling (128 B interval, including
+collected objects, 60k warm then 120k isolated dry steps with sense every fourth frame) estimated 18.6 → 14.4
+bytes/frame attributed to the mind. Zero allocation unproven. Mind still exceeds the roughly 400-line goal.

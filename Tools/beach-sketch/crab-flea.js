@@ -62,11 +62,16 @@ class Fleas {
     f.dur = (K.hopT[0] + K.hopT[1] * d) * (fast ? 0.8 : 1); f.hz = 0.015 + 0.3 * d;
   }
   // Off on its own: mostly short hops, now and then a long one; uphill when the water is near or it just stranded.
-  wander(f) {
+  wander(f, dx, dy, distance) {
     const long = this.rand() < K.longShare, d = long ? this.r(K.hopLong[0], K.hopLong[1]) : this.r(K.hopShort[0], K.hopShort[1]);
-    let a = this.rand() * TAU;
-    if (f.up > 0 || f.y < this.sea + 0.25) a = Math.PI / 2 + this.r(-1.1, 1.1);   // up the beach (down the screen)
-    f.up = Math.max(0, f.up - 1);
+    // On dry sand the damp band is seaward. On a newly stranded flea the pull reverses.
+    // Nearby motion bends even an ordinary exploratory hop away from the crab.
+    const drift = this.rand() * TAU, away = Math.max(0, 1 - distance / K.watchR) / Math.max(distance, 0.001);
+    const shore = Math.max(f.up, Math.min(1, f.h / K.swept), f.y < this.sea + 0.25 ? 1 : 0);
+    const damp = Math.max(0, 1 - f.wet);
+    const a = Math.atan2(Math.sin(drift) + 2 * dy * away + 1.4 * shore - 0.85 * damp,
+                         Math.cos(drift) + 2 * dx * away);
+    f.up *= 0.4;
     this.hop(f, d, a, false);
   }
   // Away from (x, y), quickly and far.
@@ -122,8 +127,8 @@ class Fleas {
         if (f.alarm >= 1) { this.flee(f, cx, cy); continue; }
       }
       if (f.alone > f.aloneAt) { f.st = F.BURROW; f.u = 0; f.ev = EV.BURROW; continue; }
-      f.timer -= dt;
-      if (f.timer <= 0 && !f.pin) this.wander(f);
+      f.timer -= dt * (1 + f.alarm + Math.max(0, 1 - f.wet));
+      if (f.timer <= 0 && !f.pin) this.wander(f, dx, dy, d);
     }
   }
 }

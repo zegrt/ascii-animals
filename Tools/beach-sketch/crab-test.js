@@ -29,6 +29,29 @@ S.hook.sense.wait = true;
 const T = window.crabTest = {};
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// Paired checks independent of GPU timing. Give two crabs the same next wave after only
+// one was soaked. Also check that quiet frames alone never produce a startle.
+T.driveChecks = function () {
+  const make = () => new CrabMind(7, 2, 3, 2.75, [1, 3, 1, 2.69], 60, 1 / 60);
+  const body = { x: 2, y: 2.3, h: -Math.PI / 2, push: 0 };
+  const dry = make(), wet = make(), quiet = make();
+  wet.wet = 0.002; wet.update(body); wet.wet = 0;
+  for (let i = 0; i < 7200; i++) quiet.update(body);
+  if (quiet.startles || quiet.scares) throw Error('Reaction without a stimulus');
+  for (const m of [dry, wet]) {
+    m.rest(); m.hunger = 0.8; m.arrive = 1.15; m.update(body);
+  }
+  if (wet.appetite >= dry.appetite || wet.state !== CrabMind.S.STEPBACK || dry.state !== CrabMind.S.REST)
+    throw Error('Contact did not change the next retreat');
+  const hungry = make(), full = make();
+  hungry.hunger = 1; full.hunger = 0;
+  for (const m of [hungry, full]) { m.prey.set([2.4, 2.3, 1]); for (let i = 0; i < 45; i++) m.update(body); }
+  if (hungry.state !== CrabMind.S.STALK || full.state !== CrabMind.S.WATCH) throw Error('Hunger did not change pursuit');
+  const hit = make(); body.push = 3; hit.update(body);
+  if (hit.state !== CrabMind.S.TUMBLE || hit.caution !== 1) throw Error('Lost grip without a tumble');
+  return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
+};
+
 // ─── The scripted pointer: passes across the beach, placed from where the crab is when each starts ──────────────
 // far and slow: along the shore 55 cm seaward of the crab at 0.12 m/s; near and fast: 7 cm in front of it at 1 m/s.
 T.PASSES = () => [{ t: 28, kind: 'far' }, { t: 74, kind: 'near' }];
@@ -79,12 +102,36 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   let px = C.x + C.dx + C.lx, py = C.y + C.dy + C.ly;
   M.onState = (st, t) => states.push([+(S.clipT - t0).toFixed(2), M.name, +M.x.toFixed(3), +M.y.toFixed(3), +M.nerve.toFixed(2)]);
   const s0 = M.startles, c0 = M.scares, b0 = M.braces, m0 = M.meals, time = {}, cat = {}, hunger = [], balls = [], track = [];
+  // Directed departures: first stride in each bout after a pause. Backing away faces the
+  // stimulus, not the direction of travel. Measure the previous fixation, not the new command.
+  const E = CrabMind.E, ST = CrabMind.S, looks = [], causes = [], contacts = [];
+  let stopped = 60, near = 0, bottom = 0, prevFocus = -1, prevFix = 0, prevWet = false;
   let wetStill = 0, wetStillFlow = 0, inWater = 0, inWaterPosts = 0;
   if (enc) await fetch(`/enc?name=${enc}&fps=${60 / every}`, { method: 'POST' });
   for (let f = 0; f < F; f++) {
     if (tick) tick(S.clipT - t0);
     cursorStep(S.clipT - t0, passes);
+    const before = M.startles;
     S.stepFrame(); speeds.push(C.drawn);
+    if (!Number.isFinite(C.x + C.y + C.h + C.drawn + M.lookA)) throw Error('Invalid pose at frame ' + f);
+    if (M.startles > before) causes.push([+(f / 60).toFixed(2), Object.keys(E)[M.cause]]);
+    if (M.cur.on && Math.hypot(C.x - M.cur.x, C.y - M.cur.y) <= 0.3) near++;
+    if (C.y >= M.edge0 - 0.2 && C.y <= M.edge0) bottom++;
+    if (M.wasWet && !prevWet) contacts.push([+(f / 60).toFixed(2), +M.caution.toFixed(3)]);
+    prevWet = M.wasWet;
+    if (Math.hypot(M.cmd.vx, M.cmd.vy) < 0.02) stopped++;
+    else {
+      if (stopped >= 6) {
+        const st = M.state;
+        const target = st === ST.FORAGE ? E.SAND : st === ST.CURIOUS ? E.PTR :
+          st === ST.STALK || st === ST.POUNCE ? E.FLEA + M.tgt :
+          st === ST.FLEE || st === ST.STEPBACK ? (M.cause === E.PTR ? E.PTR : E.WAVE) : -1;
+        looks.push([+(f / 60).toFixed(2), M.name, target < 0 ? null :
+          prevFocus === target ? +Math.min(stopped / 60, prevFix).toFixed(3) : 0]);
+      }
+      stopped = 0;
+    }
+    prevFocus = M.focus; prevFix = M.fix;
     const nm = M.name; time[nm] = (time[nm] || 0) + 1 / 60;
     const k = CrabMind.category(M); cat[k] = (cat[k] || 0) + 1 / 60;
     if (f % 60 === 0) hunger.push(+M.hunger.toFixed(2));
@@ -100,7 +147,8 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, startles: M.startles - s0, scares: M.scares - c0,
+  const out = { seed: L.SEED, fps, secs, states, looks, causes, contacts,
+    nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },
     cellsPerFrameMax: +(q(drawnFps, 1) / fps / (S.CELL_W / S.PT_PER_M)).toFixed(2),
@@ -133,7 +181,7 @@ T.hangOut = function (xPt = 855, upPt = 150) {
   const M = L.mind, REST = CrabMind.S.REST;
   const x = S.VIEW.x + xPt / S.PT_PER_M, y = S.VIEW.y + (S.SCR.h - upPt) / S.PT_PER_M;
   put(x, y, -Math.PI / 2, REST, 0.2);
-  M.event = () => false; M.choose = function () { this.set(REST); };
+  M.event = () => false; M.shore = M.attend = M.step = () => {};
   return { x: +x.toFixed(3), y: +y.toFixed(3), mUpBeach: +(y - S.Y_SHORE).toFixed(3), state: M.name };
 };
 // When the water first reaches (x, y) (deeper than 2 mm, running up faster than vmin) within 30 s after time t.
@@ -156,7 +204,7 @@ T.SCENES = {
       const w = waterAt(2.45, 2.25, 14, 0.003, 0.1); if (!w) return null;
       while (S.probe(2.45, 2.25).h > 0.0005 || S.probe(2.45, 2.42).h > 0.0005) S.stepFrame();   // drained
       return { t: S.clipT, came: w.t }; },
-    go(w) { stepTo(w.t); put(2.45, L.HOME.edge - 0.13, UPH, ST.REST, 0.1); const M = L.mind; M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.feedLeft = 60; M.timer = 0.6; M.reach = 2.3; } },
+    go(w) { stepTo(w.t); put(2.45, L.HOME.edge - 0.13, UPH, ST.REST, 0.1); const M = L.mind; M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.timer = 0.6; M.reach = 2.3; } },
   // Caught and tumbled: picking low down as a thick, fast run-up comes (2 cm deep at 0.4 m/s, several times its
   // grip): spun round and slid down, then it rights itself and runs up.
   'tumble': { secs: 10, async setup() { return waterAt(2.9, 1.95, 20, 0.02, 0.4); },
@@ -165,7 +213,7 @@ T.SCENES = {
   // drained), it forages down the wet sand (reach 2.2) for about 10 s; the big run-up at about 35.5 s washes over it
   // and it steps back through the water, then forages again. No dig in. Seed 7 (the page's default), 15 s.
   'wave': { secs: 15, at: 24, go() { stepTo(this.at); put(2.45, L.HOME.edge - 0.13, UPH, ST.REST, 0.1); const M = L.mind;
-    M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.feedLeft = 60; M.timer = 0.3; M.reach = 2.2; } },
+    M.hunger = 1; M.full = 0; M.food = 0; M.task = ST.FORAGE; M.timer = 0.3; M.reach = 2.2; } },
   // Chilling after a feed: one pick short of full on the wet sand; it eats, goes up onto the strip and chills.
   'chill': { secs: 20, at: 52, go() { stepTo(this.at); put(2.3, 2.38, UPH, ST.FORAGE, 0.1); const M = L.mind; M.hunger = 0.9; M.task = ST.FORAGE; M.timer = 30; },
     tick(t) { if (t >= 1.2 && !this.done) { this.done = true; L.mind.fed(); } } },   // the last pick: full
@@ -194,7 +242,7 @@ function clickTick(c, t0) {                    // called each frame: the drop at
 function reseed(k) { if (!k) return; let a = (k * 7919 + 17) >>> 0; L.mind.next = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (t ^ (t >>> 14)) >>> 1; }; }
 const crabAt = (x, y, st, hunger, nerve) => { put(x, y, UPH, st, nerve); const M = L.mind; M.hunger = hunger; M.full = hunger < 0.35 ? 1 : 0; M.food = 0; M.timer = 20; M.task = -1;
   const u = M.update; M.update = () => {}; M.cmd.vx = M.cmd.vy = 0; for (let k = 0; k < 3; k++) S.stepFrame(); M.update = u;   // (a fresh read where it is now)
-  M.arriveN = 0; M.refr[CrabMind.E.SCARE] = M.t - 30; };   // (no big scare in its first 10 s)
+  M.arriveN = 0; };
 T.GESTURES = {
   // A flea on the dry strip, the crab hungry: it spots it, stalks, pounces, eats.
   catch: { secs: 16, at: 26, go() { stepTo(this.at); crabAt(2.3, L.HOME.edge - 0.17, ST.REST, 0.9, 0.1); this.c = clickAt(2.8, L.HOME.edge - 0.3, [0.45, -0.35]); } },
@@ -240,7 +288,7 @@ T.pointer = async function (name, enc = null) {
   Object.assign(KP, { keys: g.keys.slice(), x: M.x, y: M.y, t0 }); L.PTR.scripted = true;
   let sat = 0, added = null, now = 0; const evs = [], EN = Object.keys(CrabMind.E);
   const ev = M.event, fr = M.fright;   // (logged only: which event or fright set something off, and when)
-  M.event = function (e, late) { const r = ev.call(this, e, late); if (r) evs.push([+now.toFixed(2), EN[e], late ? 'late' : '']); return r; };
+  M.event = function (e) { const r = ev.call(this, e); if (r) evs.push([+now.toFixed(2), EN[e]]); return r; };
   M.fright = function (p) { evs.push([+now.toFixed(2), 'fright', +p.toFixed(3)]); return fr.call(this, p); };
   const tick = t => { now = t;
     const C = L.crab, d = Math.hypot(C.x - L.PTR.x, C.y - L.PTR.y);
@@ -645,7 +693,7 @@ T.timing = async function (frames = 400, n = 1) {
   }
   for (const k in wrapped) delete gl[k];
   q.wait = true; L.think = th; L.paint = pa; delete M.update; delete M.sense; delete C.update;
-  const st = a => { const s = a.slice().sort((x, y) => x - y); return { mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(3), p50: +s[s.length >> 1].toFixed(3), p90: +s[Math.floor(0.9 * s.length)].toFixed(3), max: +s[s.length - 1].toFixed(3) }; };
+  const st = a => { const s = a.slice().sort((x, y) => x - y); return { mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(3), p50: +s[s.length >> 1].toFixed(3), p95: +s[Math.floor(0.95 * s.length)].toFixed(3), p90: +s[Math.floor(0.9 * s.length)].toFixed(3), max: +s[s.length - 1].toFixed(3) }; };
   return { state: L.mind.name, mind: st(out.mind), body: st(out.body), think: st(out.think), paint: st(out.paint), readBackPerSimFrame: +(rb / (frames * n)).toFixed(3), frame: st(frame), fullPaints: full, eyesOnlyPaints: eyes };
 };
 // Frame time with the GPU work flushed (as the swash test's bench), n sim frames per drawn frame. Each frame waits

@@ -830,6 +830,8 @@ function fleaStep(dt, t) {
   const fc = FLEAS.c; fc[0] = dt; fc[1] = crab.x; fc[2] = crab.y; fc[3] = crab.vx; fc[4] = crab.vy; FLEAS.step();
   for (let k = 0; k < NFLEA; k++) {
     const f = FLEAS.f[k], o = 32 + k * 4;
+    // A wave can break off a pounce before take. Release its pin so the flea can hop again.
+    if (f.pin && (mind.state !== CrabMind.S.POUNCE || mind.tgt !== k)) f.pin = 0;
     if (f.st === F.HELD && (mind.state !== CrabMind.S.EAT || mind.tgt !== k)) FLEAS.eaten(k);   // a meal cut short: gulped
     FLS[k] = f.st === F.HOP || f.st === F.FALL || f.st === F.SWIM ? 0 : FLS[k] + dt; FLT[k] += dt;
     if (f.ev === EV.LAND_WATER || (f.ev === EV.LAND && f.h > 0.0006)) { RING.on = true; RING.x = f.x; RING.y = f.y; RING.t = t; }
