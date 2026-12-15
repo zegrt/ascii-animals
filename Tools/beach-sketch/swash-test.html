@@ -976,7 +976,7 @@ if (MANTA) {
         // forward first, then relaxes while the tip is still coming through.
         // Keep both displacement and its derivative zero at the disc.
         const roll = angle(phase+.31*(1-u));
-        const sweep = -9*u**3 + (10*u*u + 9*sin(PI*u)**2)*roll;
+        const sweep = -9*u**3 + (10*u*u + 3.9*sin(PI*u)**2)*roll;
         const rear = r<=17 ? -36+.019*r*r :
           -30.51*(1-u) + sin(PI*u)*(4-7*angle(phase-.24)) + sweep;
         const front = r<=17 ? 30+.018*r*r :

@@ -78,3 +78,26 @@ ffprobe and framemd5 verified 600 distinct consecutive frames at 60 fps, 10.000 
 7,659,084 bytes. Headless Chrome 159 played at 1× in 10.011 s with two reported
 drops. Video Understanding samples motion. Full-speed feel awaits the director.
 Local commit only on the assigned checkout. Manager handles transplant and publication.
+
+## Reduced bow · board 9063c5a · done with concerns
+
+Compared S1, f7cd7ce and the replacement with 6.3 Video Understanding through
+1.5–4.5 s and the second reversal. The middle projects less far ahead around
+3 and 7 s. The tips still trail and catch up. The lower edge remains faint.
+Only the sine-squared sweep coefficient changed, from 9 to 3.9. At half wing
+the nominal excursion is now 6.45 cm, halfway between 1.38 and 11.59 cm.
+
+On the 138 × 62 overlay, interpolating row coverage centroids after removing
+yaw and travel and averaging both sides, excursion at 0.264 m fell from
+7.85 to 3.94 cm and 8.26 to 4.25 cm (1.5–5.5 and 5.5–9.5 s). Forward peaks
+at 0.18 m, 0.264 m and the last rows above 0.12 cells were 2.47, 3.05,
+3.80 s and 6.48, 7.17, 7.72 s. Those outer rows include neighboring strips
+and peaked 4 and 2 frames earlier than f7cd7ce by this measure. The projected
+tip vertices themselves matched exactly at all 600 steps, as did position,
+yaw, bank, central mesh and tail samples.
+
+Same URL, brightness and capture procedure. Disabled canvas SHA-256 matched
+f7cd7ce at 0, 0.5 and 1 s. ffprobe and framemd5 confirmed 600 consecutive
+distinct frames, 60 fps, 10.000 s, 1800 × 1170, 6,956,781 bytes. Headless
+Chrome 159 took 10.008 s at 1× with one reported drop. Video Understanding
+samples motion. Full-speed feel awaits the director. Local commit only.
