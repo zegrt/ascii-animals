@@ -144,3 +144,12 @@ On `beach2s-stop2` from 996b3c8. Files: `crab-mind.js`, `crab-test.js`, the affe
 `crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 4"). Checks as correction 3, plus a repetition
 comparison against 996b3c8 (e.g. path and heading variety, reversals a minute, pause lengths, revisits) and the
 bottom-20 cm share (53 to 75 % at 996b3c8). End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
+
+## Stop 2, correction 5 (the director, 2026-12-15)
+The director, on 9c2d5c9's life clip: "yeah also he speds  almost all of the bew behavio clip like parallel to the
+bottom edge". Body facing the sea plus sideways travel keeps it running along the strip. Fix: its stance turns, by
+sustained attention to real things (the patch it means to work, the wave's direction), so its sideways travel can go
+up and down the beach too. Keep the sideways gait, no turn-backs at stops, no arbitrary turns. On `beach2s-stop2`
+from 9c2d5c9. Same files and checks as correction 4, plus over the same life clip and both 2-minute runs: shell angle
+and path angle spread against 9c2d5c9, and the bottom-20 cm share. End with
+`report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
