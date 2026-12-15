@@ -628,8 +628,10 @@ func webPainterChecks() {
         let sim = makeSim(seed: 3, rects: [CGRect(x: 0, y: 0, width: 900, height: 600)])
         for _ in 0..<60 { sim.step(OceanClock.step) }
         let vp = CGRect(x: 0, y: 0, width: 900, height: 600), cell = GridSpec.cell(forWidth: 900)
+        // The grid on, as the palette check needs it (it's off by default from 3.1.1).
         var s = Settings.defaults
-        let dark = paint(sim, vp, cell: cell)
+        s.grid = true
+        let dark = paint(sim, vp, cell: cell, theme: ThemeParams.make(s, systemIsDark: true, accent: SIMD3(0.2, 0.5, 1)))
         try expect(dark.background == .zero, "dark background \(dark.background)")
         try expect(dark.gridColor == SIMD4<Float>(1, 1, 1, 0.055), "dark grid \(dark.gridColor)")
         s.appearance = .light

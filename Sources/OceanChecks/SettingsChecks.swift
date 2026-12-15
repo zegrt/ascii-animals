@@ -16,6 +16,13 @@ func settingsChecks() {
         try expect(d.webSpiders == SpiderKind.defaultCast, "spiders \(d.webSpiders)")
         try expect(d.webFlies && d.webJumper, "flies/jumper default off")
     }
+    check("settingsGridOffByDefault") {
+        // From 3.1.1 the cell grid is off unless chosen; a saved choice still decodes as saved.
+        try expect(!Settings.defaults.grid, "grid on by default")
+        var on = Settings.defaults
+        on.grid = true
+        try expect(SettingsCodec.decode(SettingsCodec.encode(on)).grid, "a saved grid-on didn't survive")
+    }
     check("settingsFromSharksKeepOcean") {
         let s = SettingsCodec.decode(Data(#"{"sharks":["mako"],"checkForUpdates":true}"#.utf8))
         try expect(s.habitat == .ocean, "habitat \(s.habitat)")
