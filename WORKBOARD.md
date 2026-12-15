@@ -857,6 +857,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "but i liked the idea of a manta tho", then "ok fish first then manta" (2026-12-15). Queued after
     beach2u: the manta redone look-first (deeper water, diamond, slow wingbeats and glides, faint wingtip glow; a 10 s
     clip before any behaviour).
+    beach2u stage 1 built: beach2u @ 8b33065 (`reports/beach2u.md`, `clips/beach2u-school.mp4`, 10 s): 26 fish of
+    5 to 8 cm on the Ocean's model (blind spot, separation, alignment, cohesion), each burst stirring a narrow strip
+    of glow, capped below the breaking crests, about 5 % left after 1 s; matched to bioluminescent-bay footage
+    descriptions. No fish: water and crab runs identical to fae1c49; frame time unchanged; no allocation. Frames
+    only. Manager's look (one frame): a faint band of short streaks near the top. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
