@@ -54,3 +54,49 @@ server for the director; leave it.
 ## Output and done when
 Stop 1: `report in: beach2s, stop 1, beach-sketch @ <hash>`. Then commit and push on `beach-sketch`; end with
 `report in: beach2s, <status>, beach-sketch @ <hash>`.
+
+## Stop 2 (reassigned, 2026-12-15)
+The director, in the T3 thread "Project Overview" (Codex): "can you do some of the building?", then chose "Take over
+Stop 2 and build the crab's behavior". Stop 2 is built there. The original builder is released from beach2s.
+Branch: `beach2s-stop2`, new, from ec02566, in its own worktree (`git worktree add ../ascii-sharks-wallpaper-beach2s
+-b beach2s-stop2 ec02566`); never switch branches in the shared project folder. Push only that branch.
+
+Build, in the same drives as stop 1 (section 4e):
+1. **Attention before moving:** the eyes, then the body, turn to whatever pulls hardest right now: the draining
+   edge when hungry, a run-up as fear rises, a flash or sparkle, a flea, the pointer. The body moves only once that
+   pull is strong enough, so "looks, then goes" and hesitation fall out of it. The eyes wander only when nothing pulls.
+2. **Startles only from something sensed:** a sparkle, a flash, a run-up felt coming, the pointer. No unprompted
+   startles (today 3 to 7 a minute from a random alarm).
+3. **The water in the drives:** a run-up coming is fear; a run-up that catches or tumbles it makes it warier of the
+   edge for a while, the way a fright with the pointer costs familiarity. Feeding with the waves comes from hunger
+   against that fear, not the wave table.
+4. **Hunger and chill in the drives:** hunger pulls it up the wet sand to feed; a hungry crab takes more risk near
+   the water; fed, it chills (grooms, rests, sits dug in) and hunger returns slowly, varying. Hunger also weighs
+   against curiosity, so a hungry crab doesn't leave a good feed for the pointer.
+5. **The flea the same way, lighter:** hops toward wet sand and away from what's near; the hunt from hunger.
+6. Replace the old script (`choose()`'s weighted picks, the wave table and its timers) with the drives where they
+   cover it; keep the moves (dash, freeze, sidestep, dig in, heave out, eat, groom, the eyes) as the vocabulary.
+   Expect the mind to get smaller than 673 lines.
+Kept: the frame (2.8 m, the dry strip about one crab tall, home just off the bottom edge), the water, the speed rule,
+the sand marks as they are (add none), the look. Changing any of those is a separate decision for the director.
+
+Show: short clips, 10 to 20 s, 2.8 m, true brightness: a look-then-go moment, feeding with the waves, being caught by
+a run-up and warier after, chill after a feed, a flea hunt; one 30 s unscripted excerpt with waves (the main
+judgement), each next to ec02566 where it helps. Live page as before.
+
+Measure: frame time median and p95, the mind's CPU per frame and allocation per frame against ec02566; line counts
+before and after; over the two 2-minute seeded runs (seeds 7 and 12, scripted cursor as in the plan): time shares
+(hang out, feed, dug in, home, near the pointer, at the bottom edge), startles a minute and what caused each, and
+look-then-move (share of moves preceded by a look at their target, and the lag).
+
+Checks: the water's state hash with the crab and pointer off matches ec02566 (`swash-test.html` untouched); no black
+on screen; nothing dug stays past about 30 s; seeded runs repeat state for state; no exceptions over the two
+2-minute runs and the flea scenes. Judge by eye, not hashes, for the crab. If you can't watch the clips at full
+speed, say so.
+
+Files: `Tools/beach-sketch/crab-mind.js`, `crab-flea.js`, `crab-body.html`, `crab-test.js`, new clips under
+`Tools/beach-sketch/clips/`, `reports/beach2s.md` (append a "Stop 2" section). Not `swash-test.html`, no app code.
+Rules: don't launch the app or touch the wallpaper, ~/Applications or the app's defaults; no local paths, names or
+emails in committed files; clips under 50 MB; no history rewrite or force push.
+Output: commit and push on `beach2s-stop2`; end with `report in: beach2s, <status>, beach2s-stop2 @ <hash>` to the
+manager thread.
