@@ -898,9 +898,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Correction: Kona uses artificial feeding lights. Disregard the earlier inference about a glowing wake.
     Director: "thnk more", then "ok go" to studying a complete overhead stroke and glide and building the
     larger manta with its glow off. Manager checked Video S1 (https://www.mdpi.com/2504-446X/6/5/111).
-    Building: [beach2v](briefs/beach2v.md), Codex gpt-6.3-astra, one 10 s pass only, for director review.
+    Built: [beach2v](briefs/beach2v.md), Codex gpt-6.3-astra, one 10 s pass only, for director review.
     Director: "use 6.3s video unstranding instaead of looking at frames". Use Video Understanding and
     motion measurements. Manager measured narrowest spans near 3.70, 7.67 and 11.88 s in S1.
+    beach2v @ ab02b86 from fae1c49, reports/beach2v.md, clips/beach2v-pass.mp4. Director review pending.
+    0.90 m span, 2.8 m camera with shore=0.3 (less sand). No added glow or wake. Disabled water matched.
+    Builder measured folds at 3.80 and 7.72 s. Manager verified 600 distinct frames at 60 fps despite two
+    browser playback drops. Video Understanding samples and continuous span check show the folds, but the
+    outer wings still look stiff during the glide. No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
