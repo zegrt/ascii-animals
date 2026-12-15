@@ -815,6 +815,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "yeah also he speds  almost all of the bew behavio clip like parallel to the bottom edge"
     (2026-12-15). Correction 5: the stance turns by sustained attention to patches and wave direction, so sideways
     travel also goes up and down the beach. Same builder, from 9c2d5c9.
+    Built: beach2s-stop2 @ 5a71266 (done with concerns, `reports/beach2s.md` correction 5, six clips): it scouts,
+    remembers the chosen patch's bearing, and after 0.4 s looking turns once, eased. Life clip shell flat 100 ->
+    31 % of the time (median 19 degrees); path median 27 to 42 degrees; bottom 20 cm 21 / 57 / 37 % (life, seed 7,
+    seed 12). Median pause 1.5 -> 2.5 to 4.9 s. Mind 623 -> 636 lines. Concerns: the shell stays within about 20
+    degrees of level; seed 7 still often at the bottom; frames only. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
