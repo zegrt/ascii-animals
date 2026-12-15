@@ -36,3 +36,23 @@ The coarse grid softens the tips and fine tail.
   This shows less sand. The skin sits under the usual surface light and adds no wake or glow.
 - Suggestions and noticed items: none. Local commits only. The checkout had no upstream and the installed
   skill had untracked files, so I used the pinned board and available skill.
+
+## Correction 1 · 45dfa72 · done with concerns
+
+Video Understanding showed ab02b86's fixed bearing and even shading through the folds.
+In S1 the tips hang back after the shoulders open. I projected curved, twisting strips into
+the glyph cells, shaded by tilt and depth. Each stroke drives a push along a banked arc.
+The tail follows the path. Same URL, sea and camera, no added light, wake or behavior.
+
+I checked both renders with Video Understanding. The first folded about 0.25 s late.
+After advancing the stroke and sharpening the reflected band, the shoulder light moves
+outward as the disc accelerates at 3.75–4.75 s. The upper wing reads more clearly.
+The lower tip still fades into dark water. Forward speed varies from 0.19 to 0.35 m/s.
+Across 600 overlays the centroid moved at most 0.31 columns and 0.063 rows per frame.
+Using the same span measure, minima at 3.67 and 7.63 s were 76.7% and 75.6% of maximum.
+Span correlation fell to 0.805 as the animal turned and the wings opened earlier.
+
+Same Chrome capture and disabled hashes as above against fae1c49. ffprobe and framemd5
+confirmed 600 distinct frames, 60 fps, 10 s, 7,676,264 bytes. Headless 1× playback took
+10.009 s with two reported drops. Sampled video leaves full-speed feel for the director.
+Local only, on the pinned board with no upstream. Manager handles transplant and publication.
