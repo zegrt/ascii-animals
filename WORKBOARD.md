@@ -783,6 +783,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director, in "Build Beach Crab Behavior": "it like rotates to move then when it stops it rotates back to
     like flat, that looks wierd" (2026-12-15). Correction 1 (`briefs/beach2s.md`): keep the stance across stops,
     turn only on a deliberate change of attention, eased. Same builder, same branch, from 5654156.
+    The director: "not just ghost crabs but a crab in general" (2026-12-15). Added to correction 1: it moves the way
+    crabs in general do, sideways or diagonally with the body staying put, turning rarely and only for attention.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

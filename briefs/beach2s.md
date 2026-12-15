@@ -110,3 +110,7 @@ On `beach2s-stop2` from 5654156. Files: `crab-mind.js`, `crab-test.js`, the stop
 show (at least `crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 1"). Checks as stop 2, plus: over the
 two 2-minute runs, count body turns at a stop with no change of attention target (expect none), and the largest turn
 rate. End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
+Addition (the director, 2026-12-15): "not just ghost crabs but a crab in general". Move it the way crabs in general
+move: sideways or diagonally in any direction with the body staying put, not swinging the body to face where it
+goes. The body turns rarely, slowly, and only for attention. Draw from how crabs in general behave, not only ghost
+crab facts.
