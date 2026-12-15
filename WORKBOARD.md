@@ -874,6 +874,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "1" (2026-12-15). Correction 1 (`briefs/beach2u.md`): 8 to 12 fish of 10 to 20 cm, each lit as its
     own outline, head brightest, tail beat, comet wake under 1 s, as bright as a crest; clip, one-fish zoom, sheet.
     Building (Codex gpt-6.3-astra, own checkout), same branch `beach2u`, from 8b33065.
+    Built: beach2u @ 4e816d0 (stage 1, `reports/beach2u.md` Correction 1, clips `beach2u-school.mp4` 10 s,
+    `beach2u-fish-zoom.mp4`, `beach2u-comparison.png`): ten fish of 15 to 20 cm, spindle body and forked tail lit in
+    thirds of a tile, head at a bright crest's cyan, tail bend 1.45 to 3.55 beats a second, tapered wake, ~5 % left
+    after 1 s. No fish: water and crab runs identical to fae1c49; frame time 2.0 -> 2.1 ms median; no allocation.
+    Frames only. Manager's look (frames): each fish now reads, and the school turns as one; but the bodies are
+    solid flat cyan, more drawn than glowing, and the thin forked tail behind a round head leans tadpole. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
