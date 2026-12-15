@@ -134,3 +134,13 @@ it: swept along with the water, legs splayed and scrabbling for grip, the body y
 at most, eased), then it digs its legs in and stops; no spinning round. Folded into correction 2's run (same files,
 including `crab-body.html` for the tumble's pose); re-encode `crab2s-caught`. Report the largest body turn during a
 tumble.
+
+## Stop 2, correction 4 (the director, 2026-12-15)
+The director, in "Build Beach Crab Behavior": "yeah how would you make it feel less repetitive?", "deblaotdistill and
+deslop", then "yeah do it" to the builder's list: simpler decisions, longer watchful pauses, fewer reversals,
+remembering searched patches, variable urgency, dropping uninteresting approaches. Distill means doing it with less:
+replace mechanisms, don't stack them; the mind should come out smaller than 663 lines (the goal is about 400).
+On `beach2s-stop2` from 996b3c8. Files: `crab-mind.js`, `crab-test.js`, the affected stop 2 clips (at least
+`crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 4"). Checks as correction 3, plus a repetition
+comparison against 996b3c8 (e.g. path and heading variety, reversals a minute, pause lengths, revisits) and the
+bottom-20 cm share (53 to 75 % at 996b3c8). End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
