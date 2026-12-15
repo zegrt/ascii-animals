@@ -907,8 +907,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     browser playback drops. Video Understanding samples and continuous span check show the folds, but the
     outer wings still look stiff during the glide. No merge.
     Director on ab02b86: "still feels stiff like its just sliding across the screen and flat".
-    Building [Correction 1](briefs/beach2v.md#correction-1--2026-12-15), Codex gpt-6.3-astra. Project curved
+    Built [Correction 1](briefs/beach2v.md#correction-1--2026-12-15), Codex gpt-6.3-astra. Project curved
     wings into shaded cells, connect propulsion to the stroke, bank gently and trail the tail. Still unlit.
+    beach2v @ ddd1fce, replacement beach2v-pass.mp4. Director review pending. Fold minima 3.67 and 7.63 s,
+    speed 0.19–0.35 m/s. Disabled parity passed. Manager checked with Video Understanding and verified
+    600 distinct frames despite two browser drops. The bank and tail arc show, lower wingtip remains faint.
+    No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
