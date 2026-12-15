@@ -42,3 +42,19 @@ leg inputs. No changes to either animal's motion routines or light tuning.
   Asynchronous sensing may vary in live playback.
 - Local only. Prior sketch files remain untracked here. Manager handles transplant
   and publication. No other findings or suggestions.
+
+## Correction 1 · slightly dimmer manta
+
+Done locally against 2b00717, board d432771. Same URL, seed 7 and capture above.
+Only the combined shader scales the shaded skin RGB by 0.90 before blending.
+Coverage, hue and surface light stay fixed. Solo shader source is unchanged.
+
+- Ran both versions in lockstep for all 600 frames. Before encoding, no RGB
+  pixel changed outside cells with positive skin coverage. Across 7,475,900
+  changed glyph pixels with base green ≥ 40, summed Rec. 709 luma fell 9.81%.
+- Compared both clips at normal brightness with 6.3 Video Understanding from
+  3–8 s. The lower tip remains faint but traceable through the fold. The crab
+  still crosses left at 4–5 s and the patches drift behind the manta at 5–6 s.
+- ffprobe and framemd5 confirmed 600 distinct consecutive frames at 60 fps,
+  1800 × 1170, 10 s, 9,208,796 bytes. Chrome 1× took 10.004 s with zero
+  reported drops. Archived dependencies remain untracked for local playback.
