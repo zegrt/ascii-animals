@@ -862,6 +862,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     of glow, capped below the breaking crests, about 5 % left after 1 s; matched to bioluminescent-bay footage
     descriptions. No fish: water and crab runs identical to fae1c49; frame time unchanged; no allocation. Frames
     only. Manager's look (one frame): a faint band of short streaks near the top. Shown to the director.
+    The director: "nah" (2026-12-15). Asked what's off (too faint / not fish / the idea); no answer yet.
+    The director: "habd of to fresh thread" (2026-12-15): manager handoff committed (`handoffs/manager.md`); a fresh
+    manager thread takes over; the old manager thread stops dispatching.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
