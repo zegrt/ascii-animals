@@ -53,6 +53,7 @@
    URL: ?seed (the waves and the crab), ?crab=1 brightness, ?screen, ?dpr, ?fps, ?freeze, ?warm as the swash test;
    ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
    the beach2g framing: the crab the same size on screen (bigger in the world) at either;
+   ?manta=1 adds the submerged pass in a wider 3.4 m frame.
    ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -1218,7 +1219,8 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HO
   RING, dropFlea, get fleas() { return FLEAS; }, FLT,
   reset(x, y, h) {
     MKT.fill(NEVER); MKW.fill(NEVER); MBOX[0] = MBOX[2] = 1e9; MBOX[1] = MBOX[3] = -1; DUG.on = false;
-    crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - 0.06], FPS, DT);
+    // Reserve room for the rear legs on the combined strip. Home itself stays off screen.
+    crab = new Crab(x, y, h); mind = new CrabMind(SEED, HOME.x, HOME.y, HOME.edge, [VX + 0.25, VX + S.SCR.w / PT - 0.25, VY + 0.2, HOME.edge - (together ? 0.29 : 0.06)], FPS, DT);
     FLEAS = new Fleas(SEED, NFLEA, [VX + 0.1, VX + S.SCR.w / PT - 0.1, S.Y_SHORE - 0.1, HOME.edge - 0.09], S.Y_SHORE - 0.15); FLC.fill(-1);
     geometry(crab); for (let n = 0; n < 8; n++) { PF[n * 2] = LEGJ[n * 6 + 4]; PF[n * 2 + 1] = LEGJ[n * 6 + 5]; } },
 };
@@ -1231,6 +1233,13 @@ const frame = document.getElementById('sw');
 const pass = new URLSearchParams({ debug: '1', camera: String(CAM), seed: String(SEED), shore: Q.get('shore') || '1.43' });
 if (CAM !== 2 && !Q.has('shore')) pass.delete('shore');   // the zoomed-out camera's own framing (swash-test.html)
 for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.set(k, Q.get(k));
+const together = CAM === 2.8 && Q.get('manta') === '1';
+if (together) {
+  pass.set('manta', '1');
+  pass.set('freeze', '1');  // Release the common clock once both layers are ready.
+  pass.set('camera', '3.4');
+  if (!Q.has('shore')) pass.set('shore', '0.69');
+}
 frame.src = 'swash-test.html?' + pass;
 if (Q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
 const br = document.getElementById('br'), brv = document.getElementById('brv');
@@ -1259,8 +1268,9 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   ov = S.hook.ov;
   HOME.edge = VY + S.SCR.h / PT; HOME.y = HOME.edge + 0.25;
   // It starts hanging out on the strip, facing the sea.
-  L.reset(HOME.x, HOME.edge - 0.13, UP);
+  L.reset(HOME.x, HOME.edge - (together ? 0.32 : 0.13), UP);
   S.hook.step = onStep; S.hook.draw = onDraw; S.hook.on = true;
+  if (together) { S.render(); S.paused = Q.get('freeze') === '1'; }
   if (Q.get('test') === '1') { const s = document.createElement('script'); s.src = 'crab-test.js'; document.body.appendChild(s); }
   const stEl = document.getElementById('st');
   if (Q.get('ui') !== '0') setInterval(() => { stEl.textContent = mind.name + '  nerve ' + mind.nerve.toFixed(2); }, 250);

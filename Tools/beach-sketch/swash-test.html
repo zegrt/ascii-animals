@@ -54,7 +54,9 @@ const Q = new URLSearchParams(location.search);
 // ?camera: 2 (the default), 2.8 or 5 (the screen's width in metres). 2.8 (beach2l, the crab page's frame) is camera 2
 // zoomed out, centred on the same stretch of shore; the world, the water and the cells in points are the same, only
 // the metres per point change, as between 2 and 5.
-const CAMERA = Q.get('camera') === '5' ? 5 : parseFloat(Q.get('camera')) === 2.8 ? 2.8 : 2, ZOOM = CAMERA === 2.8;
+// The combined preview keeps the same units and aspect, with walking room below the pass.
+const TOGETHER = Q.get('camera') === '3.4' && Q.get('manta') === '1';
+const CAMERA = TOGETHER ? 3.4 : Q.get('camera') === '5' ? 5 : parseFloat(Q.get('camera')) === 2.8 ? 2.8 : 2, ZOOM = CAMERA === 2.8 || TOGETHER;
 const PT_PER_M = 1800 / CAMERA;                       // the one number
 
 // The world (metres; x along the shore, y landward, down the screen).
@@ -337,6 +339,8 @@ void main() {
 
 // Once a frame: the vorticity confinement force (m/s²), as in the WebGL fluid demo.
 const MANTA = ZOOM && Q.get('manta') === '1';
+// The extra 60 cm takes just over three seconds to cross at glide speed.
+const PASS_END = TOGETHER ? 17 : 13;
 const WAKE = MANTA && Q.get('wake') !== '0';
 const FLOW = WAKE && Q.get('flow') === '1';
 const FORCE = WAKE && Q.get('wake') !== 'control';
@@ -733,6 +737,7 @@ uniform float uDpr, uCols, uRows, uSlotW, uSlotH, uNG;
 // The ink's tens (beach2o) are how far the cell takes the second tint (uOvTint2) instead of uOvTint, in 16ths: a
 // crab's claws in their own shade. Below 10 the cell is as before. Tens of 17 take a third tint, uOvTint3 (beach2q: a sand flea).
 uniform sampler2D O0, O1, O2;
+${MANTA ? 'uniform sampler2D Skin, Ink;' : ''}
 ${FLOW ? `
 uniform sampler2D Forced, Free;
 vec2 delta(ivec2 p) { return texelFetch(Forced,p,0).gb-texelFetch(Free,p,0).gb; }` : ''}
@@ -775,9 +780,9 @@ void main() {
   }
   ${MANTA ? `
   // Reflected slate-blue skin beneath the usual surface lace and foam.
-  vec4 skin = texelFetch(O0, c, 0);
+  vec4 skin = texelFetch(Skin, c, 0);
   if (skin.y > 0.0) {
-    vec4 ink = texelFetch(O1, c, 0);
+    vec4 ink = texelFetch(Ink, c, 0);
     float g = mix(glyph(ink.x, local, cell), glyph(ink.y, local, cell), ink.z);
     float cover = water * smoothstep(0.002, 0.018, depth) * skin.y;
     col = mix(col, rgb(91., 136., 151.) * skin.x, cover * (0.12 + 0.88*g));
@@ -963,9 +968,11 @@ const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(48), st
 // One overhead travel study. Coordinates on the animal are in S1 image units
 // (150 across at full extension). The overlay only supplies coverage and shade.
 // It never feeds the velocity, dye, sparkle or light fields.
+// Keep submerged coverage independent of the host's persistent marks and dirty rows.
+const submerged = MANTA && { ov: [0, 1].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, ROWS-1] };
 if (MANTA) {
   const unit = .9 / 150, dx = CELL_W / PT_PER_M / unit, dy = CELL_H / PT_PER_M / unit;
-  const [body, ink] = HOOK.ov;
+  const [body, ink] = submerged.ov;
   const {sin, cos, exp, PI} = Math;
   // Start each downward sweep at the shoulder. A short thrust builds as
   // the wing unfurls, then decays into the long swept-back glide.
@@ -1009,7 +1016,6 @@ if (MANTA) {
       }
     }
   }
-  HOOK.on = true;
   // Evaluate the very same strips at the ends of a physics frame, even
   // when several physics frames run between draws. Never read back the GPU.
   const edge = new Float32Array(4*FIN_COUNT), motion = new Float32Array(4*FIN_COUNT);
@@ -1024,14 +1030,14 @@ if (MANTA) {
     gl.uniform4fv(u.uEdge,edge); gl.uniform4fv(u.uMotion,motion);
     gl.uniform2fv(u.uAxis,axis); gl.uniform2fv(u.uCenter,center);
   };
-  HOOK.draw = t => pose(t);
+  submerged.draw = t => pose(t);
   function pose(t,samples) {
     if (!samples) {
       body.fill(0); ink.fill(0);
-      HOOK.dirty = [0, ROWS-1];
+      submerged.dirty[1] = ROWS-1;
     }
     let index = 0;
-    if (!samples && t > 13) return;
+    if (!samples && t > PASS_END) return;
     const x = distance(t), y = track(x), yaw = Math.atan(.00146*(x-223));
     const bank = .15*exp(-(((x-217)/155)**2));
     if (samples) {
@@ -1129,13 +1135,14 @@ if (MANTA) {
   }
 }
 const OVT = [0, 1, 2].map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
-function uploadOverlay() {
-  const [r0, r1] = HOOK.dirty; if (r1 < r0) return;
-  for (let k = 0; k < 3; k++) {
-    gl.bindTexture(gl.TEXTURE_2D, OVT[k]);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, COLS, r1 - r0 + 1, gl.RGBA, gl.FLOAT, HOOK.ov[k].subarray(r0 * COLS * 4, (r1 + 1) * COLS * 4));
+const MVT = MANTA && submerged.ov.map(() => tex(COLS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
+function uploadOverlay(layer, textures) {
+  const [r0, r1] = layer.dirty; if (r1 < r0) return;
+  for (let k = 0; k < textures.length; k++) {
+    gl.bindTexture(gl.TEXTURE_2D, textures[k]);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, COLS, r1 - r0 + 1, gl.RGBA, gl.FLOAT, layer.ov[k].subarray(r0 * COLS * 4, (r1 + 1) * COLS * 4));
   }
-  HOOK.dirty[0] = 0; HOOK.dirty[1] = -1;
+  layer.dirty[0] = 0; layer.dirty[1] = -1;
 }
 
 // A host may also ask what the water is doing round its creature (HOOK.sense: { wx, wy, sx, sy, data, ... }): once a
@@ -1349,7 +1356,7 @@ function stepFrame() {
   fingerStep(simT);
   run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
   if (control) advanceWater(control,false);
-  advanceWater(SA,FORCE && ready && simT-clipT0 < 13);
+  advanceWater(SA,FORCE && ready && simT-clipT0 < PASS_END);
   simT += DT_FRAME; frameN++;
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
@@ -1409,9 +1416,10 @@ function render() {
     gl.uniform2f(u.uCap, K.capWater * c, K.capSpark * c); gl.uniform1f(u.uCapD, K.capDrawn * c);
   });
   [EA, EB] = [EB, EA];
-  if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(); }
-  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2], ...(FLOW ? {Forced:SA.t, Free:control.t} : {}) }, u => {
-    gl.uniform1f(u.uOv, HOOK.on && !MANTA ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvTint2, HOOK.tint2); gl.uniform3fv(u.uOvTint3, HOOK.tint3); gl.uniform3fv(u.uOvAccent, HOOK.accent);
+  if (MANTA) { submerged.draw(simT - clipT0); uploadOverlay(submerged, MVT); }
+  if (HOOK.draw) { HOOK.draw(simT - clipT0); uploadOverlay(HOOK, OVT); }
+  run(P.draw, null, { C0: EA.ts[0], C1: EA.ts[1], A: atlasTex, O0: OVT[0], O1: OVT[1], O2: OVT[2], ...(MANTA ? {Skin:MVT[0], Ink:MVT[1]} : {}), ...(FLOW ? {Forced:SA.t, Free:control.t} : {}) }, u => {
+    gl.uniform1f(u.uOv, HOOK.on ? 1 : 0); gl.uniform3fv(u.uOvTint, HOOK.tint); gl.uniform3fv(u.uOvTint2, HOOK.tint2); gl.uniform3fv(u.uOvTint3, HOOK.tint3); gl.uniform3fv(u.uOvAccent, HOOK.accent);
     gl.uniform2f(u.uScr, SCR.w, SCR.h); gl.uniform1f(u.uDpr, canvas.width / SCR.w);
     gl.uniform1f(u.uCols, COLS); gl.uniform1f(u.uRows, ROWS);
     gl.uniform1f(u.uSlotW, slotW); gl.uniform1f(u.uSlotH, slotH); gl.uniform1f(u.uNG, GLYPHS.length);
