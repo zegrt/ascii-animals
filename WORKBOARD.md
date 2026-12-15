@@ -836,8 +836,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "cool what next", then "plan the beach move into the app"; mid-plan: "wait", "we need water animals
     also right?" (2026-12-15). Manager: the concept's ray and hatchlings; finish water life in the sketch before the
     port. The director: "ok plan the ray first", then "ok go" (2026-12-15). The port plan is paused.
-  - beach2t, the ray in the shallows (`briefs/beach2t.md`): building (the original builder thread, fresh context);
-    `beach-sketch` fast-forwarded to fae1c49 first.
+  - beach2t, the ray in the shallows (`briefs/beach2t.md`): building (Codex, gpt-6.3-astra, own checkout), branch
+    `beach2t` from fae1c49. The director: "use astra 6.3 for more complcated stuff" (2026-12-15); the Claude run
+    was cancelled before any change (its worktree only fast-forwarded locally to fae1c49, nothing pushed).
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

@@ -3,8 +3,8 @@
 Size: Content (the director: "we need water animals also right?", "ok plan the ray first", then "ok go" to the
 manager's plan, 2026-12-15)
 Board commit: the commit that adds this brief (main)
-Branch: `beach-sketch`. First fast-forward it to the approved tip: `git merge --ff-only origin/beach2s-stop2`
-(fae1c49, a descendant of ec02566). Commit and push only `beach-sketch`. No history rewrite.
+Branch: `beach2t`, new, from the approved tip fae1c49 (`origin/beach2s-stop2`), in your own checkout. Commit and push
+only `beach2t`. No history rewrite.
 Pages: `docs/plans/2026-12-11-black-beach.md` ("Visitors (rare)") and `docs/plans/2026-12-12-crab-life.md` (4e
 emergent, 8 lean). Read both first.
 
@@ -42,4 +42,4 @@ wallpaper, ~/Applications or the app's defaults. No local paths, names or emails
 in use; use another.
 
 ## Output and done when
-Commit and push on `beach-sketch`; end with `report in: beach2t, <status>, beach-sketch @ <hash>`.
+Commit and push on `beach2t`; end with `report in: beach2t, <status>, beach2t @ <hash>`.
