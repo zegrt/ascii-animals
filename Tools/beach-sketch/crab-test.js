@@ -47,6 +47,22 @@ T.driveChecks = function () {
   hungry.hunger = 1; full.hunger = 0;
   for (const m of [hungry, full]) { m.prey.set([2.4, 2.3, 1]); for (let i = 0; i < 45; i++) m.update(body); }
   if (hungry.state !== CrabMind.S.STALK || full.state !== CrabMind.S.WATCH) throw Error('Hunger did not change pursuit');
+  // Same off-axis stance through starts, changes of direction and stops, even after losing interest.
+  const walker = make(); walker.t = 1; walker.x = body.x; walker.y = body.y;
+  walker.cmd.heading = -0.85; walker.set(CrabMind.S.STEPBACK);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    walker.goTo(body.x + 0.2 * Math.cos(a), body.y + 0.2 * Math.sin(a), 0.25, false);
+    walker.plan(body);
+    if (walker.cmd.heading !== -0.85) throw Error('Travel steered the shell');
+    walker.moving = false; walker.plan(body);
+    if (walker.cmd.heading !== -0.85) throw Error('A stop reset the shell');
+  }
+  walker.focus = CrabMind.E.PTR; walker.lookA = 0.7; walker.fix = 1; walker.plan(body);
+  const turned = walker.cmd.heading;
+  if (turned <= -0.85) throw Error('Sustained attention did not turn the shell');
+  walker.focus = -1; walker.plan(body);
+  if (walker.cmd.heading !== turned) throw Error('Losing interest reset the shell');
   const hit = make(); body.push = 3; hit.update(body);
   if (hit.state !== CrabMind.S.TUMBLE || hit.caution !== 1) throw Error('Lost grip without a tumble');
   return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
@@ -106,14 +122,28 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   // stimulus, not the direction of travel. Measure the previous fixation, not the new command.
   const E = CrabMind.E, ST = CrabMind.S, looks = [], causes = [], contacts = [];
   let stopped = 60, near = 0, bottom = 0, prevFocus = -1, prevFix = 0, prevWet = false;
+  // A stop begins at the former heading switch. Count new steering commands separately
+  // from the spring finishing a turn that began while moving. Use actual shell angles for speed.
+  const turns = { stops: 0, redirects: 0, stopResets: 0, peakDegPerSec: 0 };
+  const degrees = d => Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI;
+  let walking = false, held = false;
   let wetStill = 0, wetStillFlow = 0, inWater = 0, inWaterPosts = 0;
   if (enc) await fetch(`/enc?name=${enc}&fps=${60 / every}`, { method: 'POST' });
   for (let f = 0; f < F; f++) {
     if (tick) tick(S.clipT - t0);
     cursorStep(S.clipT - t0, passes);
-    const before = M.startles;
+    const before = M.startles, h = C.h, requested = M.cmd.heading;
     S.stepFrame(); speeds.push(C.drawn);
     if (!Number.isFinite(C.x + C.y + C.h + C.drawn + M.lookA)) throw Error('Invalid pose at frame ' + f);
+    turns.peakDegPerSec = Math.max(turns.peakDegPerSec, degrees(C.h - h) * 60);
+    const stride = Math.hypot(M.cmd.vx, M.cmd.vy) > 0.05;
+    if (walking && !stride) { turns.stops++; held = true; }
+    if (stride || M.focus !== prevFocus) held = false;
+    if (degrees(M.cmd.heading - requested) > 0.01 && !M.cmd.tumble) {
+      turns.redirects++;
+      if (held) turns.stopResets++;
+    }
+    walking = stride;
     if (M.startles > before) causes.push([+(f / 60).toFixed(2), Object.keys(E)[M.cause]]);
     if (M.cur.on && Math.hypot(C.x - M.cur.x, C.y - M.cur.y) <= 0.3) near++;
     if (C.y >= M.edge0 - 0.2 && C.y <= M.edge0) bottom++;
@@ -147,7 +177,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, looks, causes, contacts,
+  const out = { seed: L.SEED, fps, secs, states, turns, looks, causes, contacts,
     nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },
@@ -172,11 +202,12 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
 function stepTo(t) { S.paused = true; while (S.clipT < t - 1e-6) S.stepFrame(); }
 function put(x, y, h, state, nerve) {
   const M = L.mind; L.crab.place(x, y, h); L.crab.dug = state === CrabMind.S.DUGIN ? 1 : 0; M.x = x; M.y = y; M.set(state); M.nerve = nerve; M.moving = false;
+  M.cmd.heading = h; M.facing = -1; M.fix = 0; M.focus = -1;
   M.refr.fill(-99); M.t = Math.max(M.t, 0);
 }
 // beach2k: the crab sitting still in its hang-out state, x pt from the screen's left and up pt from its bottom (the
 // same place on screen whatever the camera), facing the sea. Its rest goes on (eyes turning, settling lower, a wipe,
-// leg shuffles, small turns), but nothing sets it off and it never picks another task: no walking. Clips only.
+// leg shuffles), but nothing sets it off and it never picks another task: no walking. Clips only.
 T.hangOut = function (xPt = 855, upPt = 150) {
   const M = L.mind, REST = CrabMind.S.REST;
   const x = S.VIEW.x + xPt / S.PT_PER_M, y = S.VIEW.y + (S.SCR.h - upPt) / S.PT_PER_M;

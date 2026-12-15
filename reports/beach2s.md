@@ -141,3 +141,36 @@ Seed 7, 2560 × 1440, timing(450), ec02566 → Stop 2 in ms: frame median 7.9 �
 mind mean 0.052 → 0.060, read-back 0.114 → 0.116. Chrome allocation sampling (128 B interval, including
 collected objects, 60k warm then 120k isolated dry steps with sense every fourth frame) estimated 18.6 → 14.4
 bytes/frame attributed to the mind. Zero allocation unproven. Mind still exceeds the roughly 400-line goal.
+
+## Stop 2, correction 1
+
+Board 6c57b1e. Work is the commit adding this section on beach2s-stop2 from 5654156.
+At 3.92 s on seed 12, stopping changed the requested angle by 49° and the shell swung 43° in
+0.37 s with the same focus. Removed steering from travel direction and idle turns. The eyes track
+first. After 0.4 s on a new target more than 0.55 rad away, the shell can turn partway once
+(up to 0.48 rad, spring eased). Braking retains the stance. Mind 616 lines, tests 748 → 779.
+
+Replaced all six clips at 60 fps. Start with [life](../Tools/beach-sketch/clips/crab2s-life.mp4)
+(seed 12, 0–30 s). One change of heading near 7.8 s. The new angle holds through the next bouts.
+Chill starts at 24 s on that seed. Feed and caught start at 8 and 15 s on seed 7. Look and hunt
+use the same gestures as before. Checked sampled frames and timings, not continuous playback.
+
+Fresh Chrome runs with the same passes and settings as Stop 2, twice each. Logs identical per seed.
+A stop crosses 0.05 m/s downward. Count a reset if a new heading is commanded before focus changes
+or motion resumes. An already turning shell can finish easing. Peak uses actual wrapped body angle.
+
+| Seed | Stops | Resets | Turns in 120 s | Peak °/s | Hang / feed / dug / home % | Near / bottom % | Prior focus / median |
+|---|---:|---:|---:|---:|---|---|---|
+| 7 | 49 | 0 | 6 | 33.45 | 30.4 / 35.5 / 9.6 / 15.6 | 3.7 / 46.8 | 26 of 29 / 483 ms |
+| 12 | 43 | 0 | 7 | 34.11 | 38.9 / 30.5 / 0 / 16.7 | 0.3 / 27.8 | 31 of 33 / 567 ms |
+
+Startles per minute and times in seconds
+- 7, 4.5/min. Flashes 3.73, 10.40, 13.60, 49.60, 59.60, 98.33. Pointer 31.48, 74.20, 74.42.
+- 12, 3/min. Flashes 5.07, 56, 102.20. Waves 7.40, 118.20. Pointer 74.22.
+
+driveChecks passed including eight travel directions and loss of focus. Live click led to a pounce.
+Move and flick still produced retreat and flight. All five flea scenes ran. The escape seed now ends
+in a catch. In the separate 51.52 s crest test the water tumbled the crab at 399.34°/s, then it fled.
+Speed peaks 0.65/0.564/0.365 m/s at 60/30/15 fps. Water hash unchanged. 3379 mark cells sampled,
+minimum luma 2.2, oldest 27.8 s. Same timing test, median/p95 6.1/8.1 ms, mean mind/read-back
+0.036/0.099 ms. Allocation sampling estimated 14.2 bytes/frame, still above the zero target.
