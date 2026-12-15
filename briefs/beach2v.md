@@ -24,3 +24,17 @@ Deliver clips/beach2v-pass.mp4, 10 s at 60 fps under 50 MB, and a reproducible U
 poses with S1 and check disabled water against fae1c49. Record full-speed playback limits. No reference media
 committed, private strings or local paths. Named review risk none. Commit locally, manager pushes.
 End with report in: beach2v, status, commit and clip location. Stop for the director.
+
+## Correction 1 · 2026-12-15
+
+Director on ab02b86: "still feels stiff like its just sliding across the screen and flat".
+Same 10 s study, same camera and sea. Start from the ab02b86 version of the sketch. Keep S1's cadence,
+but judging projected span alone missed the problem. A fixed heading and a changing outline read as sliding.
+Build the actual curved wing surface in depth. Propagate the stroke from shoulder to flexible tip with
+chordwise twist, so a tip can still curl as the shoulder reverses. Project it to the glyph grid and let
+normal and depth change the shading across the wing, with a solid central back. Give the stroke a subtle
+push and coast. Let the body follow a shallow arc with a slight bank, the outer wing carrying through and
+the tail following the previous path. Avoid mechanical rocking. No glow, wake, extra behavior or camera tricks.
+Use 6.3 Video Understanding for S1, previous pass and new pass. Judge whether the fold travels across the
+surface and whether the body feels carried forward. Check continuous motion, timing and disabled parity as
+before. Same files, replace clip, append report. Manager puts the result on beach2v. Commit locally only.
