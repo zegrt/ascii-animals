@@ -69,3 +69,40 @@ trail. The breaker near 3 s still dominates. ffprobe and framemd5 verified 600
 distinct consecutive frames at 60 fps, 1800 × 1170, 10 s, 7,633,485 bytes.
 Chrome 1× took 10.010 s with one reported playback drop as before. Only the
 HTML, replacement pass and report are committed. Manager handles publication.
+
+## Drifting patches · fe8fed3, source bba0beb
+
+Local build for director review. Use the same pass, flow and control URLs above.
+Rotational shear now charges the existing advected glow toward 0.49 in open water.
+The source favors alongshore motion and falls away near the inflow, shallow bed
+and fast shoreward swell. The water transports the dye with its usual 0.35 s
+decay time. The flash rate, brightness and lifetime are unchanged.
+
+6.3 Video Understanding on the original pass and flow at 4.9–6.2 s showed
+isolated points where the arrows turned behind each wing. In the replacement
+at 500 and 700 px wide, two groups of cyan glyphs separate from the wings.
+The lower one bends and drifts up and left as the manta swims right. Dark
+water opens between them. The breaker near 3 s still dominates. The patches
+pick out parts of the eddies, so the full rotation is clearer in the diagnostic.
+
+- At 5, 5.5, 6, 6.5 and 7 s the lower patch had 31, 19, 14, 11 and 0 cells
+  above 0.20 eased glow in columns 44–70, rows 19–37 (zero-based). Its centroid
+  moved from (60.7, 28.9) to (57.1, 24.5) by 6.5 s. Both bba0beb and the
+  unforced control had zero in that window at all five samples.
+- In the decoded 600 × 390 pass, counting gray values above 25/255 in
+  x 200–284, y 140–209 gave 189, 115, 70, 37 and 0 pixels versus 9, 6, 2,
+  2 and 0 before. This includes sparks. No exposure adjustment.
+- Full water, body, ink and offshore spark-age checksums matched bba0beb
+  every frame for 600 frames in both forced and unforced runs. Spark region
+  as above. Disabled PNG hashes matched b5b286d at seconds 0–9. The flow
+  clip is byte-identical and its shader path omits the new source.
+- The source responds to natural shear too. At 2–3 s the unforced top 38
+  rows averaged 15.1 cells above 0.20 versus 9.2 before, mostly near the
+  inflow. Both averaged zero at 5–7 s. No breaker or solver code changed.
+- Chrome Metal M5 Pro, 600 synchronized frames, median/p95 2.8/3.2 ms
+  before and 2.8/3.3 ms after. ffprobe and framemd5 verified 600 distinct
+  consecutive frames, 60 fps, 10 s, 1800 × 1170, 7,747,483 bytes. Chrome
+  1× playback took 10.011 s with one reported drop.
+- No upstream on this worktree. Used the assigned archive and installed
+  skill with existing untracked files. Only the HTML, pass and appended
+  report are committed. Manager handles transplant and publication.

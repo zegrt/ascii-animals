@@ -611,6 +611,17 @@ void main() {
     }
     glow += uDT * uLegK.x * legWake * wp;
   }
+  ${FLASH ? `
+  // Use rotational shear in open water. Exclude the compressive front
+  // and solid-body rotation. No distance to the animal or stroke clock.
+  float shear = min(abs(c.x),max(0.,strain-1.4*conv));
+  float offshore = smoothstep(0.039, 0.049, -bed(p)) * smoothstep(0.14, 0.22, xy.y) * wp;
+  // Charge the advected dye on the turning flanks of eddies. Approach a
+  // low ceiling even in sustained shear, then let the usual decay take over.
+  // Favor alongshore flow so the incoming swell stays dark.
+  float lateral = smoothstep(0.01, 0.05, abs(v.x)) * (1.0 - smoothstep(0.08, 0.16, v.y));
+  float turning = offshore * smoothstep(1.25, 2.65, shear) * lateral;
+  glow += uDT * 22.0 * turning * max(0.0, 0.49 - glow);` : ''}
   // Sparkles: flashes born in stirred water (and sparsely on wet sand), each lasting 0.45 s, staying where born.
   if (spark > 0.0) { spark += uDT / 0.45; if (spark >= 1.0) spark = 0.0; }
   else {
@@ -619,9 +630,6 @@ void main() {
     rate += uK2.y * fw * min(1.0, length(uFingerV) / 0.3) * (wp + 0.35 * min(wet, 1.0) * (1.0 - wp));   // in the sheet; fewer on wet sand
     if (stirred > 0.0) rate += uStirK.y * stirred * wetHere;
     ${FLASH ? `
-    // Use rotational shear in open water. Exclude the compressive front
-    // and solid-body rotation. No distance to the animal or stroke clock.
-    float shear = min(abs(c.x),max(0.,strain-1.4*conv));
     float shearRate = 1150.0 * (1.0 + 0.12 * smoothstep(2.0,2.9,shear));
     rate += shearRate * smoothstep(0.035,0.055,-bed(p)) * smoothstep(0.75,2.9,shear) * wp;` : ''}
     if (legWake > 0.0) rate += uLegK.y * legWake * wp;
