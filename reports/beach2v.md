@@ -56,3 +56,25 @@ Same Chrome capture and disabled hashes as above against fae1c49. ffprobe and fr
 confirmed 600 distinct frames, 60 fps, 10 s, 7,676,264 bytes. Headless 1× playback took
 10.009 s with two reported drops. Sampled video leaves full-speed feel for the director.
 Local only, on the pinned board with no upstream. Manager handles transplant and publication.
+
+## Wing motion restart · board d2af6b7 · done with concerns
+
+With 6.3 Video Understanding I compared S1 and ddd1fce over 1.5–4.5 s and the second
+reversal. S1's tips hang back as the shoulders turn. The previous outline shortened
+almost as one piece. I delayed the outer bend and let the middle of each wing bow
+forward first. In the replacement video both tips curl back, catch up and then
+trail into the glide. At native scale the upper edge shows this most clearly.
+The lower tip remains faint and the grid rounds off the tightest folds.
+
+On the 138 × 62 overlay I removed travel and yaw from the coverage centroids of
+occupied rows and averaged the two wings. Peak forward sweep at 0.18 m from the
+midline, 0.264 m and the outermost rows occurred at 2.83, 3.12 and 3.85 s, then
+6.78, 7.10 and 7.72 s. These are contour estimates. The span minima were 3.63
+and 7.75 s, 77.8% and 77.4% of maximum by the earlier measure.
+
+Same URL and capture settings. Position, yaw, bank, central mesh and tail samples
+matched ddd1fce at all 600 steps. Disabled canvas hashes matched at 0, 0.5 and 1 s.
+ffprobe and framemd5 verified 600 distinct consecutive frames at 60 fps, 10.000 s,
+7,659,084 bytes. Headless Chrome 159 played at 1× in 10.011 s with two reported
+drops. Video Understanding samples motion. Full-speed feel awaits the director.
+Local commit only on the assigned checkout. Manager handles transplant and publication.

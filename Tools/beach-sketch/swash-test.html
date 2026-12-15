@@ -963,7 +963,7 @@ if (MANTA) {
       const beat = t + side*(.045+.46*bank);
       let span = 0, lift = 0, prev;
       for (let r=0; r<=75; r++) {
-        const u = Math.max(0,(r-17)/58), phase = beat-.98*u;
+        const u = Math.max(0,(r-17)/58), phase = beat-u*(.56+.56*u);
         const a = angle(phase), slope = (.32+.91*u)*a;
         if (r) {
           span += r<=17 ? 1 : cos(slope);
@@ -972,7 +972,11 @@ if (MANTA) {
         // Rotate each chord about its midline. The leading edge reverses
         // before the soft trailing edge and the sweep carries past reversal.
         const twist = (angle(phase+.21)-angle(phase-.21))*sin(PI*u)*1.13;
-        const sweep = -13*u**3*(.68-.84*angle(phase+.36));
+        // Carry the bend into the outline. The middle of the fin bows
+        // forward first, then relaxes while the tip is still coming through.
+        // Keep both displacement and its derivative zero at the disc.
+        const roll = angle(phase+.31*(1-u));
+        const sweep = -9*u**3 + (10*u*u + 9*sin(PI*u)**2)*roll;
         const rear = r<=17 ? -36+.019*r*r :
           -30.51*(1-u) + sin(PI*u)*(4-7*angle(phase-.24)) + sweep;
         const front = r<=17 ? 30+.018*r*r :
