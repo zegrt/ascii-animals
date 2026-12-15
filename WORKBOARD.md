@@ -820,6 +820,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     31 % of the time (median 19 degrees); path median 27 to 42 degrees; bottom 20 cm 21 / 57 / 37 % (life, seed 7,
     seed 12). Median pause 1.5 -> 2.5 to 4.9 s. Mind 623 -> 636 lines. Concerns: the shell stays within about 20
     degrees of level; seed 7 still often at the bottom; frames only. Shown to the director.
+    The director: "allow bigger turns" (2026-12-15). Correction 6: the stance may turn up to about 90 degrees so the
+    goal lies off its side; still by sustained attention, eased, rare. Same builder, from 5a71266.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

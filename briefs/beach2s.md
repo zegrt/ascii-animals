@@ -153,3 +153,11 @@ up and down the beach too. Keep the sideways gait, no turn-backs at stops, no ar
 from 9c2d5c9. Same files and checks as correction 4, plus over the same life clip and both 2-minute runs: shell angle
 and path angle spread against 9c2d5c9, and the bottom-20 cm share. End with
 `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
+
+## Stop 2, correction 6 (the director, 2026-12-15)
+The director: "allow bigger turns" (on 5a71266, where the shell stays within about 20 degrees of level). Let the
+stance turn as far as it needs, up to about 90 degrees, so the place it means to go lies off its side and its
+sideways travel heads there, the way a real crab lines up a run. Still only by sustained attention, eased, rare; no
+turn-backs at stops, no spinning, sideways gait kept. On `beach2s-stop2` from 5a71266. Same files and checks as
+correction 5 (shell and path angle spread, bottom-20 cm share, against 5a71266). End with
+`report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
