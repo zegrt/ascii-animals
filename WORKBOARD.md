@@ -962,6 +962,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     beach2x @ 7fd837d, replacement beach2x-together.mp4. Director review pending. Skin luma down 9.81%.
     Pixels outside manta coverage matched before encoding. Manager checked with Video Understanding.
     Lower tip faint but visible. No merge.
+  - [beach2y](briefs/beach2y.md), optional seabed shadow experiment from 7fd837d. Director: "try".
+    Building with Codex gpt-6.3-astra. Compare at normal brightness, preserve the combined default.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
