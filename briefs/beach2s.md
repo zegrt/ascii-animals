@@ -100,3 +100,13 @@ Rules: don't launch the app or touch the wallpaper, ~/Applications or the app's 
 emails in committed files; clips under 50 MB; no history rewrite or force push.
 Output: commit and push on `beach2s-stop2`; end with `report in: beach2s, <status>, beach2s-stop2 @ <hash>` to the
 manager thread.
+
+## Stop 2, correction 1 (the director, 2026-12-15)
+The director, in the T3 thread "Build Beach Crab Behavior": "it like rotates to move then when it stops it rotates back
+to  like flat, that looks wierd". The stop 2 builder found `plan()` switches from sideways to absolute attention
+below 0.05 m/s. Fix: the body keeps its stance when it stops; it turns only for a deliberate change of attention
+(a stronger pull somewhere else), eased, never a snap back to facing the sea just because it stopped.
+On `beach2s-stop2` from 5654156. Files: `crab-mind.js`, `crab-test.js`, the stop 2 clips re-encoded where the stops
+show (at least `crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 1"). Checks as stop 2, plus: over the
+two 2-minute runs, count body turns at a stop with no change of attention target (expect none), and the largest turn
+rate. End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.

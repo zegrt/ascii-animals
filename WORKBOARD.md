@@ -780,6 +780,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     matches ec02566; marks fade by 28 s; speed rule held; frame time and allocation unchanged within noise.
     Concerns: frames only, not watched at full speed; at the bottom 20 cm 49 to 61 % of the time; no natural tumble
     seen; the mind still over 400 lines. Shown to the director.
+    The director, in "Build Beach Crab Behavior": "it like rotates to move then when it stops it rotates back to
+    like flat, that looks wierd" (2026-12-15). Correction 1 (`briefs/beach2s.md`): keep the stance across stops,
+    turn only on a deliberate change of attention, eased. Same builder, same branch, from 5654156.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
