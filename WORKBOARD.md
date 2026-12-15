@@ -772,6 +772,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     senses, the water, hunger and chill in the drives; frame and marks kept).
   - beach2s stop 2: building (Codex session in "Project Overview"), branch `beach2s-stop2` from ec02566 in its own
     worktree. Files: crab-mind.js, crab-flea.js, crab-body.html, crab-test.js, clips, `reports/beach2s.md`.
+    Built: beach2s-stop2 @ 5654156 (done with concerns, `reports/beach2s.md` Stop 2, six clips `crab2s-life` 30 s,
+    `-look`, `-feed`, `-chill`, `-caught`, `-hunt`): random alarms, the weighted task picker and the wave table gone;
+    gaze tracks the strongest pull and the body follows after 120 ms; hunger against danger; a run-up's contact
+    leaves caution (27 s scale); fleas hop toward damp sand. Mind 673 -> 616 lines. Startles 1.5 to 3 a minute, each
+    from a flash, a wave or the pointer; 20/21 and 32/34 directed moves follow a look (lead about 0.5 s). Water hash
+    matches ec02566; marks fade by 28 s; speed rule held; frame time and allocation unchanged within noise.
+    Concerns: frames only, not watched at full speed; at the bottom 20 cm 49 to 61 % of the time; no natural tumble
+    seen; the mind still over 400 lines. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
