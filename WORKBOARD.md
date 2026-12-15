@@ -871,6 +871,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     faint bands of parallel dotted dashes, like rain hatching; no single fish, head or tail beat. Asked: redo the look
     once (each fish lit as its own body outline with a tail beat and a short bright wake, fewer and nearer, as
     bright as a crest) or drop the fish for the manta.
+    The director: "1" (2026-12-15). Correction 1 (`briefs/beach2u.md`): 8 to 12 fish of 10 to 20 cm, each lit as its
+    own outline, head brightest, tail beat, comet wake under 1 s, as bright as a crest; clip, one-fish zoom, sheet.
+    Building (Codex gpt-6.3-astra, own checkout), same branch `beach2u`, from 8b33065.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

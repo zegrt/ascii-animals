@@ -37,3 +37,24 @@ port.
 
 ## Output
 Stage 1: `report in: beach2u, stage 1, beach2u @ <hash>`.
+
+## Correction 1 (2026-12-15): each fish reads as a fish
+The director, on the stage 1 clip (beach2u @ 8b33065): "nah", then "too faint and doesnt read as fiseverything", then
+"1" to the manager's option: redo the look once, each fish lit as its own body with a tail beat and a short bright
+wake, fewer and nearer, as bright as a crest.
+Manager's look at 8b33065 (frames every 2.5 s): faint bands of parallel dotted dashes, like rain hatching; no single
+fish, no head, no tail beat.
+
+Stage 1 again, look only, on the same branch `beach2u` from 8b33065:
+- Fewer, bigger fish: about 8 to 12, each 10 to 20 cm (mullet-sized), so one fish spans several cells at the 2.8 m
+  camera. Slightly different headings and speeds; never evenly spaced rows.
+- Each fish shows as itself: the plankton around its body lights up, so its spindle outline reads, head end
+  brightest, and the tail's side-to-side beat shows (faster on a dart, slower when it glides).
+- Behind it a short wake that tapers like a comet and fades within about a second.
+- Brightness: the brightest part of a fish as bright as a breaking crest (this replaces "never brighter than the
+  breaking waves"); the outline clearly visible at true brightness on the display.
+- The school still turns together as a school (the Ocean model as before).
+Show: one 10 s clip at the 2.8 m camera (`clips/beach2u-school.mp4`, replaced), a 3x crop of one fish over 2 s
+(`clips/beach2u-fish-zoom.mp4`), and a still sheet beside 8b33065. Watch at full speed if you can; say if not.
+Checks as above (no fish: water and crab runs identical to fae1c49; frame time; no allocation). Then report in and
+wait for the director.
