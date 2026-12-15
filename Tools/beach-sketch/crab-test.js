@@ -63,6 +63,18 @@ T.driveChecks = function () {
   if (turned <= -0.85) throw Error('Sustained attention did not turn the shell');
   walker.focus = -1; walker.plan(body);
   if (walker.cmd.heading !== turned) throw Error('Losing interest reset the shell');
+  const search = make();
+  search.x = 2; search.y = search.reach; search.lastPatch = 1.8; search.appetite = 0.8;
+  search.set(CrabMind.S.FORAGE); search.patch();
+  const goal = search.gx, speed = search.spd;
+  if (goal <= search.x) throw Error('Backtracked to searched sand');
+  search.edge = 1.6;
+  for (let i = 0; i < 240; i++) search.step();
+  if (search.gx !== goal) throw Error('Changed feeding patch mid-stride');
+  search.appetite = 0.4; search.patch();
+  if (search.spd >= speed) throw Error('Cautious approach did not slow');
+  search.surf = 1; search.step();
+  if (search.moving || search.state !== CrabMind.S.REST) throw Error('Kept approaching a risky patch');
   const hit = make(); body.push = 3; hit.update(body);
   if (hit.state !== CrabMind.S.TUMBLE || hit.caution !== 1) throw Error('Lost grip without a tumble');
   return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
@@ -132,6 +144,39 @@ function composite() {
 }
 const post = async (cv, q) => { const b = await new Promise(r => cv.toBlob(r, 'image/png')); await fetch('/frame?' + q, { method: 'POST', body: b }); return b.size; };
 const save = (name, text) => fetch('/save?name=' + encodeURIComponent(name), { method: 'POST', body: text });
+
+function rhythm(track) {
+  // Quarter-second samples. Ignore drift below 4 cm/s and require 6 cm of travel to reverse.
+  let dir = 0, extreme = track[0][1], reversals = 0, still = 0, revisits = 0;
+  const pauses = [], headings = new Set(), cells = new Set();
+  for (let i = 1; i < track.length; i++) {
+    const [, x, y] = track[i], dx = x - track[i - 1][1], dy = y - track[i - 1][2];
+    if (Math.abs(x - extreme) >= 0.06 && (x - extreme) * dir <= 0) {
+      if (dir) reversals++;
+      dir = Math.sign(x - extreme);
+    }
+    if ((x - extreme) * dir > 0) extreme = x;
+    if (Math.hypot(dx, dy) < 0.01) { still += 0.25; continue; }
+    if (still >= 0.5) {
+      pauses.push(still);
+      // Has it returned to a previous location after moving at least 20 cm away?
+      const [, px, py] = track[i - 1];
+      let away = false;
+      for (let j = i - 2; j >= 0; j--) {
+        const d = Math.hypot(px - track[j][1], py - track[j][2]);
+        if (d > 0.2) away = true;
+        if (away && d < 0.06) { revisits++; break; }
+      }
+    }
+    still = 0;
+    headings.add((Math.round(Math.atan2(dy, dx) * 12 / Math.PI) + 24) % 24);
+    cells.add(Math.floor(x * 10) + ',' + Math.floor(y * 10));
+  }
+  pauses.sort((a, b) => a - b);
+  const mid = pauses.length >> 1;
+  const medianPause = pauses.length ? (pauses[mid] + pauses[(pauses.length - 1) >> 1]) / 2 : 0;
+  return { reversals, medianPause, headings: headings.size, cells: cells.size, revisits, pauses: pauses.length };
+}
 
 // ─── A run: n seconds of life, optionally encoded, with a log ───────────────────────────────────────────────────
 // Logged: every state change with its time and place, startles and scares per minute, the drawn speed (p50, p99,
@@ -226,7 +271,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, turns, travel, wash, looks, causes, contacts,
+  const out = { seed: L.SEED, fps, secs, states, rhythm: rhythm(track), turns, travel, wash, looks, causes, contacts,
     nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },

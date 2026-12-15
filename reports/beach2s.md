@@ -223,3 +223,55 @@ the staged crest. I inspected sampled frames of life and caught and verified all
 durations. I could not watch continuous full-speed playback. The shell stays steady
 through the wash. The main concern is how often the crab takes similar diagonals,
 especially on seed 12 where it also spends much of the run along the bottom.
+
+## Stop 2, correction 4
+
+Removed the idle walk timer, random mid-walk pauses, pointer dash cycle and rolling
+chance of abandoning a patch each frame. Search follows one side along fresh sand.
+The crab remembers where it last picked, spends fewer picks on dry sand, slows with
+caution and can break off an approach. A fed crab can stay where it ate. Digging to
+sit now needs a sensed front instead of repeating every eight seconds.
+
+Same 120 s passes as 996b3c8, twice each in Chrome. Each pair produced identical logs.
+Compared both versions with rhythm() on quarter-second tracks, including trips home.
+Reversals need 6 cm across screen from an extreme. Pauses are completed stretches of
+at least 0.5 s below 4 cm/s. A revisit ends a pause within 6 cm of a location left by
+at least 20 cm. Moving samples count distinct 10 cm cells and 15° travel directions.
+
+| Seed | Reversals/min | Median pause s | Revisits / pauses | Cells | Directions | Bottom 20 cm % |
+|---|---|---|---|---|---|---|
+| 7 | 5.5 → 3.5 | 1 → 1.5 | 3/14 → 5/10 | 48 → 31 | 18 → 18 | 53.3 → 73.8 |
+| 12 | 4.5 → 3.5 | 0.75 → 1.5 | 11/17 → 2/13 | 15 → 43 | 11 → 15 | 75 → 39 |
+
+Both finished one meal. Seed 7 still spends a long time near the bottom and revisits
+more often. Seed 12 covers more beach. The pause and reversal changes held in both.
+
+| Seed | Side / diagonal / axial % | Longest axial cm | Legs / water m | Stops / resets | Turns / peak °/s |
+|---|---|---:|---|---|---|
+| 7 | 5.85 / 93.75 / 0.41 | 0.98 | 4.83 / 0.247 | 19 / 0 | 4 / 27.36 |
+| 12 | 35.67 / 63.60 / 0.73 | 1.54 | 5.65 / 0 | 19 / 0 | 1 / 29.15 |
+
+| Seed | Hang incl. chill / feed / dug / home % | Near % | Prior focus / median | Startles/min |
+|---|---|---:|---|---:|
+| 7 | 51.2 / 20.7 / 14.8 / 0 | 0.3 | 10/12 / 492 ms | 3.5 |
+| 12 | 49.9 / 33.1 / 0 / 12.2 | 0.5 | 13/13 / 1017 ms | 2 |
+
+Seed 7 flashes at 4.13, 11.73, 52.47, 62.67, 96.87, 114.73 and 117.8 s.
+Seed 12 flashes at 8.73, 20.27 and 37.27 s, pointer at 74.22 s.
+driveChecks includes commitment, memory, slower approach and giving up. All passed.
+216 travel goals reached. No exceptions in the passes or five flea scenes. Both catch
+and escape missed on seed 7. Beside caught on the second pounce. A live click led to
+eating. Move caused retreat, flick caused flight. Peak drawn speeds at 60/30/15 fps
+were 0.65/0.44/0.364 m/s. Staged crest carried the crab 27.5 cm with 3.00° total yaw.
+Water hash matched ec02566. Across 60 samples, 883 marked cells, minimum mark/plain
+luma 3.3/1.8, oldest mark 27.7 s.
+
+Same timing run as correction 3, ec02566 → current in ms, median 7.9 → 7.3, p95
+10.4 → 8.6, mean mind 0.052 → 0.033, read-back 0.114 → 0.072. Activity differs.
+Dry allocation sampling estimated 18.6 → 13.5 bytes/frame, still above zero.
+Mind 663 → 623 lines including shorter comments, still above the rough 400 goal.
+Tests 828 → 873. No body, water, frame or flea changes.
+
+Six 60 fps clips as in correction 3, with hunt now using beside on seed 7. Life is
+unattended seed 12 from 0 to 30 s. I checked frame counts and sampled life, hunt and
+caught. I could not judge continuous full-speed playback.
