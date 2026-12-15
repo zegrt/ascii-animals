@@ -882,6 +882,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     solid flat cyan, more drawn than glowing, and the thin forked tail behind a round head leans tadpole. Shown to the director.
     The director: "eww" (2026-12-15). Second failed look on the fish (review.restart): held, no more fixes. Manager
     recommends closing the fish and moving to the queued manta, look first. Asked the director.
+    The director: "no but like why so bad"; manager's answer: no real reference (descriptions, then a look made up in
+    words), v1 below the grid, v2 flat sprites outside the habitat's lit-glyph language and tadpole-shaped, judged
+    from frames, and from above at night a fish is mostly the sparkle it stirs. The director: "ok go to the manta,
+    reference first" (2026-12-15). beach2u closed (kept on `beach2u` @ 4e816d0).
+  - beach2v, the manta, reference first: step 1, real references (from above, at night, glowing water, the
+    wingbeat), gathered by the manager, shown to the director to pick one target frame. Step 2 (after the pick): one
+    manta matched to it in a 10 s look clip, Codex gpt-6.3-astra, branch `beach2v` from fae1c49. `beach2t` as
+    reference only.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
