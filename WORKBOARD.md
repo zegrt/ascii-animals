@@ -851,9 +851,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "not good,,,,, the movement, the flow behing too bright and not the right shape the , swimming all
     bad", then "one bigger step back" (2026-12-15). Manager: third time a creature was specced in words and built
     whole before a look; the manta is the wrong animal for shallows; at night in glowing water the sight is small
-    fish streaks; reuse the Ocean's flocking. The director: "fish". beach2t closed, dropped (kept on `beach2t`).
+    fish streaks; reuse the Ocean's flocking. The director: "fish". beach2t closed (kept on `beach2t`; redone later).
   - beach2u, a fish school seen only by its glow (`briefs/beach2u.md`): building stage 1, a 10 s look clip (Codex,
     gpt-6.3-astra, own checkout), branch `beach2u` from fae1c49.
+    The director: "but i liked the idea of a manta tho", then "ok fish first then manta" (2026-12-15). Queued after
+    beach2u: the manta redone look-first (deeper water, diamond, slow wingbeats and glides, faint wingtip glow; a 10 s
+    clip before any behaviour).
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
