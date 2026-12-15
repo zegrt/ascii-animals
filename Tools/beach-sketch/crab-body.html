@@ -141,6 +141,7 @@ class Crab {
     this.toWorld(hu + Math.cos(A) * reach, hv + l.side * Math.sin(A) * reach);
   }
   place(x, y, h) {
+    this.slipYaw = 0; this.slipStart = h; this.nudgeLeft = 0.03;
     this.x = this.ox = x; this.y = this.oy = y; this.h = h;
     this.hv = this.ha = this.vx = this.vy = this.ax = this.ay = this.pvx = this.pvy = 0;
     for (let n = 0; n < 8; n++) { const l = this.legs[n]; this.restWorld(n); l.fx = PX; l.fy = PY; l.planted = true; l.t = 1; l.lift = 0; }
@@ -174,17 +175,39 @@ class Crab {
       const k = 1 - Math.exp(-dt / (0.08 / Math.sqrt(acc)));
       this.ax += (wx - this.ax) * k; this.ay += (wy - this.ay) * k;
       this.vx += this.ax * dt; this.vy += this.ay * dt;
-    } else if (tumbling) {                               // spun round by the water, legs splayed, no footing
-      this.vx *= Math.exp(-dt / 0.1); this.vy *= Math.exp(-dt / 0.1); this.ax = this.ay = 0;
-      this.hv += ((this.hv >= 0 ? 7 : -7) - this.hv) * (1 - Math.exp(-dt / 0.15)); this.h = ((this.h + this.hv * dt) % TAU + TAU) % TAU;
+      // Path wander and acceleration can cut across the turn between two diagonals.
+      // Limit only leg propulsion, before the water adds drift. A final shuffle gets 3 cm.
+      const x = Math.cos(this.h), y = Math.sin(this.h);
+      const fore = x * this.vx + y * this.vy, side = x * this.vy - y * this.vx;
+      const ds = hyp(this.vx, this.vy) * this.surge * dt;
+      if (Math.abs(fore) <= Math.abs(side) && Math.abs(side) > 0.06) this.nudgeLeft = 0.03;
+      if (cmd.nudge && Math.abs(fore) > Math.abs(side) && ds <= Math.min(this.nudgeLeft, 0.06 * dt)) {
+        this.nudgeLeft -= ds;
+      } else {
+        const limit = 0.9 * Math.abs(side), excess = fore - clamp(fore, -limit, limit);
+        this.vx -= x * excess; this.vy -= y * excess;
+      }
+    } else if (tumbling) {
+      // A glancing impact yaws the shell once. A head-on wash mostly translates it.
+      if (cmd.slip === 0) {
+        this.slipStart = this.h;
+        const cross = water.fy * Math.cos(this.h) - water.fx * Math.sin(this.h);
+        this.slipYaw = clamp(0.65 * cross, -0.25, 0.25);
+      }
+      this.h = this.slipStart + this.slipYaw * smooth(0, 0.68, cmd.slip);
+      this.hv = this.ha = this.ax = this.ay = 0;
+      this.vx *= Math.exp(-dt / 0.08); this.vy *= Math.exp(-dt / 0.08);
     } else { this.vx = this.vy = 0; this.hv = 0; this.ha = 0; this.ax = this.ay = 0; }
-    // The water: drag above its grip pushes it; tumbling it has none and slides down the slope with the flow.
+    // The water carries loose feet. More feet find purchase as the crab braces.
     const urx = water.fx, ury = water.fy, ur2 = urx * urx + ury * ury;   // (its feet hold it; the water's own flow drags)
     const F = 0.5 * 1000 * WATER.cd * WATER.width * Math.min(water.wet, WATER.depthMax) * ur2, grip = WATER.grip * (1 - 0.8 * this.tumble) * (1 + 30 * this.dug);   // dug in: anchored
     this.push = F / WATER.grip;
-    if (F > grip && ur2 > 1e-6) { const a = (F - grip) / WATER.mass / Math.sqrt(ur2); this.pvx += urx * a * dt; this.pvy += ury * a * dt; }
+    if (tumbling) {
+      const carry = 1 - smooth(0.28, 0.82, cmd.slip), k = 1 - Math.exp(-dt / 0.065);
+      this.pvx += (urx * carry - this.pvx) * k;
+      this.pvy += (ury * carry - this.pvy) * k;
+    } else if (!cmd.braced && F > grip && ur2 > 1e-6) { const a = (F - grip) / WATER.mass / Math.sqrt(ur2); this.pvx += urx * a * dt; this.pvy += ury * a * dt; }
     else { const k = Math.exp(-dt / 0.08); this.pvx *= k; this.pvy *= k; }
-    if (this.tumble > 0.5 && water.wet > 0.0005) this.pvy -= 0.6 * dt;   // down the slope
     const pm = hyp(this.pvx, this.pvy); if (pm > 0.5) { this.pvx *= 0.5 / pm; this.pvy *= 0.5 / pm; }
     this.wet = water.wet > 0.0005 ? 1 : Math.max(0, this.wet - dt / 8);     // wet, then dry again over about 8 s
     this.x += (this.vx * this.surge + this.pvx) * dt; this.y += (this.vy * this.surge + this.pvy) * dt;
@@ -247,9 +270,18 @@ class Crab {
   stepLegs(cmd) {
     const dt = this.dt, speed = this.speed, shuffle = cmd.shuffle;
     const L = this.legs, turning = Math.abs(this.hv), sweep = speed + turning * 0.18;
-    if (this.tumble > 0.05) {                         // tumbling: the feet go with the body, splayed
-      const k = 1 - Math.exp(-dt / 0.04);
-      for (let n = 0; n < 8; n++) { const l = L[n]; this.restWorld(n); l.fx += (PX - l.fx) * k; l.fy += (PY - l.fy) * k; l.planted = true; l.lift = 0; }
+    if (this.tumble > 0.05) {
+      // Alternating groups rake against the flow, then plant in world space.
+      const loose = cmd.tumble ? 1 - smooth(0.42, 0.85, cmd.slip) : 0;
+      for (let n = 0; n < 8; n++) {
+        const l = L[n], phase = TAU * (cmd.slip * 3 + l.group * 0.5 + l.i * 0.07);
+        const stroke = loose * Math.sin(phase), lift = loose * Math.max(0, Math.cos(phase));
+        this.restWorld(n);
+        const k = 1 - Math.exp(-dt / 0.035);
+        l.fx += (PX - 0.05 * stroke * this.pvx - l.fx) * k * loose;
+        l.fy += (PY - 0.05 * stroke * this.pvy - l.fy) * k * loose;
+        l.planted = lift < 0.2; l.lift = lift * 0.55; l.stir = loose * (1 - lift); l.t = 1;
+      }
       return;
     }
     const gaitOn = sweep > 0.03 && !this.frozen && !this.skid;

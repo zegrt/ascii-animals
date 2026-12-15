@@ -68,6 +68,32 @@ T.driveChecks = function () {
   return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
 };
 
+// Exercise the actual leg acceleration and drift in the path with no water or gaze changes.
+// Include straight ahead and behind at each shell angle. Every destination must be reachable.
+T.travelChecks = function () {
+  let reached = 0, longest = 0;
+  for (const fps of [15, 30, 60]) for (const h of [0, -Math.PI / 2, 0.72]) for (let i = 0; i < 24; i++) {
+    const a = h + i * Math.PI / 12, body = new L.crab.constructor(2, 2, h);
+    const m = new CrabMind(7, 2, 3, 2.75, [1, 3, 1, 2.69], fps, 1 / 60);
+    m.set(CrabMind.S.STEPBACK);
+    m.goTo(2 + 0.32 * Math.cos(a), 2 + 0.32 * Math.sin(a), m.top(), true);
+    let shuffle = 0;
+    for (let j = 0; j < 600 && m.moving; j++) {
+      const x = body.x, y = body.y;
+      m.t += m.dt; m.x = x; m.y = y; m.plan(body); body.update(m.cmd, m);
+      const dx = body.x - x, dy = body.y - y, ds = Math.hypot(dx, dy);
+      if (Math.cos(body.h - h) < 0.999999) throw Error('Travel rotated the shell');
+      if (Math.abs(dx * Math.cos(h) + dy * Math.sin(h)) > ds * Math.SQRT1_2) {
+        shuffle += ds; longest = Math.max(longest, shuffle);
+        if (ds / m.dt > 0.060001 || shuffle > 0.030001) throw Error('Long or fast forward/back step');
+      } else shuffle = 0;
+    }
+    if (m.moving || !(Math.hypot(m.gx - body.x, m.gy - body.y) < 0.025)) throw Error('Unreached goal ' + i + ' at ' + fps);
+    reached++;
+  }
+  return { reached, longest };
+};
+
 // ─── The scripted pointer: passes across the beach, placed from where the crab is when each starts ──────────────
 // far and slow: along the shore 55 cm seaward of the crab at 0.12 m/s; near and fast: 7 cm in front of it at 1 m/s.
 T.PASSES = () => [{ t: 28, kind: 'far' }, { t: 74, kind: 'near' }];
@@ -127,15 +153,38 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   const turns = { stops: 0, redirects: 0, stopResets: 0, peakDegPerSec: 0 };
   const degrees = d => Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI;
   let walking = false, held = false;
+  // Integrate the body's own velocity after acceleration, sway in the path and the step surge.
+  // Keep external push separate. Angles are from either sideways axis (0 to 90 degrees).
+  const travel = { side: 0, diagonal: 0, axial: 0, longestAxial: 0, peakAxial: 0, drift: 0, tumble: 0 };
+  let axial = 0, slipAngle = 0;
+  const wash = { count: 0, maxTurn: 0, drift: 0, peakAtPlant: 0 };
   let wetStill = 0, wetStillFlow = 0, inWater = 0, inWaterPosts = 0;
   if (enc) await fetch(`/enc?name=${enc}&fps=${60 / every}`, { method: 'POST' });
   for (let f = 0; f < F; f++) {
     if (tick) tick(S.clipT - t0);
     cursorStep(S.clipT - t0, passes);
-    const before = M.startles, h = C.h, requested = M.cmd.heading;
+    const before = M.startles, h = C.h, surge = C.surge, requested = M.cmd.heading;
     S.stepFrame(); speeds.push(C.drawn);
     if (!Number.isFinite(C.x + C.y + C.h + C.drawn + M.lookA)) throw Error('Invalid pose at frame ' + f);
     turns.peakDegPerSec = Math.max(turns.peakDegPerSec, degrees(C.h - h) * 60);
+    const speed = Math.hypot(C.vx, C.vy) * surge, ds = speed / 60;
+    travel.drift += Math.hypot(C.pvx, C.pvy) / 60;
+    const fore = Math.abs(C.vx * Math.cos(C.h) + C.vy * Math.sin(C.h)) * surge;
+    if (M.cmd.tumble) {
+      if (M.cmd.slip === 0) { wash.count++; slipAngle = 0; }
+      slipAngle += degrees(C.h - h);
+      wash.maxTurn = Math.max(wash.maxTurn, slipAngle);
+      wash.drift += Math.hypot(C.pvx, C.pvy) / 60;
+      travel.tumble += ds;
+    }
+    else if (fore > speed * Math.SQRT1_2) {
+      travel.axial += ds; axial += ds;
+      travel.longestAxial = Math.max(travel.longestAxial, axial);
+      travel.peakAxial = Math.max(travel.peakAxial, speed);
+    } else if (fore > speed * Math.sin(Math.PI / 12)) travel.diagonal += ds;
+    else travel.side += ds;
+    if (M.cmd.tumble || fore <= speed * Math.SQRT1_2) axial = 0;
+    if (M.cmd.braced) wash.peakAtPlant = Math.max(wash.peakAtPlant, Math.hypot(C.pvx, C.pvy));
     const stride = Math.hypot(M.cmd.vx, M.cmd.vy) > 0.05;
     if (walking && !stride) { turns.stops++; held = true; }
     if (stride || M.focus !== prevFocus) held = false;
@@ -177,7 +226,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, turns, looks, causes, contacts,
+  const out = { seed: L.SEED, fps, secs, states, turns, travel, wash, looks, causes, contacts,
     nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },

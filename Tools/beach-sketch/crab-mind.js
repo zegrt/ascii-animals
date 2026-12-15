@@ -46,7 +46,7 @@ const TABLE = [
   [   0,    0,   0,     0,   4,  0.62],   // flee: run, home or uphill
   [   6,   16,  0.6,    1,   2,  0.30],   // dug in: in the sand where it is, eyes up; then it heaves out
   [ 1.2,  2.4,   0,     1,   3,  0.50],   // threat: up on the back legs, claws raised, facing it
-  [ 0.8,  1.3,   0,     0,   5,  0.30],   // tumble: spun round and slid down the slope, legs splayed
+  [ 0.8,  1.3,   0,     0,   5,  0.30],   // tumble: swept with the water until the feet get purchase
   [   0,    0,   0,    19,   0,  0.45],   // wander: along the strip in bouts, a pick here and there
   [ 1.6,  3.2,   0,     4,   0,  0.40],   // groom: the claws wipe each eye, then the mouth
   [   8,   18, -0.2,    0,   0,  0.47],   // stalk: tracking a flea, eyes up, dash and freeze toward it
@@ -79,13 +79,13 @@ class CrabMind {
     this.quiet = 0; this.task = S.REST; this.why = DUG_SIT; this.clean = 0.1; this.homeW = 0.1;
     this.cause = -1; this.surf = 0; this.caution = 0; this.appetite = 0; this.braces = 0; this.meals = 0; this.wasWet = 0; this.dryT = 0; this.heave = 0;
     this.state = S.REST; this.timer = 2; this.t = 0; this.since = 0;
-    this.nerve = 0.2; this.resume = S.REST; this.resumeT = 2;
+    this.plantedUntil = 0; this.nerve = 0.2; this.resume = S.REST; this.resumeT = 2;
     // The drives (drives()), each 0 to 1: fear, curiosity, familiarity with the pointer, and how used to it it has
     // got (its curiosity wears off). felt: the fear it has already reacted to; react, peak: a fright on its way (a
     // moment's reaction time, sized by the fear it reaches). motion: how much the pointer is moving; gap: where the
     // pulls balance (m).
     this.fear = 0; this.curious = 0; this.fam = 0; this.bored = 0; this.felt = 0; this.react = 0; this.peak = 0; this.motion = 0; this.gap = 0.3;
-    this.gx = hx; this.gy = hy; this.spd = 0; this.moving = false; this.run = false; this.facing = -1;
+    this.gx = hx; this.gy = hy; this.spd = 0; this.moving = false; this.run = false; this.facing = -1; this.lead = 0;
     this.bout = 0; this.boutV = 0.18; this.pausing = 0;
     this.reach = edge - 0.35;                          // how far up the last run-ups came (m): below it the sand is wet
     this.refr = new Float64Array(7).fill(-99);         // when each event last set something off
@@ -102,8 +102,8 @@ class CrabMind {
     this.dash = 0; this.halt = 0; this.dashV = 0; this.lookA = 0;
     // What the body reads every frame. dug: 1 to dig in where it stands; dugFast: quickly (bracing); ball: drop a
     // sand ball this frame (it has fed a few picks' worth).
-    this.cmd = { vx: 0, vy: 0, acc: 1.2, heading: UP, turnK: 55, stand: 0.42, threat: 0, carry: 0.06, freeze: 0, skid: 0,
-      eyes: new Float64Array([1, 1]), look: new Float64Array(2), pick: new Float64Array(2), shuffle: -1, tumble: 0,
+    this.cmd = { nudge: false, vx: 0, vy: 0, acc: 1.2, heading: UP, turnK: 55, stand: 0.42, threat: 0, carry: 0.06, freeze: 0, skid: 0,
+      eyes: new Float64Array([1, 1]), look: new Float64Array(2), pick: new Float64Array(2), shuffle: -1, tumble: 0, slip: 0, braced: false,
       groom: new Float64Array(2), dug: 0, dugFast: 0, ball: 0, strike: 0, miss: 0, take: 0, eaten: 0 };   // (flea k + 1)
   }
   get name() { return NAMES[this.state]; }
@@ -120,6 +120,21 @@ class CrabMind {
     // Off the bottom edge only on the way home (going home, or fleeing there).
     const home = this.state === S.HOME || (this.state === S.FLEE && y >= this.hy - 0.01);
     this.gx = clamp(x, b[0], b[1]); this.gy = clamp(y, b[2], home ? this.hy : b[3]); this.spd = spd; this.run = run; this.moving = true; this.bout = 0;
+  }
+  // Feeding and retreat have a target depth, not a required x. Pick a strip
+  // of sand reachable on one diagonal. Keep the current lead while following a drain.
+  strand(y, offset, speed, run) {
+    const dy = y - this.y, x = Math.cos(this.attnH), z = Math.sin(this.attnH);
+    let dx = offset, cost = Infinity;
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const slope = sign * 0.64, across = x + slope * z;
+      if (Math.abs(across) < 0.2) continue;
+      const step = dy * (slope * x - z) / across;
+      if (this.x + step < this.bounds[0] || this.x + step > this.bounds[1]) continue;
+      const score = Math.abs(step - offset) + (this.moving && (this.gx - this.x) * step < 0 ? 0.12 : 0);
+      if (score < cost) { cost = score; dx = step; }
+    }
+    this.goTo(this.x + dx, y, speed, run);
   }
   top() { return this.fps <= 15 ? TOP15 : TOP; }
   // Where it hangs out: on the strip, about a body's length above the bottom edge.
@@ -183,6 +198,7 @@ class CrabMind {
     this.surf = Math.max(risk, this.surf * Math.exp(-dt / (0.7 + this.caution)));
     this.appetite = this.hunger - 0.34 * this.caution - 0.22 * this.nerve - Math.max(this.surf, this.fear);
     if (this.dugIn() || this.away() || st === S.TUMBLE) return;
+    if (this.t < this.plantedUntil) return;
     if (body.push > 2.5 - 0.9 * this.nerve) {
       this.scares++; this.caution = 1; this.nerve = Math.min(1, this.nerve + 0.4);
       this.cause = E.WATER; this.set(S.TUMBLE); this.moving = false; return;
@@ -195,7 +211,9 @@ class CrabMind {
     }
     if (this.arrive < 0.32 && !caught && this.y < this.edge0 - 0.18) { this.startles++; this.set(S.FREEZE, this.r(0.15, 0.3)); return; }
     this.set(S.STEPBACK);
-    this.goTo(this.x + this.r(-0.06, 0.06), Math.max(this.y, Math.min(this.stripY(), this.y + 0.12 + 0.21 * risk)), caught ? SCUTTLE : 0.2 + 0.12 * risk, false);
+    const uphill = Math.min(this.stripY(), this.y + 0.12 + 0.21 * risk);
+    if (uphill < this.y + 0.02) this.goTo(this.x + this.r(-0.06, 0.06), this.y, 0.14, false);
+    else this.strand(uphill, this.r(-0.06, 0.06), caught ? SCUTTLE : 0.2 + 0.12 * risk, false);
   }
 
   // One frame. body: the crab's body as it is (x, y, h, push: how hard the water pushes, over its grip; dug).
@@ -307,7 +325,7 @@ class CrabMind {
     if (this.focus !== id) { this.focus = id; this.fix = 0; }
     this.fix += dt; this.lookA = a;
     if (st !== S.REST && st !== S.WANDER && st !== S.CURIOUS && !feeding && !(this.dugIn() && this.why === DUG_SIT)) return;
-    if (!this.onScreen() || this.fix * best < 0.24 || this.surf > 0.35 || this.fear > 0.2) return;
+    if (this.t < this.plantedUntil || !this.onScreen() || this.fix * best < 0.24 || this.surf > 0.35 || this.fear > 0.2) return;
     if (id >= E.FLEA) {
       if (this.hungry()) this.hunt(k);
       else if (!this.dugIn()) { this.tgt = k; this.set(S.WATCH); this.moving = false; }
@@ -361,12 +379,12 @@ class CrabMind {
         break;
       case S.FREEZE:
         if (!done) break;
-        if (this.cause === E.WAVE) { this.set(S.FLEE); this.goTo(this.x + this.r(-0.1, 0.1), this.stripY(), this.top(), this.fps > 15); }
+        if (this.cause === E.WAVE) { this.set(S.FLEE); this.strand(this.stripY(), this.r(-0.1, 0.1), this.top(), this.fps > 15); }
         else this.carryOn();
         break;
       case S.STEPBACK:
         if (arrived) {
-          if (this.arrive < 0.8 || this.wet > 0.0008) this.goTo(this.x, this.y + 0.15, this.spd, false);
+          if (this.arrive < 0.8 || this.wet > 0.0008) this.strand(Math.min(this.bounds[3], this.y + 0.15), 0, this.spd, false);
           else { this.reachUp(); this.rest(); }
         }
         break;
@@ -389,7 +407,7 @@ class CrabMind {
         }
         break;
       case S.TUMBLE:
-        if (done) { this.set(S.FLEE); this.goTo(this.x + this.r(-0.15, 0.15), this.stripY(), this.top(), this.fps > 15); }
+        if (done) { this.plantedUntil = this.t + 0.55; this.rest(); }
         break;
       case S.WANDER:
         if (arrived) this.rest();
@@ -460,7 +478,11 @@ class CrabMind {
     this.clean = Math.min(1, this.clean + 0.35); this.task = -1;
     this.set(S.WANDER); this.task = S.REST; this.goTo(this.x + this.r(-0.25, 0.25), this.stripY(), this.r(0.14, 0.22), false);
   }
-  patch(y, x) { this.goTo(x !== undefined ? x : this.x + this.r(-0.12, 0.12), y, this.r(WALK[0], WALK[1]), false); }
+  patch(y) {
+    const dx = this.r(-0.18, 0.18), speed = this.r(WALK[0], WALK[1]);
+    if (Math.abs(y - this.y) < 0.09) this.goTo(this.x + dx, y, speed, false);
+    else this.strand(y, dx, speed, false);
+  }
   // Learn how far up the water comes: below it the sand is wet, where the food is.
   reachUp() { if (this.edge > 0) this.reach = clamp(0.7 * this.reach + 0.3 * (this.edge + 0.15), this.edge0 - 0.75, this.edge0 - 0.25); }
 
@@ -470,6 +492,8 @@ class CrabMind {
     const c = this.cmd, st = this.state, T = TABLE[st], cur = this.cur;
     c.stand = st === S.REST ? T[5] - 0.08 * smooth(0.5, 5, this.since) : T[5];   // hanging out, it settles lower
     c.freeze = st === S.FREEZE || st === S.STARTLE ? 1 : 0; c.threat = st === S.THREAT ? 1 : 0;
+    c.braced = this.t < this.plantedUntil;
+    c.slip = st === S.TUMBLE ? this.since / (this.since + this.timer) : 0;
     c.tumble = st === S.TUMBLE ? 1 : 0; c.skid = 0; c.acc = 1.2; c.turnK = 5;
     c.dug = st === S.DUGIN ? 1 : 0; c.dugFast = st === S.DUGIN && this.why === DUG_BRACE ? 1 : 0;
     c.carry = st === S.THREAT || st === S.POUNCE ? 1 : 0.06;
@@ -501,7 +525,7 @@ class CrabMind {
       } else if (d < gap - 0.04) { this.dash = 0; this.goTo(cur.x + ax * k, cur.y + ay * k, 0.08 + 0.5 * this.fear, false); }
       else { this.dash = 0; this.moving = false; }
     }
-    let vx = 0, vy = 0;
+    let vx = 0, vy = 0; c.nudge = false;
     if (this.moving && !c.freeze && st !== S.TUMBLE && st !== S.THREAT && st !== S.DUGIN && st !== S.AWAY) {
       const dx = this.gx - this.x, dy = this.gy - this.y, d = hyp(dx, dy);
       let v = this.spd;
@@ -513,7 +537,30 @@ class CrabMind {
         v = this.bout > 0 ? this.boutV : 0;
       }
       v = Math.min(v, this.top()) * smooth(0, st >= S.STALK ? 0.03 : 0.03 + 0.3 * v, d);     // eased into the goal (a dash, a pounce: hardly)
-      if (d < 0.02) this.moving = false; else { vx = dx / d * v; vy = dy / d * v; }
+      if (d < 0.02) this.moving = false;
+      else if (v > 0) {
+        // Resolve the goal along the shell and across it. For a goal out of the
+        // sideways cone, hold one lead side until the return diagonal opens up.
+        const x = Math.cos(body.h), y = Math.sin(body.h);
+        const fore = dx * x + dy * y, side = dy * x - dx * y;
+        const reach = Math.abs(fore) / 0.8;
+        if (Math.abs(side) >= reach || (d <= 0.045 && body.nudgeLeft >= d - 0.02)) {
+          this.lead = 0;
+          c.nudge = Math.abs(side) < Math.abs(fore);
+          if (c.nudge) v = Math.min(v, 0.045);
+          vx = dx / d * v; vy = dy / d * v;
+        } else {
+          // Bias the first leg toward free sand when near a screen edge.
+          const b = this.bounds, margin = Math.min(0.24, reach * 0.5);
+          if (!this.lead) this.lead = side >= 0 ? 1 : -1;
+          if (this.x < b[0] + margin && Math.abs(y) > 0.55) this.lead = -Math.sign(y);
+          if (this.x > b[1] - margin && Math.abs(y) > 0.55) this.lead = Math.sign(y);
+          if (side * this.lead < -Math.max(0.025, reach - 0.2 * v)) this.lead *= -1;
+          const along = Math.sign(fore) * 0.8, scale = v / Math.sqrt(1 + 0.8 * 0.8);
+          vx = (along * x - this.lead * y) * scale;
+          vy = (along * y + this.lead * x) * scale;
+        }
+      }
       if (this.run && v > 0.4) { c.acc = 6.5; c.stand = 0.62; }
       else if (v > 0.3) c.acc = Math.max(c.acc, 3);
     }
@@ -526,9 +573,9 @@ class CrabMind {
     // Keep the same stance through strides, braking and pauses. Eyes track continuously.
     // Only a new, sustained interest outside the comfortable gaze angle recruits the shell.
     // Aim partway once and let the body's spring ease into it, even if the legs stop.
-    if (this.t <= dt || c.tumble) c.heading = body.h;
+    if (this.t <= dt || c.tumble || c.braced) c.heading = body.h;
     if (this.focus >= 0 && this.focus !== this.facing && this.fix >= 0.4 &&
-        !c.freeze && !c.tumble && !c.dug && !this.away()) {
+        !c.freeze && !c.tumble && !c.dug && !this.away() && !c.braced) {
       this.facing = this.focus;
       const delta = angleDiff(c.heading, this.lookA);
       if (Math.abs(delta) > 0.55) c.heading = (c.heading + clamp(delta * 0.45, -0.48, 0.48)) % TAU;

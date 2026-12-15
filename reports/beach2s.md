@@ -174,3 +174,52 @@ in a catch. In the separate 51.52 s crest test the water tumbled the crab at 399
 Speed peaks 0.65/0.564/0.365 m/s at 60/30/15 fps. Water hash unchanged. 3379 mark cells sampled,
 minimum luma 2.2, oldest 27.8 s. Same timing test, median/p95 6.1/8.1 ms, mean mind/read-back
 0.036/0.099 ms. Allocation sampling estimated 14.2 bytes/frame, still above the zero target.
+
+## Stop 2, correction 2
+
+For food or higher ground the crab picks a reachable patch along the strip. For a specific
+point it keeps leading with one side until it can reach the point on the other diagonal.
+The shell keeps its stance. After acceleration and wander, leg propulsion permits a final
+shuffle up to 3 cm at 6 cm/s. Water push is measured separately.
+
+Two fresh Chrome runs per seed with the same 120 s scripted passes. Logs matched within
+each pair. Distance uses leg velocity with stride modulation relative to the shell.
+Side is within 15° of lateral, diagonal through 45°, forward/back beyond 45°.
+
+| Seed | Legs m | Side % | Diagonal % | Forward/back % | Longest shuffle cm | Peak shuffle cm/s | Water m |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 7 | 5.79 | 14.08 | 85.39 | 0.53 | 1.29 | 5.79 | 0.105 |
+| 12 | 4.29 | 4.79 | 95.11 | 0.10 | 0.42 | 5.41 | 0 |
+
+| Seed | Stops / resets | Turns | Peak °/s | Hang incl. chill / feed / dug / home % | Near / bottom % | Prior focus / median |
+|---|---|---:|---:|---|---|---|
+| 7 | 38 / 0 | 6 | 29.11 | 33.6 / 24.8 / 14.6 / 17.8 | 0.5 / 53.3 | 21 of 24 / 483 ms |
+| 12 | 30 / 0 | 3 | 32.09 | 45.7 / 25.7 / 22.1 / 0 | 0.3 / 75.0 | 23 of 24 / 500 ms |
+
+- Seed 7 had 3 startles/min. Flashes at 4.67, 13.4, 61.4, 101.13 s and pointer at 74.2, 74.4 s.
+- Seed 12 had 2/min. Wave at 7.6 s and flashes at 29.13, 35.13, 58.33 s.
+
+driveChecks passed. travelChecks reached all 216 goals, longest shuffle 2.41 cm.
+No exceptions in either seed or the five flea scenes. Both catch and escape led to a meal
+in the gesture tests. A live click led to a pounce. Move and flick led to a step back.
+Drawn speed peaked at 0.65/0.577/0.533 m/s at 60/30/15 fps. Water hash matched ec02566.
+Across 60 samples, 2383 marked cells, minimum mark/plain luma 3.2/1.8, oldest mark 28 s.
+
+Same 450-frame test against ec02566 in ms, median 7.9 → 8.0, p95 10.4 → 9.7,
+mean mind 0.052 → 0.070, read-back 0.114 → 0.122. Same dry allocation sampling
+estimated 18.6 → 17.4 bytes/frame. Still above zero. Lines from 93a4650 to this build
+were mind 616 → 663, body 1238 → 1270, tests 779 → 828, flea unchanged at 137.
+
+## Stop 2, correction 3
+
+A glancing wave eases the shell through at most 0.25 rad. Loose legs spread and rake
+in alternating groups, then plant as the current loses its grip. Neither scripted run
+caught the crab. In the staged seed 7 crest at 51.7 s, one catch carried it 23.0 cm,
+total shell turn 3.04°, residual push below 0.001 m/s while braced.
+
+Re-encoded six full-speed 60 fps clips. Life is the first 30 s of unattended seed 12,
+chill starts at 34 s, feed opens seed 7, hunt uses catch, look uses gentle, caught uses
+the staged crest. I inspected sampled frames of life and caught and verified all six
+durations. I could not watch continuous full-speed playback. The shell stays steady
+through the wash. The main concern is how often the crab takes similar diagonals,
+especially on seed 12 where it also spends much of the run along the bottom.
