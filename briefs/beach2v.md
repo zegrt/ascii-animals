@@ -38,3 +38,23 @@ the tail following the previous path. Avoid mechanical rocking. No glow, wake, e
 Use 6.3 Video Understanding for S1, previous pass and new pass. Judge whether the fold travels across the
 surface and whether the body feels carried forward. Check continuous motion, timing and disabled parity as
 before. Same files, replace clip, append report. Manager puts the result on beach2v. Commit locally only.
+
+## Restart · wing motion only
+
+This supersedes the earlier build instructions. Content, Codex gpt-6.3-astra. Base beach2v @ ddd1fce.
+Director: "almost there", "what do you think", then "ok go" to keeping size, speed and path and focusing
+entirely on flexible wings, tips curling and catching up to the shoulders. No glow or redesign.
+
+Reopen the [drone study](https://www.mdpi.com/2504-446X/6/5/111) Video S1 and ddd1fce pass with 6.3
+Video Understanding. Compare 1.5–4.5 s and the second reversal. The previous surface already has phase
+delay, but the visible contour still expands and contracts as a unit. Give the outer wing a soft rolling
+bend that continues after the shoulder reverses, then settles into the glide. Resolve it at the actual
+ASCII grid size. Preserve the central body, timing, scale, travel, bank, tail, sea and camera exactly.
+No new effects or behavior.
+
+Files: only Tools/beach-sketch/swash-test.html, Tools/beach-sketch/clips/beach2v-pass.mp4 and
+reports/beach2v.md (append). Same URL, 10 s, true brightness, 60 fps, under 50 MB. Check both reversals
+with Video Understanding and measure shoulder-to-tip timing in the rendered motion. Verify unchanged
+trajectory and disabled water, playback and frame continuity. Report any limits. No still sheets.
+No app or defaults access. No personal data or local paths in commits. Commit locally only, manager
+publishes to beach2v. End with report in: beach2v, status, commit and local clip location.
