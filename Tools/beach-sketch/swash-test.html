@@ -622,7 +622,8 @@ void main() {
     // Use rotational shear in open water. Exclude the compressive front
     // and solid-body rotation. No distance to the animal or stroke clock.
     float shear = min(abs(c.x),max(0.,strain-1.4*conv));
-    rate += 1150.0 * smoothstep(0.035,0.055,-bed(p)) * smoothstep(0.75,2.9,shear) * wp;` : ''}
+    float shearRate = 1150.0 * (1.0 + 0.12 * smoothstep(2.0,2.9,shear));
+    rate += shearRate * smoothstep(0.035,0.055,-bed(p)) * smoothstep(0.75,2.9,shear) * wp;` : ''}
     if (legWake > 0.0) rate += uLegK.y * legWake * wp;
     if (uFinger.w > 0.0 && wp > 0.0) {   // the wake: flashes where the fluid's own wake ridges are, just behind the finger
       vec2 dd = (vec2(p) + 0.5 - uFinger.xy) * DX; dd.x -= DOMAIN_W * round(dd.x / DOMAIN_W);

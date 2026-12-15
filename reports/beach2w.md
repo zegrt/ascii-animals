@@ -48,3 +48,24 @@ around 3 s dominates. Sampling misses short events.
 - Local only. No upstream here, installed skill had untracked files. Prior sketch assets
   remain untracked in this checkout. Only the HTML, new clips and report go to the manager.
   No other findings or suggestions.
+
+## Light refinement · a02f61a, source c9c27f9
+
+Done locally for director review. Same pass and control URLs above. The open-water
+shear rate now rises by up to 12% between shear 2.0 and 2.9. No change below 2.0,
+to individual brightness or 0.45 s life, or to the flow diagnostic.
+
+On Chrome Metal, counting inactive-to-active spark texels every frame in the same
+448 × 180 region (origin 176,14), births rose from 225 to 230 (+2.2%). The five
+additions came at frames 94, 97, 323, 325 and 512. Mean active count rose from
+10.065 to 10.29, peak stayed 24 and the same 31 frames stayed empty. At 7–8 s
+both averaged 3.55. Both unforced runs had 102 births and averaged 4.575 active
+(1.98 at 7–8 s). Full water grid and body/ink checksums matched the corresponding
+original on every frame for both forced and unforced runs.
+
+6.3 Video Understanding on both natural clips showed a faint extra point behind
+the lower fin at 5.5 s, still dark between clusters, with no outline or continuous
+trail. The breaker near 3 s still dominates. ffprobe and framemd5 verified 600
+distinct consecutive frames at 60 fps, 1800 × 1170, 10 s, 7,633,485 bytes.
+Chrome 1× took 10.010 s with one reported playback drop as before. Only the
+HTML, replacement pass and report are committed. Manager handles publication.
