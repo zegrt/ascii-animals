@@ -929,9 +929,14 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     with Video Understanding. Midwing travel roughly halved. Tip vertices and body path identical, outer
     glyph rows peaked 4 and 2 frames earlier. Lower edge faint. Disabled water matched. No merge.
     Director: "ok better now thing of the fluid inreaction from begining no biases", then "ok go".
-  - [beach2w](briefs/beach2w.md), building with Codex gpt-6.3-astra from b5b286d. Keep swimming fixed.
+  - [beach2w](briefs/beach2w.md), built with Codex gpt-6.3-astra from b5b286d. Keep swimming fixed.
     Check a temporary current visualization against unforced water before adding sparse plankton flashes.
     Deliver the current test and the true-brightness pass separately. No merge.
+    beach2w @ c9c27f9, reports/beach2w.md. Director review pending. Manager checked both 10 s clips with
+    Video Understanding. In beach2w-flow.mp4 amber arrows show differences against unforced water. Eddies
+    separate and drift at 5–6 s. In beach2w-pass.mp4 the flashes are faint and stay where triggered.
+    2D approximation, no feedback to swimming. Body matched all 600 steps. Disabled parity passed.
+    Chrome dropped one frame per playback, files complete.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
