@@ -42,3 +42,20 @@ Use 6.3 Video Understanding on both passes. Check the effect against c9c27f9 and
 including quiet stretches. Measure the change in spark counts. Verify water and motion parity and clip
 continuity. Change only swash-test.html, replacement beach2w-pass.mp4 and appended reports/beach2w.md.
 Same delivery rules. Manager publishes on beach2w. Stop for the director.
+
+## Drifting patches · bba0beb
+
+Director: "i dont see anything", then "ok go" to "small, faint patches of light that reveal the swirling
+water", fading as they drift away. "dont overdo it tho" still applies. Supersedes the flash-rate approach.
+Base beach2w @ bba0beb. The last five extra isolated sparks made no perceptible difference.
+Use the water's existing advected glow to make small groups of neighboring glyphs turn and fade with the
+actual eddies. Use the local fluid state to excite them. Preserve gaps, let patches detach, no luminous
+body outline, continuous streaks or global brightening. Keep the swimming, solver, breaking waves,
+diagnostic and framing unchanged. No increase in individual spark brightness or rate.
+Judge at normal brightness at ordinary display size. Use 6.3 Video Understanding on the base, diagnostic
+and new pass. Check for an immediately visible difference behind the wings, especially at 5–6 s, and
+dark water between strokes. Tune before delivery if the patches disappear in the encoded video.
+Measure visible patch extent and decay against the previous pass and unforced control. Check water and
+body parity over 600 frames, disabled parity, frame cost and clip continuity. Same 10 s 60 fps capture,
+URL and delivery rules. Only swash-test.html, replacement beach2w-pass.mp4 and appended reports/beach2w.md.
+Commit locally only. Manager handles publication on beach2w. Stop for director review.

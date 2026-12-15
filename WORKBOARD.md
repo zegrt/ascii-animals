@@ -943,6 +943,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     beach2w @ bba0beb, replacement beach2w-pass.mp4. Director review pending. Five extra flashes in 10 s
     (225 to 230), same peak and dark intervals. Water and swimming matched all 600 steps. Manager compared
     both passes with Video Understanding. No merge.
+    Director: "i dont see anything", then "ok go" to small, faint patches that drift and fade.
+    Building [drifting patches](briefs/beach2w.md#drifting-patches--bba0beb) from bba0beb with Codex
+    gpt-6.3-astra. Keep the water and swimming fixed. Check visibility in the normal pass.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
