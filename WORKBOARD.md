@@ -916,8 +916,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Director on ddd1fce: "wierd". Held after two passes. Awaiting clarification on shape or motion
     before any further work. No glow or behaviour added.
     Director: "almost there", "what do you think", "ok go". Reopened S1 and ddd1fce. The visible span
-    contracts as a unit despite internal phase delay. Building [wing motion only](briefs/beach2v.md#restart--wing-motion-only)
+    contracts as a unit despite internal phase delay. Built [wing motion only](briefs/beach2v.md#restart--wing-motion-only)
     from ddd1fce, Codex gpt-6.3-astra. Let the tips curl and catch up. Keep size, speed and path. No glow.
+    beach2v @ f7cd7ce, replacement beach2v-pass.mp4. Director review pending. Manager checked both
+    reversals with Video Understanding. Tips follow the inner wing by about one second. Lower tip faint.
+    Body and path matched over 600 steps. All 600 encoded frames distinct, two Chrome playback drops.
+    Disabled water matched. No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
