@@ -275,3 +275,64 @@ Tests 828 → 873. No body, water, frame or flea changes.
 Six 60 fps clips as in correction 3, with hunt now using beside on seed 7. Life is
 unattended seed 12 from 0 to 30 s. I checked frame counts and sampled life, hunt and
 caught. I could not judge continuous full-speed playback.
+
+## Stop 2, correction 5
+
+The original seed 12 clip had diagonal steps but a level shell for all 30 s.
+Sand had already claimed the one turn allowed for a new interest before the
+crab picked a patch. Now it scouts the search side, then remembers the bearing
+of the chosen patch. Looking at it for 0.4 s allows one eased adjustment.
+It still watches for the wave, keeps its stance on braking and can switch
+lead feet without turning. No changes to body, camera, water or marks.
+
+Compared 9c2d5c9 → this build. Same seed 12 opening without input, then
+two minutes each with the scripted passes. Angles are unsigned degrees from
+parallel to the bottom edge, p10 / median / p90. Shell weights visible time,
+path weights leg distance in view excluding external drift and tumbles.
+Flat means within 10°. Bottom means time in the last 20 cm of beach.
+
+| Scene | Shell ° | Flat shell % | Path ° | Flat path % | Bottom % |
+|---|---|---|---|---|---|
+| Life | 0/0/0 → 2/19/21 | 100 → 30.7 | 4/29/42 → 7/27/55 | 16.3 → 15.3 | 13.3 → 20.7 |
+| 7 | 5/5/18 → 15/19/19 | 66.3 → 1.7 | 11/35/51 → 5/23/61 | 8.4 → 18.3 | 73.8 → 56.9 |
+| 12 | 0/0/28 → 7/17/19 | 73.7 → 10.9 | 5/25/41 → 7/42/57 | 18.8 → 15.2 | 39 → 37.1 |
+
+Seed 7 holds a similar oblique stance for much of its run. Both paths include
+steeper crossings, though seed 7 also covers more distance parallel to shore.
+
+| Seed | Reversals/min | Median pause s | Revisits / pauses | Cells | Directions |
+|---|---|---|---|---|---|
+| 7 | 3.5 → 2.5 | 1.5 → 4.88 | 5/10 → 0/8 | 31 → 37 | 18 → 16 |
+| 12 | 3.5 → 3.5 | 1.5 → 2.5 | 2/13 → 4/11 | 43 → 39 | 15 → 20 |
+
+| Seed | Side / diagonal / axial % | Longest axial cm | Legs / water m | Stops / resets | Turns / peak °/s |
+|---|---|---:|---|---|---|
+| 7 | 9.35 / 90.27 / 0.38 | 1.24 | 3.92 / 0.020 | 11 / 0 | 3 / 26.30 |
+| 12 | 7.97 / 91.02 / 1.02 | 2.54 | 5.00 / 0 | 15 / 0 | 6 / 31.29 |
+
+| Seed | Hang incl. chill / feed / dug / home % | Near % | Prior focus / median | Startles/min |
+|---|---|---:|---|---:|
+| 7 | 34.8 / 14.6 / 19.5 / 19.3 | 0.5 | 7/7 / 617 ms | 1.5 |
+| 12 | 49.8 / 24.8 / 0 / 15.5 | 0.4 | 10/10 / 525 ms | 2 |
+
+Seed 7 flash at 22.87 s and pointer at 74.23, 74.42 s. Seed 12 flashes at
+10.93, 14.13, 19.8 s and pointer at 74.23 s. One meal each.
+
+Repeat logs matched for each seed. New checks cover looking before turning, a new
+patch on the other side and holding the shell at a stop. All 216 travel goals
+reached. Peak drawn speed at 60/30/15 fps was 0.65/0.461/0.345 m/s. No exceptions
+in the passes or five flea scenes. Catch and escape both ended in eating. Beside
+sent it home. A live click led to eating. Move caused retreat, flick caused flight.
+Staged crest carried it 24.6 cm with 3.06° total yaw. Water hash matched ec02566.
+60 samples, 2819 marked cells, minimum mark/plain luma 2.2/1.8, oldest mark 28.2 s.
+
+Same 450-frame timing test, ec02566 → current in ms. Frame median 7.9 → 5.2,
+p95 10.4 → 7.0, mean mind 0.052 → 0.020, read-back 0.114 → 0.051. This run
+included time dug in, so the difference includes less painting. Dry allocation
+sampling estimated 18.6 → 14.0 bytes/frame, still above zero. Mind 623 → 636
+lines, tests 873 → 907.
+
+Six clips at 60 fps with the same cuts as correction 4. Hunt uses catch since
+beside now causes flight. The recorded life track matched the 30 s angle test.
+Compared matching frames of both life clips and sampled caught and hunt. The
+shell holds its slant while picking. Continuous full-speed playback unverified.

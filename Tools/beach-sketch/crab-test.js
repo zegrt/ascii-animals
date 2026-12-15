@@ -75,6 +75,22 @@ T.driveChecks = function () {
   if (search.spd >= speed) throw Error('Cautious approach did not slow');
   search.surf = 1; search.step();
   if (search.moving || search.state !== CrabMind.S.REST) throw Error('Kept approaching a risky patch');
+  // The same sand drive can pick a genuinely new target. A brief look or
+  // switching the leading feet should never pivot the shell.
+  const scout = make();
+  scout.t = 1; scout.x = 2; scout.y = scout.reach; scout.focus = CrabMind.E.SAND;
+  scout.set(CrabMind.S.FORAGE); scout.cmd.heading = body.h;
+  for (const side of [-1, 1]) {
+    scout.lastPatch = scout.x - side * 0.2;
+    const start = scout.cmd.heading;
+    scout.patch(); scout.plan(body);
+    if (scout.cmd.heading !== start) throw Error('Turned before looking at sand');
+    scout.fix = 0.5; scout.plan(body);
+    const aimed = scout.cmd.heading;
+    if ((aimed - start) * side <= 0) throw Error('Ignored a sustained look at a new patch');
+    scout.moving = false; scout.plan(body);
+    if (scout.cmd.heading !== aimed) throw Error('Lost the patch stance when braking');
+  }
   const hit = make(); body.push = 3; hit.update(body);
   if (hit.state !== CrabMind.S.TUMBLE || hit.caution !== 1) throw Error('Lost grip without a tumble');
   return { dry: dry.name, wet: wet.name, hungry: hungry.name, full: full.name, hit: hit.name, quiet: quiet.startles };
@@ -201,6 +217,20 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   // Integrate the body's own velocity after acceleration, sway in the path and the step surge.
   // Keep external push separate. Angles are from either sideways axis (0 to 90 degrees).
   const travel = { side: 0, diagonal: 0, axial: 0, longestAxial: 0, peakAxial: 0, drift: 0, tumble: 0 };
+  // Unsigned angle from the shore (0 parallel to 90 perpendicular). Weight the
+  // shell by visible time and the path by leg distance, excluding water push.
+  const shell = [], path = [];
+  function spread(samples) {
+    const total = samples.reduce((sum, v) => sum + v[1], 0);
+    samples.sort((a, b) => a[0] - b[0]);
+    function percentile(p) {
+      let left = p * total;
+      for (const [angle, weight] of samples) if ((left -= weight) <= 0) return +angle.toFixed(1);
+      return null;
+    }
+    const flat = samples.reduce((sum, [angle, w]) => angle <= 10 ? sum + w : sum, 0);
+    return { p10: percentile(0.1), median: percentile(0.5), p90: percentile(0.9), flat: total ? +(flat / total).toFixed(3) : null };
+  }
   let axial = 0, slipAngle = 0;
   const wash = { count: 0, maxTurn: 0, drift: 0, peakAtPlant: 0 };
   let wetStill = 0, wetStillFlow = 0, inWater = 0, inWaterPosts = 0;
@@ -213,6 +243,10 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
     if (!Number.isFinite(C.x + C.y + C.h + C.drawn + M.lookA)) throw Error('Invalid pose at frame ' + f);
     turns.peakDegPerSec = Math.max(turns.peakDegPerSec, degrees(C.h - h) * 60);
     const speed = Math.hypot(C.vx, C.vy) * surge, ds = speed / 60;
+    if (C.y <= M.edge0) {
+      shell.push([degrees(Math.asin(Math.cos(C.h))), 1]);
+      if (ds > 0 && !M.cmd.tumble) path.push([degrees(Math.atan2(Math.abs(C.vy), Math.abs(C.vx))), ds]);
+    }
     travel.drift += Math.hypot(C.pvx, C.pvy) / 60;
     const fore = Math.abs(C.vx * Math.cos(C.h) + C.vy * Math.sin(C.h)) * surge;
     if (M.cmd.tumble) {
@@ -271,7 +305,7 @@ T.run = async function ({ secs, enc, log, passes, every = 1, tick = null, encFro
   }
   if (enc) await fetch(`/enc?name=${enc}&end=1`, { method: 'POST' });
   const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(3); };
-  const out = { seed: L.SEED, fps, secs, states, rhythm: rhythm(track), turns, travel, wash, looks, causes, contacts,
+  const out = { seed: L.SEED, fps, secs, states, shell: spread(shell), path: spread(path), rhythm: rhythm(track), turns, travel, wash, looks, causes, contacts,
     nearPointer: +(near / F).toFixed(3), bottomStrip: +(bottom / F).toFixed(3), startles: M.startles - s0, scares: M.scares - c0,
     startlesPerMin: +((M.startles - s0) / secs * 60).toFixed(1), scaresPerMin: +((M.scares - c0) / secs * 60).toFixed(2),
     drawnSpeed: { p50: q(speeds, 0.5), p99: q(speeds, 0.99), max: q(speeds, 1) }, drawnSpeedPerFrame: { p99: q(drawnFps, 0.99), max: q(drawnFps, 1) },

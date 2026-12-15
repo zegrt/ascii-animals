@@ -66,7 +66,7 @@ class CrabMind {
     // felt is the last fear answered. peak accumulates during reaction time.
     this.fear = 0; this.curious = 0; this.fam = 0; this.bored = 0; this.felt = 0; this.react = 0; this.peak = 0; this.motion = 0; this.gap = 0.3;
     this.gx = hx; this.gy = hy; this.spd = 0; this.moving = false; this.run = false; this.facing = -1; this.lead = 0;
-    this.lastPatch = hx; this.search = -1;
+    this.lastPatch = hx; this.search = -1; this.patchA = UP;
     this.reach = edge - 0.35;                          // how far up the last run-ups came (m): below it the sand is wet
     this.refr = new Float64Array(7).fill(-99);         // when each event last set something off
     this.eyeT = new Float64Array(2); this.eyeL = new Float64Array(2); this.flickT = new Float64Array(2);
@@ -279,12 +279,14 @@ class CrabMind {
   attend(dt) {
     const st = this.state, cur = this.cur, feeding = st === S.FORAGE;
     const k = st === S.STALK || st === S.POUNCE || st === S.WATCH ? this.tgt : this.spot();
-    const o = k * PREY, edge = this.edge > 0 ? this.edge : this.reach;
+    const o = k * PREY;
     const food = Math.max(0, this.appetite - 0.24) + (feeding ? 0.24 : 0);
     let id = -1, a = UP, best = 0.08;
     if (food > best) {
       best = food; id = E.SAND;
-      a = Math.atan2(Math.min(-0.12, edge - this.y), feeding ? this.gx - this.x : (this.hx - this.x) * 0.3);
+      // A scouting glance follows the search side. On a committed approach
+      // the shell responds once to the patch, even if the crab changes its lead leg.
+      a = feeding ? this.patchA : Math.atan2(Math.min(-0.12, this.reach - this.y), this.searchSide(0.22) * 0.22);
     }
     const pointer = Math.max(this.fear, this.curious * (1 - 0.6 * this.hunger));
     if (cur.on && pointer > best) { best = pointer; id = E.PTR; a = Math.atan2(cur.y - this.y, cur.x - this.x); }
@@ -449,16 +451,24 @@ class CrabMind {
     this.rest();
   }
   // Work along fresh sand, away from the last search. A dry patch takes fewer picks.
+  searchSide(step) {
+    const side = Math.abs(this.x - this.lastPatch) > 0.1 ? Math.sign(this.x - this.lastPatch) : this.search;
+    const x = this.x + step * side;
+    return x < this.bounds[0] || x > this.bounds[1] ? -side : side;
+  }
   patch() {
-    const step = this.r(0.16, 0.29), b = this.bounds;
-    if (Math.abs(this.x - this.lastPatch) > 0.1) this.search = Math.sign(this.x - this.lastPatch);
-    if (this.x + step * this.search < b[0] || this.x + step * this.search > b[1]) this.search *= -1;
+    const step = this.r(0.16, 0.29);
+    this.search = this.searchSide(step);
     const dx = this.search * step, speed = WALK[0] + 0.14 * Math.max(0, this.appetite);
     const dry = smooth(10, 70, this.wetAge);
     this.picks = 8 - Math.round(5 * dry);
     const y = Math.min(this.y, this.reach + this.caution * 0.09) - dry * 0.06;
     if (Math.abs(y - this.y) > 0.15) this.strand(y, dx, speed, false);
     else this.goTo(this.x + dx, y, speed, false);
+    this.patchA = Math.atan2(Math.min(-0.12, this.gy - this.y), this.gx - this.x);
+    if (this.focus === E.SAND) {
+      this.lookA = this.patchA; this.fix = 0; this.facing = -1;
+    }
   }
   // Learn how far up the water comes: below it the sand is wet, where the food is.
   reachUp() { if (this.edge > 0) this.reach = clamp(0.7 * this.reach + 0.3 * (this.edge + 0.15), this.edge0 - 0.75, this.edge0 - 0.25); }
@@ -536,10 +546,13 @@ class CrabMind {
     c.vx = vx; c.vy = vy;
     // Only a new sustained interest turns the shell.
     if (this.t <= dt || c.tumble || c.braced) c.heading = body.h;
+    const sand = this.focus === E.SAND;
+    if (sand && st !== S.FORAGE) return;
     if (this.focus >= 0 && this.focus !== this.facing && this.fix >= 0.4 &&
         !c.freeze && !c.tumble && !c.dug && !this.away() && !c.braced) {
       this.facing = this.focus;
-      const delta = angleDiff(c.heading, this.lookA);
+      const target = sand ? UP + clamp(angleDiff(UP, this.lookA), -0.75, 0.75) : this.lookA;
+      const delta = angleDiff(c.heading, target);
       if (Math.abs(delta) > 0.55) c.heading = (c.heading + clamp(delta * 0.45, -0.48, 0.48)) % TAU;
     }
   }
