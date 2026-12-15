@@ -913,6 +913,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     speed 0.19–0.35 m/s. Disabled parity passed. Manager checked with Video Understanding and verified
     600 distinct frames despite two browser drops. The bank and tail arc show, lower wingtip remains faint.
     No merge.
+    Director on ddd1fce: "wierd". Held after two passes. Awaiting clarification on shape or motion
+    before any further work. No glow or behaviour added.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
