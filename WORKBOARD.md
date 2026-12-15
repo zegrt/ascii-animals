@@ -950,6 +950,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Understanding. Two patches visible at 5–6 s, lower patch drifts up and left and fades by 7 s.
     Natural shear also lights some water near the inflow. Water and swimming matched all 600 steps.
     No merge.
+    Director: "ok better lets see it with the crab". Keep 4a5d63a as the combined preview base.
+  - [beach2x](briefs/beach2x.md), building with Codex gpt-6.3-astra from 4a5d63a. Manta and crab
+    together in one live simulation. Preview only, no new behavior or merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
