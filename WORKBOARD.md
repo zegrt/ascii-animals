@@ -951,8 +951,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Natural shear also lights some water near the inflow. Water and swimming matched all 600 steps.
     No merge.
     Director: "ok better lets see it with the crab". Keep 4a5d63a as the combined preview base.
-  - [beach2x](briefs/beach2x.md), building with Codex gpt-6.3-astra from 4a5d63a. Manta and crab
+  - [beach2x](briefs/beach2x.md), built with Codex gpt-6.3-astra from 4a5d63a. Manta and crab
     together in one live simulation. Preview only, no new behavior or merge.
+    beach2x @ 2b00717, reports/beach2x.md, beach2x-together.mp4. Director review pending. Combined view
+    widened to 3.4 m so the surge leaves the crab in frame. Manager checked with Video Understanding.
+    Crab moves through the breaker at 4–5 s, wake visible at 5–6 s. Solo modes matched. Clip 600 distinct
+    frames at 60 fps with no playback drops. Live headless Chrome about 30 fps.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
