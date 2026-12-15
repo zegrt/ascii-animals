@@ -791,6 +791,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     6 and 7 turns in 2 minutes, peak 34 degrees a second. At the bottom 20 cm 28 to 47 % (was 49 to 61). Water hash
     unchanged; marks fade by 28 s; speed rule held. Concerns: frames only, not watched at full speed; allocation
     about 14 B a frame; mind 616 lines. Shown to the director.
+    The director: "it should be limited to moving side ways if that is a real thing crab can only do" (2026-12-15).
+    Manager: mainly sideways, diagonal too, forward/back only slow short shuffles; the director: "ok send it".
+    Correction 2 (`briefs/beach2s.md`), same builder and branch, from 93a4650.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

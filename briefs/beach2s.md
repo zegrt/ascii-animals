@@ -114,3 +114,16 @@ Addition (the director, 2026-12-15): "not just ghost crabs but a crab in general
 move: sideways or diagonally in any direction with the body staying put, not swinging the body to face where it
 goes. The body turns rarely, slowly, and only for attention. Draw from how crabs in general behave, not only ghost
 crab facts.
+
+## Stop 2, correction 2 (the director, 2026-12-15)
+The director: "it should be limited to moving side ways if that is a real thing crab can only do", then "ok send it" to
+the manager's answer: true crabs move mainly sideways (leg joints), diagonally too; forward and back only as slow,
+short shuffles. So:
+- All real travel, and every fast move, is sideways or diagonal-sideways (the sideways part dominant).
+- Straight forward or back only as short, slow shuffles of a few centimetres.
+- To reach somewhere straight ahead or behind, it angles its sideways path, or turns once (slowly, as correction 1)
+  and then goes sideways.
+On `beach2s-stop2` from 93a4650. Files: `crab-mind.js`, `crab-test.js`, the clips where travel shows (at least
+`crab2s-life`), `reports/beach2s.md` (append "Stop 2, correction 2"). Checks as correction 1, plus: over the two
+2-minute runs, the share of travel distance by direction relative to the body (sideways, diagonal, forward/back) and
+the longest forward/back move. End with `report in: beach2s, <status>, beach2s-stop2 @ <hash>`.
