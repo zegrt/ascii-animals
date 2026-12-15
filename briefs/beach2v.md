@@ -58,3 +58,13 @@ with Video Understanding and measure shoulder-to-tip timing in the rendered moti
 trajectory and disabled water, playback and frame continuity. Report any limits. No still sheets.
 No app or defaults access. No personal data or local paths in commits. Commit locally only, manager
 publishes to beach2v. End with report in: beach2v, status, commit and local clip location.
+
+## Wing motion correction · reduce the bow
+
+Director on f7cd7ce: "wings bend too much or look like they do". Same scope and checks as the restart.
+Use f7cd7ce as base. The extra midwing sweep is the likely cause. At u=0.5 the new sweep term has
+about 11.6 cm of excursion versus 1.4 cm at ddd1fce. Reduce the added excursion by roughly half,
+retaining the traveling delay, tip sweep and follow-through. Tune the visible contour through both folds.
+Leave trajectory, body, scale, timing, shading model, framing and sea unchanged. No glow.
+Use 6.3 Video Understanding on f7cd7ce and replacement. Compare contour excursion, verify parity
+and clip continuity, append report, commit locally only. Manager publishes to beach2v.

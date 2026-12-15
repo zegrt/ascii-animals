@@ -922,6 +922,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     reversals with Video Understanding. Tips follow the inner wing by about one second. Lower tip faint.
     Body and path matched over 600 steps. All 600 encoded frames distinct, two Chrome playback drops.
     Disabled water matched. No merge.
+    Director on f7cd7ce: "wings bend too much or look like they do". Building
+    [reduced bow](briefs/beach2v.md#wing-motion-correction--reduce-the-bow), Codex gpt-6.3-astra.
+    Reduce the extra midwing sweep, keep the tip timing and path.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
