@@ -759,6 +759,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     run); a fright costs familiarity, so it comes back less close; trust/beside, habit, bolt and the pointer's table
     rows gone. Concerns: frames only, not watched at full speed; the mind 626 -> 673 lines until stop 2. Shown to
     the director.
+    Design talk (2026-12-15): another session, for the director, asked the builder (no edits) about attention
+    before moving, recent experience changing risk, sand marks telling what happened; it found the crab sits at the
+    lower edge and its own life hard to see. Builder's answer (thread, no commit): nerve already changes risk but
+    doesn't show; marks already record walks, digs and feeds, add none; the eyes are noise and the 3 to 7 startles a
+    minute at nothing hurt readability; first try: the eyes and then the body turn to whatever pulls hardest, so
+    "looks, then goes" emerges; check by logging look-then-move in a 2-minute run. Proposed for stop 2; waiting on
+    the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
