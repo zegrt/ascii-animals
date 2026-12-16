@@ -57,6 +57,7 @@ const Q = new URLSearchParams(location.search);
 // The combined preview keeps the same units and aspect, with walking room below the pass.
 const TOGETHER = Q.get('camera') === '3.4' && Q.get('manta') === '1';
 const VISITS = TOGETHER && Q.get('visits') === '1';
+const REPEAT = VISITS && Q.get('repeat') === '1';
 // Matched visit tests. By default keep the seeded breakers. 'propel'
 // keeps those waves but disconnects the swimmer from ambient advection.
 const WATER = VISITS ? Q.get('water') : null;
@@ -1007,13 +1008,30 @@ if (MANTA) {
   const track = x => 83 + .00073*(x-223)**2;
   // Visit coordinates are metres from the view origin. Heading is relative
   // to travel along the shore, positive towards land in either direction.
-  function crossing() {
-    const random = rng(SEED ^ 0x6dad117), dir = random() < .5 ? -1 : 1;
+  let survey, patch, depths;
+  submerged.prepare = () => {
+    // A separate coarse survey of the swept envelope, including the two
+    // fully extended wings. Allow for low water even at the top of a surge.
+    // Read live depth and undisturbed velocity together. The companion
+    // solve sees the same bed, waves and legs, but never a fin impulse.
+    survey = compile(HEAD + `
+      uniform sampler2D Ambient;
+      uniform ivec2 uO, uStride;
+      out vec4 o;
+      void main() {
+        ivec2 p = uO + ivec2(gl_FragCoord.xy)*uStride;
+        vec4 a = texelFetch(Ambient,W(p),0);
+        o = vec4(st(p).r, a.gb, a.r);
+      }`), patch = target(SENSE_N,SENSE_N);
+    depths = new Float32Array(SENSE_N*SENSE_N*4);
+  };
+  function crossing(seed = SEED) {
+    const random = rng(seed ^ 0x6dad117), dir = random() < .5 ? -1 : 1;
     // Keep the extended fin inside the simulated sea, even above the view.
     const deep = .49 - VIEW.y;
     const shallow = Y_SHORE - VIEW.y - .45 - .39;
     // Skip if even the nearest safe centre leaves at most 15 cm of fin in view.
-    if (shallow <= deep || shallow + .45 <= .15) return { done:true };
+    if (shallow <= deep || shallow + .45 <= .15) return { done:true, unsupported:true };
     // Retain the full-view arc where it fits. Otherwise hug the shallow
     // limit with just 6 cm for the seeded bend and let the far fin crop.
     const lane = Math.max(deep, Math.min(.49, shallow-.06));
@@ -1026,20 +1044,6 @@ if (MANTA) {
     function extend(t) {
       while (strokes.at(-1)<t+5) strokes.push(strokes.at(-1)+3.72+.56*random());
     }
-    // A separate coarse survey of the swept envelope, including the two
-    // fully extended wings. Allow for low water even at the top of a surge.
-    // Read live depth and undisturbed velocity together. The companion
-    // solve sees the same bed, waves and legs, but never a fin impulse.
-    const survey = compile(HEAD + `
-      uniform sampler2D Ambient;
-      uniform ivec2 uO, uStride;
-      out vec4 o;
-      void main() {
-        ivec2 p = uO + ivec2(gl_FragCoord.xy)*uStride;
-        vec4 a = texelFetch(Ambient,W(p),0);
-        o = vec4(st(p).r, a.gb, a.r);
-      }`), patch = target(SENSE_N,SENSE_N);
-    const depths = new Float32Array(SENSE_N*SENSE_N*4);
     let flowX = 0, flowY = 0, liveDepth;
     function clearance(x,y,heading) {
       const i0 = Math.floor((VIEW.x+x-dir*.29)/DX);
@@ -1077,15 +1081,16 @@ if (MANTA) {
     let depth = clearance(worldX(),y,heading);
     if (Math.min(depth,liveDepth) < .014) return { done:true };
     const history = [];
+    let dodge = 0, effort = 0;
     function snapshot(t) {
-      const yaw = dir===1 ? heading : PI-heading;
+      const yaw = dir===1 ? heading-dodge : PI-heading+dodge;
       const x = worldX(), root = {x:x-.21*cos(yaw),y:y-.21*sin(yaw)};
       // Keep a distance coordinate on the root path, independent of speed.
       const last = history.at(-1);
       root.d = last ? last.d+Math.hypot(root.x-last.x,root.y-last.y) : 0;
       history.push(root);
       while (history[1]?.d < root.d-.45) history.shift();
-      return {t,x:x/unit,y:y/unit,yaw,bank};
+      return {t,x:x/unit,y:y/unit,yaw,bank,effort};
     }
     const yaw = dir===1 ? heading : PI-heading;
     history.push({x:worldX()-.66*cos(yaw),y:y-.66*sin(yaw),d:-.45});
@@ -1099,6 +1104,30 @@ if (MANTA) {
     const progress = u => u-sin(2*PI*u)/(2*PI);
     let tick = 0, cycle = 0, arc = 0, turned = 0;
     let avoidance = 0, escapeRate = 0;
+    // Project each sample into the moving disc's frame. Sweep between
+    // samples against the disc and the longer, narrower wing envelope.
+    let last = null, startled = -Infinity, room = 0, armed = true;
+    const recover = 2.6;
+    swim.pointer = (px,py,on,stamp) => {
+      const a = last;
+      if (!on) { last = null; return; }
+      const dx = px-VIEW.x-worldX(), dy = py-VIEW.y-y;
+      const c = cos(swim.now.yaw), b = sin(swim.now.yaw);
+      last = {px,py,stamp,h:dx*c+dy*b,r:dy*c-dx*b};
+      if (!a || !armed || py>=Y_SHORE || a.py>=Y_SHORE) return;
+      const dt = (stamp-a.stamp)/1000;
+      if (dt<=0 || dt>.12 || Math.hypot(px-a.px,py-a.py)<1.2*dt) return;
+      function near(length,width) {
+        const x = a.h/length, y = a.r/width;
+        const vx = last.h/length-x, vy = last.r/width-y;
+        const u = Math.max(0,Math.min(1,-(x*vx+y*vy)/(vx*vx+vy*vy || 1)));
+        return (x+u*vx)**2+(y+u*vy)**2 <= 1;
+      }
+      if (!near(.31,.25) && !near(.19,.51)) return;
+      armed = false;
+      startled = swim.now.t;
+      room = Math.max(0,Math.min(1,(y-deep-.06)/.12));
+    };
     swim.step = () => {
       const t = ++tick*DT_FRAME;
       extend(t);
@@ -1114,8 +1143,20 @@ if (MANTA) {
       const x = Math.max(0,(age-rise)/coast);
       const up = sin(PI*x)**2;
       const pulse = age<rise ? .5*(1-cos(PI*age/rise)) : (1-x)**4*(1+4*x)+recovery*up;
-      const ds = (floor+gain*pulse)*DT_FRAME;
+      // A roll leads the stronger beat. Keep the stroke clock running,
+      // then release the extra yaw before allowing another encounter.
+      const elapsed = t-startled;
+      if (!armed && elapsed>=recover && (!last ||
+          Math.hypot(last.px-VIEW.x-worldX(),last.py-VIEW.y-y)>.65)) armed = true;
+      const bell = (delay,duration) => elapsed>delay && elapsed<delay+duration
+        ? sin(PI*(elapsed-delay)/duration)**2 : 0;
+      const space = room*Math.max(0,Math.min(1,(y-deep-.035)/.08));
+      const lean = space*bell(0,1.45);
+      dodge = .32*space*bell(.18,1.85);
+      effort = bell(.08,1.95);
+      const ds = (floor+gain*pulse+(.085+.095*room)*effort)*DT_FRAME;
       swim.push = age<rise ? .4*sin(PI*age/rise) : .4*recovery*up;
+      swim.push += .45*effort;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
       if (age < DT_FRAME) {
         const target = route(s+travel+dir*flowX*period);
@@ -1132,11 +1173,11 @@ if (MANTA) {
       avoidance += (emergency-avoidance)*DT_FRAME*8;
       escapeRate += (avoidance-escapeRate)*DT_FRAME*6;
       const weight = Math.tanh(avoidance*8);
-      bank = dir*(roll-(.14+roll)*weight);
+      bank = dir*(roll-(.14+roll)*weight-.22*lean);
       heading += (next-turned)*(arc>0 ? 1-weight : 1)-escapeRate*DT_FRAME;
       turned = next;
-      s += ds*cos(heading) + dir*flowX*DT_FRAME;
-      y += ds*sin(heading) + flowY*DT_FRAME;
+      s += ds*cos(heading-dodge) + dir*flowX*DT_FRAME;
+      y += ds*sin(heading-dodge) + flowY*DT_FRAME;
       swim.prev = swim.now;
       swim.now = snapshot(t);
       swim.done = s > CAMERA+.66;
@@ -1179,7 +1220,19 @@ if (MANTA) {
     gl.uniform4fv(u.uEdge,edge); gl.uniform4fv(u.uMotion,motion);
     gl.uniform2fv(u.uAxis,axis); gl.uniform2fv(u.uCenter,center);
   };
-  submerged.draw = t => pose(t,null,visit?.now);
+  let clear = true;
+  submerged.draw = t => {
+    if (REPEAT && !visit) {
+      if (!clear) {
+        body.fill(0); ink.fill(0);
+        submerged.dirty[1] = ROWS-1;
+        clear = true;
+      }
+      return;
+    }
+    pose(t,null,visit?.now);
+    clear = false;
+  };
   function pose(t,samples,state) {
     if (!samples) {
       body.fill(0); ink.fill(0);
@@ -1204,7 +1257,7 @@ if (MANTA) {
       let span = 0, lift = 0, prev;
       for (let r=0; r<=75; r++) {
         const u = Math.max(0,(r-17)/58), phase = beat-u*(.56+.56*u);
-        const a = angle(phase), slope = (.32+.91*u)*a;
+        const a = angle(phase), slope = (.32+.91*u)*a*(1+.16*(state?.effort ?? 0));
         if (r) {
           span += r<=17 ? 1 : cos(slope);
           lift += r<=17 ? 0 : sin(slope);
@@ -1492,6 +1545,33 @@ function fingerUniforms(u) {
   gl.uniform2f(u.uFingerV, finger.vx, finger.vy);
 }
 let control = null, ready = false;
+function copyWater() {
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,control.fb);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,SA.fb);
+  gl.blitFramebuffer(0,0,NX,NY,0,0,NX,NY,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+}
+// The viewport is fixed at page load. A new layout creates a new clock.
+const waits = rng(SEED ^ 0x335aff);
+let arrival = Infinity, ordinal = 0;
+function waitForVisitor() {
+  visit = null;
+  arrival = simT + 120 + 240*waits();
+}
+function callManta() {
+  if (visit || !Number.isFinite(arrival)) return false;
+  arrival = simT;
+  return true;
+}
+function arrive() {
+  if (control) copyWater();
+  const candidate = submerged.start(SEED + Math.imul(ordinal,0x9e3779b9));
+  if (candidate.done) {
+    arrival = candidate.unsupported ? Infinity : simT + 15;
+    return;
+  }
+  visit = candidate;
+  ordinal++;
+}
 function advanceWater(state,force) {
   run(P.curl, CURL, { S: state.t, B: BED.t });
   run(P.vc, VCT, { S: state.t, B: BED.t, C: CURL.t }, u => {
@@ -1518,10 +1598,12 @@ function stepFrame() {
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
   run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
-  if (control && (FLOW || !visit.done)) advanceWater(control,false);
+  if (REPEAT && !visit && simT >= arrival) arrive();
+  if (control && (FLOW || (visit && !visit.done))) advanceWater(control,false);
   if (visit && !visit.done) visit.step();
-  advanceWater(SA,FORCE && ready && (visit ? !visit.done : simT-clipT0 < PASS_END));
+  advanceWater(SA,FORCE && ready && (visit ? !visit.done : !REPEAT && simT-clipT0 < PASS_END));
   simT += DT_FRAME; frameN++;
+  if (REPEAT && visit?.done) waitForVisitor();
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
   if (ONS.on) {                          // debug: where the waves break (the same breaks the dye pass is about to see)
@@ -1741,15 +1823,20 @@ async function start() {
   for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
   clipT0 = simT;
   ready = true;
-  if (submerged.start) visit = submerged.start();
-  if (FLOW || (visit && !visit.done && WATER!=='propel')) {
+  if (VISITS) submerged.prepare();
+  if (REPEAT) waitForVisitor();
+  else if (submerged.start) visit = submerged.start();
+  if (FLOW || ((REPEAT || (visit && !visit.done)) && WATER!=='propel')) {
     control = target(NX,NY);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,SA.fb);
-    gl.blitFramebuffer(0,0,NX,NY,0,0,NX,NY,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+    copyWater();
   }
   render();
   if (Q.get('freeze') === '1') paused = true;
   if (Q.get('debug') === '1') window.__swash = {
+    ...(REPEAT ? {callManta} : {}),
+    ...(REPEAT && Q.get('startle')!=='0' ? {
+      mantaPointer: (...sample) => visit?.pointer(...sample)
+    } : {}),
     measure, jumpCauses, _cells: readCellTex, stateAll, onsetStart, onsetRead, ons: ONS, Y_SHORE, bench, capture, probe, fieldRow, dyeRow, render, stepFrame, K, finger, fingerFeed, scriptAt,
     hook: HOOK, GLYPHS, DX, CELL_W, CELL_H, VIEW, PT_PER_M, SCR, canvas, get clipT() { return simT - clipT0; },
     get t() { return simT; }, get paused() { return paused; }, set paused(v) { paused = v; }, perf, waves, CAMERA, COLS, ROWS, NX, NY,

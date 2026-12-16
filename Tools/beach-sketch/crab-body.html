@@ -1122,20 +1122,24 @@ const SENSE_EVERY = FPS === 60 ? 4 : FPS === 30 ? 6 : 12;
 let crab = null, mind = null, lastSense = -1, senseQ = null;
 // The pointer, in metres: the live one (the page's pointer moves over the frame), or a scripted one from the test file.
 const PTR = { on: false, x: 0, y: 0, px: 0, py: 0, moved: false, scripted: false };
-function pointerAt(x, y, on) { PTR.on = on; if (on) { PTR.x = x; PTR.y = y; PTR.moved = true; S.fingerFeed(x, y); } }
+function pointerAt(x, y, on, stamp = performance.now()) {
+  PTR.on = on;
+  if (on) { PTR.x = x; PTR.y = y; PTR.moved = true; S.fingerFeed(x, y); }
+  S?.mantaPointer?.(x, y, on, stamp);
+}
 addEventListener('pointermove', e => {
   if (!S || PTR.scripted) return;
   const r = S.canvas.getBoundingClientRect();
-  pointerAt(VX + (e.clientX - r.left) / r.width * S.SCR.w / PT, VY + (e.clientY - r.top) / r.height * S.SCR.h / PT, true);
+  pointerAt(VX + (e.clientX - r.left) / r.width * S.SCR.w / PT, VY + (e.clientY - r.top) / r.height * S.SCR.h / PT, true, e.timeStamp);
 });
-addEventListener('pointerleave', () => { if (!PTR.scripted) PTR.on = false; });
+addEventListener('pointerleave', () => { if (!PTR.scripted) pointerAt(0, 0, false); });
 // A click drops a sand flea where the pointer is (beach2q).
 addEventListener('pointerdown', e => {
   if (!S || PTR.scripted || e.target.closest('#ui')) return;
   const r = S.canvas.getBoundingClientRect();
   dropFlea(VX + (e.clientX - r.left) / r.width * S.SCR.w / PT, VY + (e.clientY - r.top) / r.height * S.SCR.h / PT);
 });
-document.addEventListener('mouseleave', () => { if (!PTR.scripted) PTR.on = false; });
+document.addEventListener('mouseleave', () => { if (!PTR.scripted) pointerAt(0, 0, false); });
 function think(t, dt) {
   // The pointer's speed, smoothed over a few frames.
   const cur = mind.cur;
@@ -1238,6 +1242,8 @@ if (together) {
   pass.set('manta', '1');
   if (Q.get('visits') === '1') {
     pass.set('visits', '1');
+    if (Q.get('repeat') === '1') pass.set('repeat', '1');
+    if (Q.get('startle') === '0') pass.set('startle', '0');
     if (Q.has('water')) pass.set('water', Q.get('water'));
   }
   pass.set('freeze', '1');  // Release the common clock once both layers are ready.
@@ -1260,6 +1266,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
   MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
+  if (S.callManta) L.callManta = S.callManta;
   S.hook.tint = [1.08, 1.02, 0.9];
   S.hook.tint2 = CLAW_TINT;
   EDGE = 0.5 * (CW / 3 + CHh / 4) / PT;               // one sample's spacing
