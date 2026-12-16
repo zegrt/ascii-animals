@@ -1016,6 +1016,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     steered to, the body rigid but for the wings), and the last two rounds tuned a speed curve by plot. Proposed:
     a real top-down swimming video beside ours first, then swimming from intent (it decides when and how hard to
     beat, one wing harder to turn), the sharks' way. Plan in words to the director; no build.
+    After the S1 comparison the director said "yeah its turning is wierd, linear and not eased", then
+    "ok go". Building [bank into the turn](briefs/beach2z.md#restart--bank-into-the-turn) with Codex
+    gpt-6.3-astra on beach2z-turn from e5411cd. Wing and bank lead, then eased rotation and tail follow.
+    Preserve forward propulsion. No other behaviour changes or merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

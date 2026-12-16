@@ -68,3 +68,25 @@ start, then falls almost linearly; a sawtooth.
 - Part B (drift) unchanged.
 Show: `clips/beach2z-propel.mp4` replaced, 474b5f6 beside the new version, and `beach2z-speed.png` with both lines.
 Checks: step 1's for 1169 (both seeds), replay, old modes, 60 fps live. Branch `beach2z` from 474b5f6. Report in and stop.
+
+## Restart · bank into the turn
+
+Director, 16 Dec 2026, after the real and ASCII comparison: "yeah its turning is wierd, linear and not eased",
+then "ok go" to a turn-only revision. Base e5411cd. Manager publishes on beach2z-turn.
+The old correction starts at maximum yaw rate. In 0.2 s it covers about 61% of the initial heading error
+in an ordinary turn, and bank follows yaw. Preserve the smoother forward stroke, cadence, appearance,
+wake tuning, current response, camera, 16:9 support and crab. No shadow or other behaviour changes.
+
+Open the comparison and e5411cd with 6.3 Video Understanding. Give a turn a visible lead from one wing
+and a gentle bank. Let the body turn progressively under that bank, build angular speed, then ease out
+and level smoothly. Keep the head steady, the tail following the actual arc. Avoid snapping to a bearing,
+a repeated stop-start pivot, exaggerated wing bend or random wobble. Preserve shallow-water avoidance.
+Judge the animation in context. Correct a visible hitch before delivery.
+
+Files only Tools/beach-sketch/ and reports/beach2z.md (append). Preserve earlier clips. Deliver a matched
+true-brightness 60 fps comparison at normal speed, e5411cd left and revised right, same seed and water,
+with a clear turn, plus a full new crossing in the other direction. Under 50 MB each. Give exact URLs
+and time of clearest turn. Use Video Understanding on both. Verify bank leads, yaw accelerates and eases
+in both directions, travel speed through water stays unchanged, tail continuity, wet clearance and clean
+exits at 1169 and 1012, replay, solo modes, live timing and encoded continuity. Report any limits.
+No app or defaults access, local paths or private data in commits. Commit locally only. Stop for review.
