@@ -1001,10 +1001,15 @@ if (MANTA) {
   // to travel along the shore, positive towards land in either direction.
   function crossing() {
     const random = rng(SEED ^ 0x6dad117), dir = random() < .5 ? -1 : 1;
-    const deep = Math.max(0, -VIEW.y) + .49;
+    // Keep the extended fin inside the simulated sea, even above the view.
+    const deep = .49 - VIEW.y;
     const shallow = Y_SHORE - VIEW.y - .45 - .39;
-    if (shallow <= deep || SCR.h/PT_PER_M < deep+.49) return { done:true };
-    const mid = (deep+shallow)/2, swing = Math.min(.11,(shallow-deep)*.45);
+    // Skip if even the nearest safe centre leaves at most 15 cm of fin in view.
+    if (shallow <= deep || shallow + .45 <= .15) return { done:true };
+    // Retain the full-view arc where it fits. Otherwise hug the shallow
+    // limit with just 6 cm for the seeded bend and let the far fin crop.
+    const lane = Math.max(deep, Math.min(.49, shallow-.06));
+    const mid = (lane+shallow)/2, swing = Math.min(.11,(shallow-lane)*.45);
     const phase = random()*2*PI, frequency = 1.35+.35*random();
     const route = s => mid+swing*sin(phase+frequency*s);
     const slope = s => swing*frequency*cos(phase+frequency*s);
@@ -1066,7 +1071,7 @@ if (MANTA) {
       }
       ds *= unit;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
-      const avoid = Math.min(.14,2.4*(route(s)-deep),Math.max(0,(.029-depth)*9));
+      const avoid = Math.min(.14,2.4*(route(s)-lane),Math.max(0,(.029-depth)*9));
       const goal = slope(s)+2.4*(route(s)-y)-avoid;
       const turn = (Math.atan(goal)-heading)*2.6;
       heading += turn*DT_FRAME;
