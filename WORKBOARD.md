@@ -995,6 +995,13 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     (`briefs/beach2z.md`): A, speed from the strokes (quick surge on the downstroke, coast under drag; today a constant
     base plus a symmetric bump), then B, the water changes the visit. Building (Codex gpt-6.3-astra, own checkout),
     branch `beach2z` from 8b99b16.
+    Built: beach2z @ 474b5f6 (done, `reports/beach2z.md` Step 2, clips `beach2z-propel.mp4` beside 8b99b16,
+    `-speed.png`, `-still`, `-against`, `-with`, `-breaker`): A, a 0.40 s surge on the downstroke (peaks 1.79 to
+    1.90 x the glide minimum) then a drag coast to 0.18 m/s; same mean speed and cadence; each push sheds wake aft;
+    glides hold their bearing. B, drift from a filtered strip 0.32 to 0.87 m ahead (capped 0.06 m/s alongshore):
+    mean speed 0.205 against, 0.248 still, 0.292 with; the breaker nudges it. Six default crossings clean, replay and
+    old modes match; 60 fps live on M5 Pro. Concern (manager): B runs a second water solve during a visit (the app's
+    budget, slower GPUs untested). Manager's look (plot): a clear push and coast, the coast nearly linear. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
