@@ -1011,6 +1011,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     both seeds clean at 1169, replay and old modes match, 60 fps live. Manager's look (plot): smooth swells, no
     corners. Noticed: a small kink in the fin velocity just after each downstroke starts (wing motion, pre-existing,
     not in scope). Shown to the director.
+    The director: "take a step back", then "shits robotic" (2026-12-16). Held; nothing dispatched. Manager's step
+    back: the manta is clockwork (strokes on a fixed seeded cadence and all the same, the route a sine curve
+    steered to, the body rigid but for the wings), and the last two rounds tuned a speed curve by plot. Proposed:
+    a real top-down swimming video beside ours first, then swimming from intent (it decides when and how hard to
+    beat, one wing harder to turn), the sharks' way. Plan in words to the director; no build.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
