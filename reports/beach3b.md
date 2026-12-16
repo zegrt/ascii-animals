@@ -45,3 +45,13 @@ In 612 cells at x=3.3–3.7 m from the top to y=1.35 m, frames 60–109 before f
 Water state hashes every 30 frames matched, as did raw cell water, foam, glow and sparkle hashes over all 600 frames. The existing shared light limiter eases channels together, so displayed foam can differ slightly during overlap (local maximum 0.0198 vs 0.0201 at 2.25 s). Tide-off canvas and water matched at all six checkpoints through step 600.
 
 Chrome 159 headless, M5 Pro Metal, same live protocol. Both sizes sustained 60 fps, median 16.7 ms. Idle/active p95 was 17.7/17.6 ms at 1169 high and 16.8/16.8 ms at 1012 low. Done locally pending director review. No push. Unchanged archive files remain untracked.
+
+## Correction 3 · thinner swell with depth
+
+Board a7c3829, source 48a2e72, work 4387c1c. Transplant swash-test.html, this report and [matched high water](../Tools/beach-sketch/clips/beach3b-high-c3.mp4). Same high start, seed 7, immediate call and normal speed. Old left, revised right, original brightness, 3600×1170, 10 s at 60 fps, 25.05 MB. FFmpeg decoded 600 consecutive frames without adjacent repeats.
+
+Before editing I replayed 48a2e72 in Chrome and inspected high-c2 with 6.3 Video Understanding. The broad dotted face at 1.5–2 s had a nearly level bright middle. Only the incoming reflection now tapers with local surface elevation and shoreward drop. Video Understanding on high-c3 showed a slightly slimmer arc on the right moving into the same break at 2.5–3 s. The difference is subtle.
+
+In the correction 2 region, frames 75–109, I averaged glyph weight across x for each row and measured the span from first to last row above 0.031. Mean width fell from 35.2 to 32.1 cm. Mean weights by fifth shoreward went from 0.077/0.160/0.212/0.213/0.124 to 0.076/0.154/0.195/0.181/0.100. Across frames 60–109 peak light went from 0.315 to 0.313, mean weight from 0.0378 to 0.0315 and coverage from 21.9% to 19.8%. Both held five visible cells from frame 19 without gaps until foam at 110, a 1.52 s lead.
+
+Water hashes every 30 frames, raw water mask, foam, glow and sparkle hashes across all 600 frames and all six tide-off checks matched. The shared limiter still affects displayed foam slightly (0.0201 vs 0.0203 at 2.25 s). Same Chrome 159 M5 Pro Metal live test at both sizes gave 60 fps, median 16.7 ms, idle/active p95 16.8/17.3 ms. Other GPUs untested. Done locally pending director review. No push. Unchanged archive files remain untracked.
