@@ -1081,9 +1081,9 @@ if (MANTA) {
     let depth = clearance(worldX(),y,heading);
     if (Math.min(depth,liveDepth) < .014) return { done:true };
     const history = [];
-    let dodge = 0, effort = 0;
+    let effort = 0;
     function snapshot(t) {
-      const yaw = dir===1 ? heading-dodge : PI-heading+dodge;
+      const yaw = dir===1 ? heading : PI-heading;
       const x = worldX(), root = {x:x-.21*cos(yaw),y:y-.21*sin(yaw)};
       // Keep a distance coordinate on the root path, independent of speed.
       const last = history.at(-1);
@@ -1104,29 +1104,41 @@ if (MANTA) {
     const progress = u => u-sin(2*PI*u)/(2*PI);
     let tick = 0, cycle = 0, arc = 0, turned = 0;
     let avoidance = 0, escapeRate = 0;
-    // Project each sample into the moving disc's frame. Sweep between
-    // samples against the disc and the longer, narrower wing envelope.
-    let last = null, startled = -Infinity, room = 0, armed = true;
-    const recover = 2.6;
+    // All steering is in travel coordinates (+y towards shore). Measure
+    // pointer closure relative to the moving ray, including the swept
+    // segment so sparse events cannot jump over a wing undetected.
+    const clamp = v => Math.max(0,Math.min(1,v));
+    let last = null, threat = 0, side = 0, caution = 0, intent = 0;
+    let reserve = 1, lean = 0, yawRate = 0, bend = 0;
     swim.pointer = (px,py,on,stamp) => {
       const a = last;
       if (!on) { last = null; return; }
-      const dx = px-VIEW.x-worldX(), dy = py-VIEW.y-y;
-      const c = cos(swim.now.yaw), b = sin(swim.now.yaw);
-      last = {px,py,stamp,h:dx*c+dy*b,r:dy*c-dx*b};
-      if (!a || !armed || py>=Y_SHORE || a.py>=Y_SHORE) return;
+      last = {px,py,stamp,x:dir*(px-VIEW.x-worldX()),y:py-VIEW.y-y};
+      if (!a || py>=Y_SHORE || a.py>=Y_SHORE) return;
       const dt = (stamp-a.stamp)/1000;
       if (dt<=0 || dt>.12 || Math.hypot(px-a.px,py-a.py)<1.2*dt) return;
-      function near(length,width) {
-        const x = a.h/length, y = a.r/width;
-        const vx = last.h/length-x, vy = last.r/width-y;
-        const u = Math.max(0,Math.min(1,-(x*vx+y*vy)/(vx*vx+vy*vy || 1)));
-        return (x+u*vx)**2+(y+u*vy)**2 <= 1;
+      const vx = (last.x-a.x)/dt, vy = (last.y-a.y)/dt;
+      const range = Math.hypot(a.x,a.y);
+      const closing = -(a.x*vx+a.y*vy)/(range || 1);
+      if (closing<=0) return;
+      const c = cos(heading), b = sin(heading);
+      function approach(length,width) {
+        const h = (a.x*c+a.y*b)/length, r = (a.y*c-a.x*b)/width;
+        const u = (vx*c+vy*b)/length, v = (vy*c-vx*b)/width;
+        const eta = -(h*u+r*v)/(u*u+v*v || 1);
+        if (eta<=0) return 0;
+        const miss = Math.hypot(h+eta*u,r+eta*v);
+        return clamp((1.2-miss)/.95)*clamp(1-(eta-dt)/.32);
       }
-      if (!near(.31,.25) && !near(.19,.51)) return;
-      armed = false;
-      startled = swim.now.t;
-      room = Math.max(0,Math.min(1,(y-deep-.06)/.12));
+      const risk = Math.max(approach(.32,.25),approach(.19,.50))
+        *clamp((closing-.65)/1.6)*clamp((.94-range+closing*dt)/.42);
+      if (risk<=threat) return;
+      threat = risk;
+      // Prefer the open side of the incoming line. For a head-on
+      // approach break towards the wider corridor.
+      const cross = a.y+vy*closing*range/(vx*vx+vy*vy);
+      const bias = Math.tanh((shallow+deep-2*y)/.08);
+      side = Math.tanh(-cross*12+vy/Math.hypot(vx,vy)*1.8+bias*.95);
     };
     swim.step = () => {
       const t = ++tick*DT_FRAME;
@@ -1143,25 +1155,24 @@ if (MANTA) {
       const x = Math.max(0,(age-rise)/coast);
       const up = sin(PI*x)**2;
       const pulse = age<rise ? .5*(1-cos(PI*age/rise)) : (1-x)**4*(1+4*x)+recovery*up;
-      // A roll leads the stronger beat. Keep the stroke clock running,
-      // then release the extra yaw before allowing another encounter.
-      const elapsed = t-startled;
-      if (!armed && elapsed>=recover && (!last ||
-          Math.hypot(last.px-VIEW.x-worldX(),last.py-VIEW.y-y)>.65)) armed = true;
-      const bell = (delay,duration) => elapsed>delay && elapsed<delay+duration
-        ? sin(PI*(elapsed-delay)/duration)**2 : 0;
-      const space = room*Math.max(0,Math.min(1,(y-deep-.035)/.08));
-      const lean = space*bell(0,1.45);
-      dodge = .32*space*bell(.18,1.85);
-      effort = bell(.08,1.95);
-      const ds = (floor+gain*pulse+(.085+.095*room)*effort)*DT_FRAME;
-      swim.push = age<rise ? .4*sin(PI*age/rise) : .4*recovery*up;
-      swim.push += .45*effort;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
+      const separation = last ? Math.hypot(last.px-VIEW.x-worldX(),last.py-VIEW.y-y) : Infinity;
+      // One continuous encounter spends a shared reserve. Separation
+      // releases the turn and restores sensitivity, even after pointerleave.
+      const clear = clamp((separation-.48)/.36);
+      const alarm = threat*reserve;
+      if (alarm>caution) intent = side;
+      caution = Math.max(alarm,caution*exp(-DT_FRAME*(.85+1.15*clear)));
+      reserve = clamp(reserve+DT_FRAME*(clear*(1-reserve)*1.6-2.8*caution));
+      threat = 0;
+      effort += (caution-effort)*DT_FRAME*(caution>effort ? 9 : 2.8);
+      // Amplify the existing stroke and its coast together.
+      const ds = (floor+gain*pulse*(1+.85*effort))*DT_FRAME;
+      swim.push = (age<rise ? .4*sin(PI*age/rise) : .4*recovery*up)*(1+.85*effort);
       if (age < DT_FRAME) {
         const target = route(s+travel+dir*flowX*period);
         const avoid = Math.min(.12,Math.max(0,(.024-depth)*8));
-        arc = Math.atan2(target-y-flowY*period*.55,travel)-avoid-heading;
+        arc = Math.atan2(target-y-flowY*period*.55,travel)-avoid-(heading-bend);
         turned = 0;
       }
       const roll = .14*Math.tanh(arc/.14)*sin(PI*Math.min(1,age/rollTime))**2;
@@ -1173,11 +1184,26 @@ if (MANTA) {
       avoidance += (emergency-avoidance)*DT_FRAME*8;
       escapeRate += (avoidance-escapeRate)*DT_FRAME*6;
       const weight = Math.tanh(avoidance*8);
-      bank = dir*(roll-(.14+roll)*weight-.22*lean);
+      // Predict room through the next glide. Bank first, then integrate
+      // the extra yaw into the same heading used by propulsion and tail.
+      // Unwind only that bend. The next stroke plots its arc from here.
+      const ahead = y+.32*sin(heading-bend)+.65*flowY;
+      const offshore = clamp((ahead-deep-.03)/.13);
+      const shoreward = clamp((shallow-ahead-.03)/.13)
+        *clamp((Math.min(depth,liveDepth)-.016)/.012);
+      const goal = .88*intent*caution*(intent>0 ? shoreward : offshore);
+      const error = goal-bend;
+      lean += (.25*Math.tanh(error*2.8)-lean)*DT_FRAME*8;
+      const steer = lean*(lean>0 ? 1-weight : 1);
+      bank = dir*(roll-(.14+roll)*weight+steer);
+      yawRate += (steer*3.6-yawRate)*DT_FRAME*9;
+      const change = yawRate*DT_FRAME;
+      bend += change;
+      heading += change;
       heading += (next-turned)*(arc>0 ? 1-weight : 1)-escapeRate*DT_FRAME;
       turned = next;
-      s += ds*cos(heading-dodge) + dir*flowX*DT_FRAME;
-      y += ds*sin(heading-dodge) + flowY*DT_FRAME;
+      s += ds*cos(heading) + dir*flowX*DT_FRAME;
+      y += ds*sin(heading) + flowY*DT_FRAME;
       swim.prev = swim.now;
       swim.now = snapshot(t);
       swim.done = s > CAMERA+.66;
