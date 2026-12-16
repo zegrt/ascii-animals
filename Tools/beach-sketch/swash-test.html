@@ -708,6 +708,10 @@ void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   vec2 lo = (uView + vec2(c) * uCell) / DX, hi = lo + uCell / DX;
   ivec2 i0 = ivec2(floor(lo)), i1 = ivec2(ceil(hi)) - 1;
+  ${TIDE ? `
+  // Neighbouring glints share a slowly changing exposure along the crest.
+  float exposure = vnoise(vec2(lo.x * DX * 34.0 / DOMAIN_W, uT * 1.3), 34);
+  float glint = mix(0.64, 1.0, smoothstep(0.18, 0.70, exposure)) * (0.92 + 0.12 * hash(c, 17));` : ''}
   vec4 a0 = vec4(0), a1 = vec4(0); float wsum = 0.0;
   for (int y = 0; y < 12; y++) {
     int ty = i0.y + y; if (ty > i1.y) break;
@@ -734,19 +738,22 @@ void main() {
       a0 += w * vec4(wp, d.r * mask, d.g * (0.45 + 0.55 * mask), sp);
       float rg = ty < NY ? ridge(t, s.r, b) : 0.0;
       ${TIDE ? `
-      // A broad swell has too little curvature for the wake light. Catch
-      // reflections on its advancing face, before it folds into a bore.
-      if (s.b > 0.0 && s.r > 0.01 && ty + 20 < NY) {
-        ivec2 ahead = t + ivec2(0, 20);  // 12.5 cm shoreward
+      // Fit the local crest over 25 cm. Position is measured shoreward
+      // from the vertex in half-window units, independent of wave height.
+      if (s.b > 0.0 && s.r > 0.02 && ty + 20 < NY) {
+        ivec2 dy = ivec2(0, 20);
         float eta = s.r + b;
-        float drop = eta - (st(ahead).r + bed(ahead));
-        float face = smoothstep(0.0, 0.004, drop) * smoothstep(0.0, 0.09, s.b)
-                   * smoothstep(0.0, 0.012, eta) * smoothstep(0.01, 0.03, s.r);
-        // Roll off toward the shallow slope at the crest and the lower
-        // water at the toe. Stronger faces keep their existing glints.
-        float roll = smoothstep(0.000020, 0.000080, drop * eta) * smoothstep(0.009, 0.017, eta);
-        face *= mix(0.84, 1.0, roll);
-        rg = max(rg, face * (0.37 + 0.26 * hash(c, 17)));
+        float front = eta - (st(t + dy).r + bed(t + dy));
+        float back = eta - (st(t - dy).r + bed(t - dy));
+        float bend = front + back;
+        float pos = 0.5 * (front - back) / max(bend, 0.0005);
+        float crest = smoothstep(0.0001, 0.001, bend) * smoothstep(0.0, 0.09, s.b)
+                    * smoothstep(0.003, 0.014, eta) * smoothstep(0.02, 0.04, s.r);
+        float edge = 1.0 - smoothstep(0.31, 0.96, abs(pos - 0.42));
+        float steep = smoothstep(0.001, 0.009, front);
+        rg = max(rg, crest * edge * mix(0.61, 0.76, steep) * glint);
+        // Negative film shades only the water ground under the crest.
+        a1.z -= w * crest * (1.0 - smoothstep(0.0, 1.0, abs(pos + 0.38))) * 0.22;
       }` : ''}
       a1 += w * vec4(d.a, s.r, smoothstep(0.0003, 0.004, s.r) * (1.0 - smoothstep(0.004, 0.02, s.r)), rg);
       wsum += w;
@@ -804,6 +811,8 @@ void main() {
   vec3 ground = mix(DRY, WETC, wet);
   ground = mix(ground, FILM, 0.7 * sheen);
   vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
+  ${TIDE ? `sea *= 1.0 + min(film, 0.0);
+  film = max(film, 0.0);` : ''}
   sea = mix(sea, FILM, film / max(water, 0.05));
   ground = mix(ground, sea, water);
   ground += CYAN * 0.16 * min(glow, 1.0) * water;
