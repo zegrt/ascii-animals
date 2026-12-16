@@ -1075,9 +1075,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - [beach3d](briefs/beach3d.md), built with Codex gpt-6.3-astra from beach3c @ 01d4b0a.
     Director “ok go” to a subtle backwash study. Manager watched the night aerial first.
     Use existing runnels, brief pools and occasional faint light in concentrated flow.
-    beach3d @ 681f703, pending director review. Manager checked both clips with Video Understanding.
+    beach3d @ 681f703, dry sand adjustment requested. Manager checked both clips with Video Understanding.
     Threads clearest left of crab at 4.3 s in retreat. Both clips 60 fps, live pacing variable under load.
     Metal median frame cost 7.0 to 9.7 ms. No merge.
+    Director “ok go” to darken dry sand halfway back. beach3d @ 9dca883, #0E0D0E in tide mode.
+    Chrome low tide steps 175, 330 and 425 changed only below row 909. Grain and sheen settings unchanged.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
