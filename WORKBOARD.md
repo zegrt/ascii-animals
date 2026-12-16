@@ -1062,8 +1062,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Width down 9%, peak within 1%, lead 1.52 s. Slight overlap shading difference persists.
     [Correction 4](briefs/beach3b.md#correction-4--broken-light-on-the-approaching-crest) built
     from b8ed90b with Codex gpt-6.3-astra. Night aerial reviewed. Thin irregular glints and a darker back.
-    beach3b @ 3cda67a, pending director review. Manager checked both waves with Video Understanding.
+    beach3b @ 3cda67a, retained as sand study base. Manager checked both waves with Video Understanding.
     First reflection 52% thinner, 1.27 s lead. Slight overlap shading difference persists.
+  - [beach3c](briefs/beach3c.md), building from beach3b @ 3cda67a with Codex gpt-6.3-astra.
+    Director said “ok go” to tracks and drying sand first. Verify wash after the crab leaves.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
