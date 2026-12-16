@@ -54,3 +54,17 @@ Show: A as one crossing at 1800 × 1169 beside 8b99b16 (`clips/beach2z-propel.mp
 B as matched clips of the same seed in still water, a current against, a current with, and through a breaker.
 Checks as in step 1 (no dry glyph, depth, replay, old modes, 60 fps live); the crab untouched. Branch `beach2z`
 from 8b99b16. Then report in and stop.
+
+### Step 2, correction 1 (2026-12-16): a smooth push
+The director, on `beach2z-propel.mp4` (474b5f6): "the speed increase not smooth/natural enough".
+Manager's read of `beach2z-speed.png`: speed jumps from its minimum to the peak in 0.40 s with a sharp corner at the
+start, then falls almost linearly; a sawtooth.
+- The surge builds with the whole downstroke: it starts as the wings begin to sweep down, grows and peaks near the
+  end of the downstroke (about 1 to 1.5 s, by the fin velocity in the plot), with no corner anywhere (speed and its
+  rate of change continuous).
+- A little thrust on the upstroke too, so the coast doesn't run to a hard minimum.
+- The coast slows faster just after the peak and eases toward the next stroke.
+- A gentler swing: peak about 1.3 to 1.5 times the slowest speed. Same mean speed and cadence.
+- Part B (drift) unchanged.
+Show: `clips/beach2z-propel.mp4` replaced, 474b5f6 beside the new version, and `beach2z-speed.png` with both lines.
+Checks: step 1's for 1169 (both seeds), replay, old modes, 60 fps live. Branch `beach2z` from 474b5f6. Report in and stop.

@@ -1002,6 +1002,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     mean speed 0.205 against, 0.248 still, 0.292 with; the breaker nudges it. Six default crossings clean, replay and
     old modes match; 60 fps live on M5 Pro. Concern (manager): B runs a second water solve during a visit (the app's
     budget, slower GPUs untested). Manager's look (plot): a clear push and coast, the coast nearly linear. Shown to the director.
+    The director: "the speed increase not smooth/natural enough" (2026-12-16). Step 2 correction 1
+    (`briefs/beach2z.md`): the surge builds over the whole downstroke with no corner, some upstroke thrust, an eased
+    coast, peak about 1.3 to 1.5 x. Building (Codex gpt-6.3-astra, own checkout), branch `beach2z` from 474b5f6.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
