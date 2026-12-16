@@ -1068,8 +1068,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Director said “ok go” to tracks and drying sand first. Verify wash after the crab leaves.
     beach3c @ 5b7c19c, palette revision requested. Manager checked both clips with Video Understanding.
     Test trail stays washed away at 8.5 s. Drying demo suppresses later waves at 12×. No merge.
-    [Black sand A](briefs/beach3c.md#correction-1--black-sand-a) building from 5b7c19c with
+    [Black sand A](briefs/beach3c.md#correction-1--black-sand-a) built from 5b7c19c with
     Codex gpt-6.3-astra. Director chose “keep it a”. Match the three low-tide previews.
+    beach3c @ 01d4b0a. All three A views and tide-off controls matched pixel-for-pixel.
+    Both live sizes averaged 60 fps. Selected palette on sketch branch only.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
