@@ -984,6 +984,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "yeah it doesnt need to be that the manta is fully on screen , it with the crab going of screen
     will give the feeling that this is just a view at a part of a bigger world" (2026-12-16). Correction 1
     (`briefs/beach2z.md`): building (Codex gpt-6.3-astra, own checkout), branch `beach2z` from cffc98e.
+    Built: beach2z @ 8b99b16 (done, `reports/beach2z.md` Correction 1, clips `beach2z-169.mp4`, `-169-left.mp4`):
+    the deep limit now from the sim's inflow; at 1012 the centre runs 32 to 37 cm below the top, only the far wing
+    crops; skips at 651 px tall and below. Six runs (1012, 1125, 1169, both seeds) cross with no dry glyph; 1169
+    matches cffc98e at all 25 checkpoints; 60 fps live. Manager's look (frames): the far wing crosses the top edge
+    early in the pass, the rest stays in view above the crab. Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
