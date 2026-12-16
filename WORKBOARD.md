@@ -1023,10 +1023,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     beach2z-turn @ 7477bb4. Director said "ok better whats next". Keep as the base for step 3.
     Manager checked both turns with Video Understanding.
     Director: "dblchk plan prep and chek again". [Step 3 preparation](docs/plans/2026-12-15-manta-visits.md#step-3-preparation--16-dec-2026)
-    from 7477bb4. Return visits first, then a nearby swipe. Plan only, no builder dispatched.
+    from 7477bb4. Director on 16 Dec 2026: "ok go".
     Compare 12.35–14.50 s in beach2z-turn.mp4 and 9.30–11.45 s in beach2z-turn-left.mp4.
     Bank leads heading change by 0.25 s. Forward speed matched without drift. Seeds 7 and 13 cleared
     at both heights, live 60 fps on M5 Pro. No merge.
+  - [beach3a](briefs/beach3a.md), building with Codex gpt-6.3-astra from 7477bb4. First verify repeated
+    visits with 2–6 minute intervals, then test one nearby swipe and recovery. No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
