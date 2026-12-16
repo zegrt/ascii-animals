@@ -1080,6 +1080,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Metal median frame cost 7.0 to 9.7 ms. No merge.
     Director “ok go” to darken dry sand halfway back. beach3d @ 9dca883, #0E0D0E in tide mode.
     Chrome low tide steps 175, 330 and 425 changed only below row 909. Grain and sheen settings unchanged.
+    Director chose the softened right-hand sand with original blacks restored. beach3d @ 136b221.
+    beach3d-blacks.mp4 compares soft preview left to restored dry #050506 and wet #020406 right.
+    Same high tide, seed 7, 4–10 s, 360 frames at 60 fps. Live cost of smoothing unmeasured.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
