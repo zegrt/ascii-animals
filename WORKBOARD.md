@@ -1005,6 +1005,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     The director: "the speed increase not smooth/natural enough" (2026-12-16). Step 2 correction 1
     (`briefs/beach2z.md`): the surge builds over the whole downstroke with no corner, some upstroke thrust, an eased
     coast, peak about 1.3 to 1.5 x. Building (Codex gpt-6.3-astra, own checkout), branch `beach2z` from 474b5f6.
+    Built: beach2z @ e5411cd (done, `reports/beach2z.md` Step 2 correction 1, `beach2z-propel.mp4` 474b5f6 beside
+    the new, `beach2z-speed.png`): speed rises over 1.50 s from the outer fins' reversal, peaks 1.35 to 1.44 x the
+    0.214 m/s minimum, acceleration zero at both joins, eased coast; mean speed, cadence, drift and crab unchanged;
+    both seeds clean at 1169, replay and old modes match, 60 fps live. Manager's look (plot): smooth swells, no
+    corners. Noticed: a small kink in the fin velocity just after each downstroke starts (wing motion, pre-existing,
+    not in scope). Shown to the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
