@@ -969,8 +969,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Closed without merge. Continue from the shadow-free beach2x @ 7fd837d.
   - Manta visits, director: "pln prep and dblchk". [Proposed plan](docs/plans/2026-12-15-manta-visits.md)
     from beach2x @ 7fd837d. Director on 16 Dec 2026: "ok go" to step 1.
-  - [beach2z](briefs/beach2z.md), building with Codex gpt-6.3-astra from 7fd837d. Show two complete
+  - [beach2z](briefs/beach2z.md), built with Codex gpt-6.3-astra from 7fd837d. Show two complete
     crossings, one each way. Currents, arrival timing and disturbances later. No merge.
+    beach2z @ cffc98e, reports/beach2z.md. Director review pending. Manager checked both clips with
+    Video Understanding. Seed 7 right, 13 left. Both enter and clear, light fades and no dry overlap.
+    Scripted and solo modes matched. Live Chrome 60 fps, one playback drop on left, encodes intact.
+    Clearance check skips the visit at 1800 × 1012. Review wide framing before expanding behavior.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
