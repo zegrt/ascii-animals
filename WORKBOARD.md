@@ -1027,8 +1027,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Compare 12.35–14.50 s in beach2z-turn.mp4 and 9.30–11.45 s in beach2z-turn-left.mp4.
     Bank leads heading change by 0.25 s. Forward speed matched without drift. Seeds 7 and 13 cleared
     at both heights, live 60 fps on M5 Pro. No merge.
-  - [beach3a](briefs/beach3a.md), building with Codex gpt-6.3-astra from 7477bb4. First verify repeated
+  - [beach3a](briefs/beach3a.md), built with Codex gpt-6.3-astra from 7477bb4. First verify repeated
     visits with 2–6 minute intervals, then test one nearby swipe and recovery. No merge.
+    beach3a @ 28a3767, reports/beach3a.md. Director review pending. Manager checked beach3a-visit.mp4
+    and beach3a-swipe.mp4 with Video Understanding. Fast pass triggers one response at 9–11 s.
+    Three full waits replayed, 161/146/138 s. All three rightward with varied routes, both directions
+    tested separately. Live 60 fps on M5 Pro. Complete encodes, one comparison playback drop.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
