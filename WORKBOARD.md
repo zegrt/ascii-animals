@@ -989,6 +989,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     crops; skips at 651 px tall and below. Six runs (1012, 1125, 1169, both seeds) cross with no dry glyph; 1169
     matches cffc98e at all 25 checkpoints; 60 fps live. Manager's look (frames): the far wing crosses the top edge
     early in the pass, the rest stays in view above the crab. Shown to the director.
+    The director: "ok whats next" (2026-12-16): correction 1 accepted on the branch. Next per the visits plan:
+    step 2, the water changes the visit (`docs/plans/2026-12-15-manta-visits.md`); plan shown, waiting on a go.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
