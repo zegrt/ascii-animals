@@ -968,8 +968,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Mean luma drop 2.42/255 in sampled shadow cells. Director: "ok leave it off whats next".
     Closed without merge. Continue from the shadow-free beach2x @ 7fd837d.
   - Manta visits, director: "pln prep and dblchk". [Proposed plan](docs/plans/2026-12-15-manta-visits.md)
-    from beach2x @ 7fd837d. Pending director review. First show complete crossings both ways.
-    Currents, arrival timing and disturbances later. No builder dispatched.
+    from beach2x @ 7fd837d. Director on 16 Dec 2026: "ok go" to step 1.
+  - [beach2z](briefs/beach2z.md), building with Codex gpt-6.3-astra from 7fd837d. Show two complete
+    crossings, one each way. Currents, arrival timing and disturbances later. No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
