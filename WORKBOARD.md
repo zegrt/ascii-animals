@@ -981,6 +981,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     depth). 0.38 m of simulated sea lies above that screen's top. Proposed (`suggestion`): let the route use that
     water, the manta partly past the top edge on short screens, kept as low as depth allows; no visit only where
     almost none of it would show. Frame, crab size and beach unchanged. Asked the director.
+    The director: "yeah it doesnt need to be that the manta is fully on screen , it with the crab going of screen
+    will give the feeling that this is just a view at a part of a bigger world" (2026-12-16). Correction 1
+    (`briefs/beach2z.md`): building (Codex gpt-6.3-astra, own checkout), branch `beach2z` from cffc98e.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

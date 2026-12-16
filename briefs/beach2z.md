@@ -18,3 +18,16 @@ including deterministic replay, other aspect ratio, depth under both wings, old 
 live timing and clip continuity. State limits and concerns. No app, defaults or wallpaper access.
 No private strings or local paths in commits. Named review risk none. Commit locally only.
 End with report in: beach2z, status, commit, files and clip paths. Stop for director review.
+
+## Correction 1 (2026-12-16): short screens, the manta may leave the frame
+The director: "yeah it doesnt need to be that the manta is fully on screen , it with the crab going of screen will
+give the feeling that this is just a view at a part of a bigger world" (2026-12-16), to the manager's proposal.
+Cause: the 3.4 m frame keeps its width and 0.69 m of beach, so at 1800 × 1012 only 1.22 m of sea shows against the
+1.33 m the route asks for (0.49 m below the top edge, 0.84 m off the still waterline); the visit skips.
+- The route may use the simulated sea above the screen's top edge: drop the "whole manta on screen" margin and
+  measure the deep limit from the sim's own water. Keep the depth clearance, dry-overlap check and wing survey.
+- The manta may be partly past the top edge; on short screens keep it as low as depth allows, so most of it shows.
+- No visit only where almost none of it would show (say at what screen height that starts).
+- Frame, crab, light, stroke, speed and the 1800 × 1169 crossings unchanged (same seeds, hashes match cffc98e).
+Show: a crossing at 1800 × 1012 (`clips/beach2z-169.mp4`, 60 fps, true brightness), each way if both differ;
+checks as in step 1 at 1012, 1125 and 1169. Branch `beach2z`, from cffc98e. Then report in and stop.
