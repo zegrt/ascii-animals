@@ -1020,7 +1020,8 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     "ok go". Built [bank into the turn](briefs/beach2z.md#restart--bank-into-the-turn) with Codex
     gpt-6.3-astra on beach2z-turn from e5411cd. Wing and bank lead, then eased rotation and tail follow.
     Preserve forward propulsion. No other behaviour changes or merge.
-    beach2z-turn @ 7477bb4, director review pending. Manager checked both turns with Video Understanding.
+    beach2z-turn @ 7477bb4. Director said "ok better whats next". Keep as the base for step 3.
+    Visits and disturbances proposed, awaiting go. Manager checked both turns with Video Understanding.
     Compare 12.35–14.50 s in beach2z-turn.mp4 and 9.30–11.45 s in beach2z-turn-left.mp4.
     Bank leads heading change by 0.25 s. Forward speed matched without drift. Seeds 7 and 13 cleared
     at both heights, live 60 fps on M5 Pro. No merge.
