@@ -1083,6 +1083,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Director chose the softened right-hand sand with original blacks restored. beach3d @ 136b221.
     beach3d-blacks.mp4 compares soft preview left to restored dry #050506 and wet #020406 right.
     Same high tide, seed 7, 4–10 s, 360 frames at 60 fps. Live cost of smoothing unmeasured.
+    Seed 7 unattended 600 s from high tide, 59.99 fps average, two opposite visits.
+    Crab fled or tumbled in 62 of 73 wave intervals. Director prioritized empty upper water.
+  - [beach3e](briefs/beach3e.md), building with Codex gpt-6.3-astra from beach3d @ 136b221.
+    Director “the top of the screen is extremely empty”, then “ok go” to open water first.
+    Review quiet surface reflections and a crossing. Hold animal changes.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
