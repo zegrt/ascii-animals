@@ -970,6 +970,7 @@ const HOOK = { step: null, draw: null, on: false, stir: new Float32Array(48), st
 // It never feeds the velocity, dye, sparkle or light fields.
 // Keep submerged coverage independent of the host's persistent marks and dirty rows.
 const submerged = MANTA && { ov: [0, 1].map(() => new Float32Array(COLS * ROWS * 4)), dirty: [0, ROWS-1] };
+let visit = null;
 if (MANTA) {
   const unit = .9 / 150, dx = CELL_W / PT_PER_M / unit, dy = CELL_H / PT_PER_M / unit;
   const [body, ink] = submerged.ov;
@@ -996,6 +997,88 @@ if (MANTA) {
     return a;
   }
   const track = x => 83 + .00073*(x-223)**2;
+  // Visit coordinates are metres from the view origin. Heading is relative
+  // to travel along the shore, positive towards land in either direction.
+  function crossing() {
+    const random = rng(SEED ^ 0x6dad117), dir = random() < .5 ? -1 : 1;
+    const deep = Math.max(0, -VIEW.y) + .49;
+    const shallow = Y_SHORE - VIEW.y - .45 - .39;
+    if (shallow <= deep || SCR.h/PT_PER_M < deep+.49) return { done:true };
+    const mid = (deep+shallow)/2, swing = Math.min(.11,(shallow-deep)*.45);
+    const phase = random()*2*PI, frequency = 1.35+.35*random();
+    const route = s => mid+swing*sin(phase+frequency*s);
+    const slope = s => swing*frequency*cos(phase+frequency*s);
+    strokes.length = 0;
+    strokes.push(-5-random()*3);
+    function extend(t) {
+      while (strokes.at(-1)<t+5) strokes.push(strokes.at(-1)+3.72+.56*random());
+    }
+    // A separate coarse survey of the swept envelope, including the two
+    // fully extended wings. Allow for low water even at the top of a surge.
+    const survey = compile(FS_SENSE), patch = target(SENSE_N,SENSE_N);
+    const depths = new Float32Array(SENSE_N*SENSE_N*4);
+    function clearance(x,y,heading) {
+      const i0 = Math.floor((VIEW.x+x-dir*.29)/DX);
+      const j0 = Math.floor((VIEW.y+y-.58)/DX);
+      run(survey,patch,{S:SA.t,B:BED.t,D:DA.t},u=>{
+        gl.uniform2i(u.uO,i0,j0); gl.uniform2i(u.uStride,dir*6,6);
+      });
+      gl.readPixels(0,0,SENSE_N,SENSE_N,gl.RGBA,gl.FLOAT,depths);
+      let min = Infinity;
+      for (let i=0;i<SENSE_N;i++) for (let j=0;j<SENSE_N;j++) {
+        const ahead = i*6*DX-.29, across = j*6*DX-.58;
+        if (Math.abs(across-Math.max(0,ahead)*heading)>.47) continue;
+        const col = i0+dir*i*6;
+        const row = j0+j*6;
+        if (col<0 || col>=NX || row<0 || row>=NY) continue;
+        min = Math.min(min,depths[4*(j*SENSE_N+i)],-bedData[row*NX+col]-.003);
+      }
+      return min;
+    }
+    let s = -.48, y = route(s), heading = Math.atan(slope(s)), bank = 0;
+    const worldX = () => dir===1 ? s : CAMERA-s;
+    let depth = clearance(worldX(),y,heading);
+    if (depth < .014) return { done:true };
+    const history = [];
+    function snapshot(t) {
+      const yaw = dir===1 ? heading : PI-heading;
+      const x = worldX(), root = {x:x-.21*cos(yaw),y:y-.21*sin(yaw)};
+      // Keep a distance coordinate on the root path, independent of speed.
+      const last = history.at(-1);
+      root.d = last ? last.d+Math.hypot(root.x-last.x,root.y-last.y) : 0;
+      history.push(root);
+      while (history[1]?.d < root.d-.45) history.shift();
+      return {t,x:x/unit,y:y/unit,yaw,bank};
+    }
+    const yaw = dir===1 ? heading : PI-heading;
+    history.push({x:worldX()-.66*cos(yaw),y:y-.66*sin(yaw),d:-.45});
+    extend(0);
+    const swim = {dir,history,now:snapshot(0),done:false};
+    let tick = 0;
+    swim.step = () => {
+      const t = ++tick*DT_FRAME;
+      extend(t);
+      // Integrate the same thrust pulse as distance(), across one tick.
+      let ds = 31*DT_FRAME;
+      for (const start of strokes) {
+        const a = t-start-1.31;
+        ds += 21*(Math.tanh(a/.79)-Math.tanh((a-DT_FRAME)/.79));
+      }
+      ds *= unit;
+      if (tick%12===0) depth = clearance(worldX(),y,heading);
+      const avoid = Math.min(.14,2.4*(route(s)-deep),Math.max(0,(.029-depth)*9));
+      const goal = slope(s)+2.4*(route(s)-y)-avoid;
+      const turn = (Math.atan(goal)-heading)*2.6;
+      heading += turn*DT_FRAME;
+      bank += (dir*.16*Math.tanh(turn*10)-bank)*DT_FRAME*3;
+      s += ds*cos(heading); y += ds*sin(heading);
+      swim.prev = swim.now;
+      swim.now = snapshot(t);
+      swim.done = s > CAMERA+.66;
+    };
+    return swim;
+  }
+  if (TOGETHER && Q.get('visits')==='1') submerged.start = crossing;
   // Scan projected strips at sub-row spacing, integrating horizontal
   // coverage exactly so the thin edges don't sparkle across the grid.
   function triangle(a,b,c,shade) {
@@ -1021,8 +1104,8 @@ if (MANTA) {
   const edge = new Float32Array(4*FIN_COUNT), motion = new Float32Array(4*FIN_COUNT);
   const axis = [0,0], center = [0,0];
   HOOK.force = (u,t) => {
-    pose(t,edge);
-    pose(t+DT_FRAME,motion);
+    pose(t,edge,visit?.prev);
+    pose(t+DT_FRAME,motion,visit?.now);
     for (let i=0; i<edge.length; i+=4) {
       for (let j=i; j<i+3; j++) motion[j] = (motion[j]-edge[j])/DT_FRAME;
       edge[i+2] = edge[i+3];
@@ -1030,16 +1113,18 @@ if (MANTA) {
     gl.uniform4fv(u.uEdge,edge); gl.uniform4fv(u.uMotion,motion);
     gl.uniform2fv(u.uAxis,axis); gl.uniform2fv(u.uCenter,center);
   };
-  submerged.draw = t => pose(t);
-  function pose(t,samples) {
+  submerged.draw = t => pose(t,null,visit?.now);
+  function pose(t,samples,state) {
     if (!samples) {
       body.fill(0); ink.fill(0);
       submerged.dirty[1] = ROWS-1;
     }
     let index = 0;
-    if (!samples && t > PASS_END) return;
-    const x = distance(t), y = track(x), yaw = Math.atan(.00146*(x-223));
-    const bank = .15*exp(-(((x-217)/155)**2));
+    if (visit ? visit.done : !samples && t > PASS_END) return;
+    if (state) t = state.t;
+    const x = state?.x ?? distance(t), y = state?.y ?? track(x);
+    const yaw = state?.yaw ?? Math.atan(.00146*(x-223));
+    const bank = state?.bank ?? .15*exp(-(((x-217)/155)**2));
     if (samples) {
       axis[0] = cos(yaw); axis[1] = sin(yaw);
       center[0] = VIEW.x+x*unit; center[1] = VIEW.y+y*unit;
@@ -1117,11 +1202,22 @@ if (MANTA) {
     // Leave the root tangent to the back. The filament farther aft
     // follows the arc already swum, progressively shedding that tangent.
     const root = project(-35,0,0);
-    for (let i=0; i<COLS; i++) {
-      const d = (root[0]-i-.5)*dx;
+    const dir = visit?.dir ?? 1, path = visit?.history;
+    let k = path?.length-1;
+    for (let n=0; n<COLS; n++) {
+      const i = dir===1 ? COLS-1-n : n;
+      let d = dir*(root[0]-i-.5)*dx;
       if (d<0 || d>72) continue;
-      const tangent = root[1] - d*Math.tan(yaw)/dy;
-      const trail = track(root[0]*dx-d)/dy;
+      const tangent = root[1] - dir*d*Math.tan(yaw)/dy;
+      let trail;
+      if (path) {
+        const col = (i+.5)*dx*unit;
+        while (k>1 && dir*(path[k-1].x-col)>0) k--;
+        const a = path[k-1], b = path[k], f = (col-a.x)/(b.x-a.x);
+        d = (path.at(-1).d-a.d-f*(b.d-a.d))/unit;
+        if (d>72) continue;
+        trail = (a.y+f*(b.y-a.y))/(dy*unit);
+      } else trail = track(root[0]*dx-d)/dy;
       const row = tangent + (trail-tangent)*d/72-.5;
       for (let j=Math.floor(row); j<=Math.ceil(row); j++) {
         if (j<0 || j>=ROWS) continue;
@@ -1356,7 +1452,8 @@ function stepFrame() {
   fingerStep(simT);
   run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
   if (control) advanceWater(control,false);
-  advanceWater(SA,FORCE && ready && simT-clipT0 < PASS_END);
+  if (visit && !visit.done) visit.step();
+  advanceWater(SA,FORCE && ready && (visit ? !visit.done : simT-clipT0 < PASS_END));
   simT += DT_FRAME; frameN++;
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
@@ -1577,6 +1674,7 @@ async function start() {
   for (let t = 0; t < warm; t += DT_FRAME) stepFrame();
   clipT0 = simT;
   ready = true;
+  if (submerged.start) visit = submerged.start();
   if (FLOW) {
     control = target(NX,NY);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,SA.fb);
