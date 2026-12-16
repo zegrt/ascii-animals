@@ -217,3 +217,58 @@ Both replays matched all 25 image and water hash pairs. Solo manta, crab
 only and scripted combined matched 7fd837d and 474b5f6 at all 11 checkpoints.
 Live headless Chrome 159 on M5 Pro completed both crossings at 60 fps,
 median 16.7 ms and p95 17.3 / 17.4 ms. Other GPUs remain untested.
+
+## Restart · Bank into the turn (16 December 2026)
+
+[Matched comparison](../Tools/beach-sketch/clips/beach2z-turn.mp4) ·
+[Opposite crossing](../Tools/beach-sketch/clips/beach2z-turn-left.mp4)
+
+Play at 1×. Watch **12.35–14.50 s** on the right of the comparison.
+The near wing leads, the disc rotates through 11.76° and the filament
+follows the curve. The left panel is e5411cd. Both use the same seed 7
+waves with current drift disabled. The leftward crossing uses seed 13
+with live drift. Watch **9.30–11.45 s** as it crosses the middle.
+
+Reproduce from the sketch directory on each revision at 1800 × 1169.
+
+- [Comparison](../Tools/beach-sketch/crab-body.html?screen=1800x1169&manta=1&visits=1&seed=7&dpr=1&ui=0&water=propel)
+- [Leftward](../Tools/beach-sketch/crab-body.html?screen=1800x1169&manta=1&visits=1&seed=13&dpr=1&ui=0)
+
+Only the visit steering changed. The outer downstroke starts a 2.10 s
+roll using the existing wing phase and projection. Yaw starts 0.25 s later
+and integrates a squared sine over 1.90 s. In the highlighted rightward
+turn, roll peaked at 7.21° at 13.40 s, angular speed peaked at 12.38°/s
+at 13.55 s and returned to zero by 14.50 s. A low depth survey can still
+override the turn. Filtering that correction through roll and then yaw
+removed a rate jump at 9.40 s in seed 7 with drift. The tail still samples
+the actual root path by distance. Stroke speed, current sampling, wake,
+rendering and crab code are unchanged.
+
+6.3 Video Understanding covered the drone comparison, previous propulsion
+pass and both exports. The turn blends into the glide and the opposite
+crossing leaves clear water behind the tail. Both BT.709 exports preserve
+brightness at 60 fps. Decoded frame hashes and timestamps showed 1,399
+and 1,471 unique consecutive frames (35,697,711 and 23,377,581 bytes).
+
+With drift disabled, framewise speed differed from e5411cd by less than
+8 × 10⁻¹⁴ m/s over common frames for each seed. With drift, the changed
+path samples slightly different currents. On the leftward pass the 5.05°
+bank at 10.35 s led peak yaw of 6.25°/s at 10.50 s. The final steering
+traces for both exports matched the captured trajectories.
+
+| Height | Seed | Exit frame with drift | Minimum glyph / tip A / tip B depth (mm) | Largest tail step (mm) |
+| --- | --- | --- | --- | --- |
+| 1169 | 7 | 1057 | 30.5 / 92.4 / 30.9 | 5.76 |
+| 1169 | 13 | 1171 | 34.5 / 36.3 / 104.6 | 5.38 |
+| 1012 | 7 | 1047 | 23.7 / 89.1 / 24.7 | 5.74 |
+| 1012 | 13 | 1155 | 23.8 / 23.7 / 96.2 | 5.42 |
+
+No dry overlap, tail gaps, stalls, residual glyphs or post-exit force.
+Both tips reversed at least nine times. All four replays matched all 25
+image and water hash pairs. Solo manta, crab alone and scripted combined
+matched e5411cd at all 11 checkpoints at 1169.
+
+Live headless Chrome 159 on M5 Pro completed all four crossings at 60 fps.
+Median frame interval was 16.7 ms. For seeds 7 and 13 the 95th percentiles
+were 17.5 and 17.4 ms at 1169, 16.8 and 17.3 ms at 1012. Other GPUs and
+seeds remain untested.

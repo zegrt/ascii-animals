@@ -1093,7 +1093,12 @@ if (MANTA) {
     const swim = {dir,history,now:snapshot(0),done:false};
     // The outer fins start descending half a second after the inner fold.
     const lag = .5, rise = 1.5, floor = .214, recovery = .08;
-    let tick = 0, cycle = 0, bearing = heading;
+    // Roll starts with the outer downstroke. Integrate a squared-sine
+    // yaw rate a quarter second later, so both ends join the glide at rest.
+    const rollTime = 2.1, lead = .25, turnTime = 1.9;
+    const progress = u => u-sin(2*PI*u)/(2*PI);
+    let tick = 0, cycle = 0, arc = 0, turned = 0;
+    let avoidance = 0, escapeRate = 0;
     swim.step = () => {
       const t = ++tick*DT_FRAME;
       extend(t);
@@ -1112,18 +1117,24 @@ if (MANTA) {
       const ds = (floor+gain*pulse)*DT_FRAME;
       swim.push = age<rise ? .4*sin(PI*age/rise) : .4*recovery*up;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
-      // Aim along the next chord during the beat. Hold that bearing
-      // through the coast unless the depth survey calls for avoidance.
-      const turnAge = age-(.91-lag);  // Keep the original steering phase.
-      if (turnAge >= 0 && turnAge < DT_FRAME) {
+      if (age < DT_FRAME) {
         const target = route(s+travel+dir*flowX*period);
         const avoid = Math.min(.12,Math.max(0,(.024-depth)*8));
-        bearing = Math.atan2(target-y-flowY*period*.55,travel)-avoid;
+        arc = Math.atan2(target-y-flowY*period*.55,travel)-avoid-heading;
+        turned = 0;
       }
+      const roll = .14*Math.tanh(arc/.14)*sin(PI*Math.min(1,age/rollTime))**2;
+      const u = Math.max(0,Math.min(1,(age-lead)/turnTime));
+      const next = arc*progress(u);
+      // A single low survey lasts 12 frames. Lead with the fin here too,
+      // and blend out the extra offshore rate after the water clears.
       const emergency = liveDepth<.015 ? Math.max(0,heading+.12) : 0;
-      const turn = (bearing-heading)*5*(turnAge<0 ? 0 : Math.max(0,1-turnAge/.95)) - emergency;
-      heading += turn*DT_FRAME;
-      bank += (dir*.16*Math.tanh(turn*10)-bank)*DT_FRAME*3;
+      avoidance += (emergency-avoidance)*DT_FRAME*8;
+      escapeRate += (avoidance-escapeRate)*DT_FRAME*6;
+      const weight = Math.tanh(avoidance*8);
+      bank = dir*(roll-(.14+roll)*weight);
+      heading += (next-turned)*(arc>0 ? 1-weight : 1)-escapeRate*DT_FRAME;
+      turned = next;
       s += ds*cos(heading) + dir*flowX*DT_FRAME;
       y += ds*sin(heading) + flowY*DT_FRAME;
       swim.prev = swim.now;
