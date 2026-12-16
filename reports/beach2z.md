@@ -44,3 +44,51 @@ No shadow or change to the crab, light, fin shape or 3.4 m camera.
 
 Done with the playback caveat above. Local commit only, archived dependencies
 untracked. Awaiting director review. No further behavior or publication.
+
+## Correction 1 · Short screens
+
+Board 79adf66, work cad9612 on beach2z. At 1800 × 1012, cffc98e skipped both
+seeds with zero force and glyphs. In `swash-test.html`, the 49 cm clearance
+now starts at the simulation inflow. Where the old arc would be narrower
+than 6 cm, the route uses the 6 cm nearest the safe shallow limit. The centre
+ran 32–37 cm below the top at 1012. Only the far wing cropped. Framing,
+crab, light, stroke, thrust, wing survey and depth checks are unchanged.
+
+I used 15 cm of potential visible span as the cutoff, one sixth of the full
+span. With 69 cm of beach, the best case is screen height in metres minus
+1.08 m. Both seeds skipped at **651 px and below** (tested 651) and swam at
+652, where only a wing flashes into view as it unfolds.
+
+[Right 7](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1012&dpr=1&ui=0) ·
+[MP4](../Tools/beach-sketch/clips/beach2z-169.mp4) ·
+[Left 13](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=13&screen=1800x1012&dpr=1&ui=0) ·
+[MP4](../Tools/beach-sketch/clips/beach2z-169-left.mp4).
+Same synchronous capture as above, no padding or brightness adjustment.
+Video Understanding showed clear starts, cropped tips above the crab at
+8.9 s, opposite trailing wakes at 13.3 s and clear water by 20 s.
+ffprobe and framemd5 verified 1379 and 1397 unique consecutive frames at
+1800 × 1012, 60 fps, 18,377,027 and 20,915,610 bytes respectively.
+
+| Height | Seed | Visible frames | Force off | Min cell / tip A / tip B (mm) |
+|---|---|---|---|---|
+| 1012 | 7 | 49–1072 | 1079 | 27.6 / 99.2 / 29.3 |
+| 1012 | 13 | 61–1091 | 1097 | 26.2 / 30.2 / 96.9 |
+| 1125 | 7 | 48–1073 | 1080 | 26.8 / 102.2 / 34.4 |
+| 1125 | 13 | 61–1091 | 1098 | 25.9 / 31.4 / 103.0 |
+| 1169 | 7 | 48–1075 | 1083 | 29.5 / 102.1 / 37.5 |
+| 1169 | 13 | 61–1093 | 1100 | 27.6 / 32.7 / 105.7 |
+
+All six runs crossed the surges with no dry glyph, missing column, stall,
+or residual force or glyph after exit. Tail steps stayed below 5.77 mm and
+forward speed stayed within 0.190–0.346 m/s. Preloaded 1× Chrome playback
+took 22.986 and 23.285 s with zero dropped frames on the right and one on the left.
+Both tips reversed at least nine times. Minimum raw depth in the larger
+survey box including offscreen travel was 15.2, 21.6 and 22.4 mm by height.
+
+At each height, seed 7 replay matched all 25 PNG and whole-water SHA-256
+pairs (every 60 frames from 0 through 1380, plus 1409). At 1169, both seeds
+also matched cffc98e at all 25 checkpoints. Seed 7 solo manta, crab alone
+and scripted combined matched cffc98e and 7fd837d at the 11 original checkpoints.
+Live Chrome 159 on M5 Pro completed all six visits at 60 fps, median
+16.7 ms. Right/left p95 was 17.5/17.2 ms at 1012, 17.5/17.1 at 1125
+and 17.1/17.0 at 1169. Done, awaiting director review.
