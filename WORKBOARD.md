@@ -975,6 +975,12 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Video Understanding. Seed 7 right, 13 left. Both enter and clear, light fades and no dry overlap.
     Scripted and solo modes matched. Live Chrome 60 fps, one playback drop on left, encodes intact.
     Clearance check skips the visit at 1800 × 1012. Review wide framing before expanding behavior.
+    The director: "ok looks good, how do we fix the 16:9 issue" (2026-12-16). Manager's diagnosis: the 3.4 m frame
+    keeps its width and 0.69 m of beach, so a shorter screen loses sea at the top: 1.22 m of sea at 16:9 against
+    the 1.33 m the route needs (0.49 m below the top edge for the whole manta, 0.84 m off the still waterline for
+    depth). 0.38 m of simulated sea lies above that screen's top. Proposed (`suggestion`): let the route use that
+    water, the manta partly past the top edge on short screens, kept as low as depth allows; no visit only where
+    almost none of it would show. Frame, crab size and beach unchanged. Asked the director.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
