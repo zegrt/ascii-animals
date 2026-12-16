@@ -832,7 +832,7 @@ void main() {
   vec4 a = texelFetch(C0, c, 0), b = texelFetch(C1, c, 0);
   float water = a.x, foam = a.y, glow = a.z, spark = a.w, wet = b.x, depth = b.y, film = b.z, ridge = b.w;
   // Ground.
-  vec3 ${TIDE ? 'DRY = rgb(23., 21., 21.), WETC = rgb(7., 10., 14.)' : 'DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.)'};
+  vec3 ${TIDE ? 'DRY = rgb(14., 13., 14.), WETC = rgb(7., 10., 14.)' : 'DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.)'};
   vec3 FILM = rgb(5., 13., 18.), SHALLOW = rgb(3., 9., 13.), DEEP = rgb(1., 4., 8.);
   vec3 CYAN = rgb(110., 230., 255.), FOAM = rgb(72., 86., 96.), CARVE_LIT = rgb(14., 15., 19.), CARVE_DEEP = rgb(27., 29., 36.);
   // The sheen: sand the water has just left stays a little lighter for a few seconds (wet above 1, from the sim).
