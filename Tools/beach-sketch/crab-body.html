@@ -970,12 +970,16 @@ function setCell(i, kind, pale, carve) {
 }
 // A cell back to the ground: a sand mark where there is one (beach2m), as strong as it still is, else nothing; and a
 // leg over it, if one runs there.
+const TIDE = Q.get('tide') === '1';
 function baseCell(i) {
   SV[0] = 0; SV[1] = 0; SV[2] = 0; setCell(i, 0, -1, -1); KIND[i] = 0; GLY[i] = 0; ov[0][i * 4 + 2] = 0;
   if (MKT[i] > NEVER && crab) {
     const a = markAlpha(i, crab.t);
     if (a > 0.01 && MKI[i]) { SV[2] = 4.99; setCell(i, 0, -1, MKG[i]); ov[2][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }   // the glow's ink
     else if (a > 0.01) { SV[0] = MKL[i] * BR.v; setCell(i, 0, MKG[i], -1); ov[1][i * 4 + 3] = a; KIND[i] = 0; GLY[i] = 0; }
+    // Negative block alpha tags ground ink for the water mask, even
+    // outside the crab's local wetMap. Legs and body overwrite the tag.
+    if (a > 0.01 && TIDE) ov[0][i * 4 + 1] = -1;
   }
   if (LEGF[i] === FRAME && GEO.legs && coverAt(i)) { coverMark(i); LEGF[i] = 0; baseCell(i); return; }
   if (LEGF[i] === FRAME && GEO.legs) { SV[0] = LEGLV[i] * BR.v * GEO.tone; SV[1] = LEGT[i] ? 0 : LEG_BLOCK; SV[2] = 0; setCell(i, 3, LEGG[i], -1); }
@@ -1236,7 +1240,7 @@ const frame = document.getElementById('sw');
 // dry band. Zoomed out (the default since beach2l), the swash test's own framing: 1.05 m (swash-test.html, ZOOM_SHORE).
 const pass = new URLSearchParams({ debug: '1', camera: String(CAM), seed: String(SEED), shore: Q.get('shore') || '1.43' });
 if (CAM !== 2 && !Q.has('shore')) pass.delete('shore');   // the zoomed-out camera's own framing (swash-test.html)
-for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.set(k, Q.get(k));
+for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm', 'tide', 'tideStart', 'tideRate']) if (Q.has(k)) pass.set(k, Q.get(k));
 const together = CAM === 2.8 && Q.get('manta') === '1';
 if (together) {
   pass.set('manta', '1');
