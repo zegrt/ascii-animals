@@ -822,13 +822,14 @@ void main() {
   vec4 a = texelFetch(C0, c, 0), b = texelFetch(C1, c, 0);
   float water = a.x, foam = a.y, glow = a.z, spark = a.w, wet = b.x, depth = b.y, film = b.z, ridge = b.w;
   // Ground.
-  vec3 DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.), FILM = rgb(5., 13., 18.), SHALLOW = rgb(3., 9., 13.), DEEP = rgb(1., 4., 8.);
+  vec3 ${TIDE ? 'DRY = rgb(23., 21., 21.), WETC = rgb(7., 10., 14.)' : 'DRY = rgb(5., 5., 6.), WETC = rgb(2., 4., 6.)'};
+  vec3 FILM = rgb(5., 13., 18.), SHALLOW = rgb(3., 9., 13.), DEEP = rgb(1., 4., 8.);
   vec3 CYAN = rgb(110., 230., 255.), FOAM = rgb(72., 86., 96.), CARVE_LIT = rgb(14., 15., 19.), CARVE_DEEP = rgb(27., 29., 36.);
   // The sheen: sand the water has just left stays a little lighter for a few seconds (wet above 1, from the sim).
   float sheen = clamp(wet - 1.0, 0.0, 1.0) * (1.0 - water);
   wet = min(wet, 1.0);
   vec3 ground = mix(DRY, WETC, wet);
-  ground = mix(ground, FILM, 0.7 * sheen);
+  ${TIDE ? 'ground = mix(ground, rgb(44., 66., 79.), (0.44 + 0.22*hash(c,6)) * sheen);' : 'ground = mix(ground, FILM, 0.7 * sheen);'}
   vec3 sea = mix(SHALLOW, DEEP, smoothstep(0.01, 0.12, depth / max(water, 0.05)));
   ${TIDE ? `sea *= 1.0 + min(film, 0.0);
   film = max(film, 0.0);` : ''}
@@ -838,9 +839,9 @@ void main() {
   vec3 col = ground;
   // Dry sand grain: sparse, dim, fixed; gone where the sand is wet.
   float hg = hash(c, 1);
-  if (hg < 0.2) {
+  if (hg < ${TIDE ? 0.36 : 0.2}) {
     float gi = 1.0 + 9.0 + 3.0 + floor(hash(c, 2) * 4.0);
-    col = mix(col, rgb(150., 142., 130.), 0.15 * (1.0 - wet) * (1.0 - water) * glyph(gi, local, cell));
+    col = mix(col, rgb(150., 142., 130.), ${TIDE ? 0.36 : 0.15} * (1.0 - wet) * (1.0 - water) * glyph(gi, local, cell));
   }
   ${MANTA ? `
   // Reflected slate-blue skin beneath the usual surface lace and foam.
@@ -852,7 +853,7 @@ void main() {
     col = mix(col, rgb(91., 136., 151.) * skin.x${TOGETHER ? ' * 0.90' : ''}, cover * (0.12 + 0.88*g));
   }` : ''}
   // The water's light: glow makes it bright, foam alone stays dim.
-  float lum = 0.35 * foam + 1.3 * glow + 0.5 * ridge + 0.2 * sheen;   // the sheen: the first step or two, no more
+  float lum = 0.35 * foam + 1.3 * glow + 0.5 * ridge + ${TIDE ? 0.27 : 0.2} * sheen;   // the sheen: the first step or two, no more
   float gshare = clamp((1.3 * glow + 0.5 * ridge) / max(lum, 1e-4), 0.0, 1.0);
   vec3 lit = mix(FOAM, CYAN, gshare);
   float tile = smoothstep(0.42, 0.7, lum);

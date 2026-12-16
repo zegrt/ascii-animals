@@ -18,3 +18,11 @@ Both use the high URL plus freeze=1, immediate crabLife.callManta(), sense.wait=
 - Fixed relief and local soak vary damp decay. At (3.52,1.95) m successive waves raised soak from 0.72 at 4 s to 0.83 at 12 and 0.92 at 24. Afterward wetness fell from 1.96 through 1.73 at 26 to 1.00 at 30. Sheen retains the four-second setting.
 - Water state hashes, crab positions and states matched base every 120 steps through 1200 at high 1800×1169 and low 1800×1012. Manta visits ended on steps 1072 and 1026 respectively. Tide off also matched canvas and water at six checkpoints through step 600.
 - M5 Pro Metal, 3 s paused rendering and 7 s live with immediate call and 38 test prints, asynchronous sensing. Both sizes sustained 60 fps, median 16.7 ms. Idle/active p95 17.7/17.5 ms high and 17.3/17.2 ms low. Other GPUs untested.
+
+## Correction 1 · Black sand A
+
+Done locally on board 82615e4, shader 4d811ea. Transplant only swash-test.html and this report onto 5b7c19c. Cyril chose “keep it a”. Inspected the three A previews before editing. Only tide-mode ground colors, sheen, grain and sheen lighting changed. Sea FILM, wear, drying and motion remain unchanged.
+
+- Chrome 159.0.8154.60 headless with Metal, low URL above plus freeze=1, sense.wait=true, stepFrame then render every step, no immediate manta call. Served actual files without preview substitutions. At steps 175, 330 and 425 decoded RGBA matched A exactly, zero differing pixels out of 2,104,200 per frame. With tide omitted the same three frames matched 5b7c19c exactly.
+- High tide at the same steps rendered cleanly. Against 5b7c19c the first changed rows were 735, 980 and 848 respectively (zero-based), below the open water.
+- Live, default sensing and visits, 7 seconds after 1.5 seconds of warm-up. High 1800×1169 and low 1800×1012 both averaged 60.0 fps with median frame interval 16.7 ms and p95 17.1 and 16.9 ms respectively. Measured requestAnimationFrame intervals, not GPU execution time. No new clips or push.
