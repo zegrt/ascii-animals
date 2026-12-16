@@ -41,3 +41,16 @@ Repeat checks above, including measured low/high reach, wave lead-in at normal b
 eight crossings and performance. Append report. Preserve prior clips. Deliver matched
 old/new high tide with breakers at normal speed and a revised accelerated cycle, 60 fps,
 under 50 MB each, inspect both using Video Understanding. Same file limits and local handoff.
+
+## Correction 2 · quieter incoming swell
+
+Cyril on acd0981, "incoming less bright and less prominet but still there".
+Only soften the tide-only advancing face reflection in swash-test.html. Keep a
+faint, readable approach at normal brightness before foam. Watch the glyph threshold
+so it doesn't vanish or pop. Preserve onset, tide range, physics, foam, glow, animals,
+camera and tide-off mode. Reference acd0981 high-c1 right side, 1–3 s.
+Deliver one matched old/new normal-speed high-water comparison, same conditions,
+old left, revised right. Use 6.3 Video Understanding on reference and delivery.
+Measure pre-break brightness, visible coverage and lead time, verify unchanged water,
+foam and tide-off output, continuity and live fps. No new cycle clip needed. Append
+report and preserve prior files. Same local handoff.

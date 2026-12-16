@@ -1050,8 +1050,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     measured travel, eight wet crossings. Distant tracks may reappear on retreat. No merge.
     [Correction 1](briefs/beach3b.md#correction-1--lower-high-water-and-show-incoming-swell)
     built from 25a6f08 with Codex gpt-6.3-astra. Lower high water, hold low and fix abrupt wave onset.
-    beach3b @ acd0981, pending director review. Manager checked both clips with Video Understanding.
+    beach3b @ acd0981, revision requested. Manager checked both clips with Video Understanding.
     Swell visible at 1 s before foam at 2.5 s. Travel 20.64 cm, eight wet crossings. No merge.
+    [Correction 2](briefs/beach3b.md#correction-2--quieter-incoming-swell) building from acd0981
+    with Codex gpt-6.3-astra. Dim only the incoming swell, keep the approach visible.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
