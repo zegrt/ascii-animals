@@ -92,3 +92,102 @@ and scripted combined matched cffc98e and 7fd837d at the 11 original checkpoints
 Live Chrome 159 on M5 Pro completed all six visits at 60 fps, median
 16.7 ms. Right/left p95 was 17.5/17.2 ms at 1012, 17.5/17.1 at 1125
 and 17.1/17.0 at 1169. Done, awaiting director review.
+
+## Step 2 · Stroke and glide, then ambient water
+
+[Original beside propulsion](../Tools/beach-sketch/clips/beach2z-propel.mp4) ·
+[Speed and wing phase](../Tools/beach-sketch/clips/beach2z-speed.png) ·
+[Run A](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1169&dpr=1&ui=0&water=propel)
+
+The left panel is the seed 7 rightward clip from 8b99b16. The right is the
+new swimmer with ambient drift disabled. Both use the original 1800 × 1169
+view, a pad row and a label above. The comparison ends with the shorter
+recording, 4.75 s after A stops forcing. The camera, fin deformation, light
+and crab are unchanged. The host only forwards the visit water selector.
+
+The 0.40 s rise starts 0.91 s after each inner fold. A half cosine drives
+the rise and exponential drag takes speed back to 0.180 m/s. Scaling the
+area of each pulse preserves the old 31 units/s × period plus 42 units of
+travel. Across four complete beats the largest mean speed difference from
+8b99b16 was 0.00016 m/s. The cadence still comes from the same seeded
+3.72–4.28 s intervals. The swimmer turns toward the next route point over
+0.95 s and held its bearing exactly on all four glides. Live depth below
+15 mm can interrupt a glide.
+
+At 60 Hz, centre displacement yielded peaks of 0.326, 0.342, 0.332, 0.323
+and 0.337 m/s at 1.23, 5.42, 9.15, 13.15 and 17.43 s. That is 1.79–1.90×
+the preceding glide minimum. At each peak both tips averaged about
+0.24 m/s downward. Maximum downward velocity of the paired trailing edges
+at radius 60/75 followed by 0.12–0.15 s. Each push adds an aft impulse to
+the moving strips. At near-peak impulse in still water, mean axial velocity
+at those strips relative to unforced water was −0.19 to −0.24 m/s across
+both directions, all 25 samples pointing back.
+
+### Matched water tests
+
+The default visit keeps the normal seeded waves. Still and current tests
+suppress incoming waves. East and west relax offshore velocity toward
+±0.046 m/s in the water solver, including during warm-up. Each row uses
+seed 7, synchronous capture as above and five seconds of wake after exit.
+Mean speed is alongshore over the active crossing. Heading is positive
+toward land.
+
+| Water | Clip | Mean m/s | Centre x at 10 s (m) | Heading at 10 s |
+|---|---|---:|---:|---:|
+| [Still](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1169&dpr=1&ui=0&water=still) | [MP4](../Tools/beach-sketch/clips/beach2z-still.mp4) | 0.248 | 2.016 | −1.1° |
+| [Against](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1169&dpr=1&ui=0&water=west) | [MP4](../Tools/beach-sketch/clips/beach2z-against.mp4) | 0.205 | 1.600 | +4.4° |
+| [With](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1169&dpr=1&ui=0&water=east) | [MP4](../Tools/beach-sketch/clips/beach2z-with.mp4) | 0.292 | 2.429 | −7.4° |
+| [Breaker](../Tools/beach-sketch/crab-body.html?manta=1&visits=1&seed=7&screen=1800x1169&dpr=1&ui=0&water=breaker) | [MP4](../Tools/beach-sketch/clips/beach2z-breaker.mp4) | 0.258 | 2.161 | +2.1° |
+
+The existing 32 × 32 survey reads live depth and the companion solver's
+depth and velocity together every 12 ticks. That solver starts with a GPU
+copy at entry, sees the bed, waves and legs, and omits fin forces. This costs
+an extra water solve during the visit. No full-grid readback or crab slots
+are used for behavior. The swimmer averages a strip 0.32–0.87 m ahead,
+filters it with a 0.9 s time constant and limits entrainment to 0.060 m/s
+alongshore and 0.027 m/s across shore. It adds this drift to water-relative
+propulsion and anticipates part of it when aiming the next stroke. Turning
+off fin forces in the test harness reproduced the complete motion traces
+exactly in still water and breakers (1,097 and 1,055 active steps).
+
+### Step 2 checks
+
+| Height | Seed | Visible frames | Force off | Min cell / tip A / tip B (mm) |
+|---|---|---|---|---|
+| 1012 | 7 | 59–1040 | 1047 | 29.6 / 87.8 / 24.4 |
+| 1012 | 13 | 51–1145 | 1155 | 24.9 / 27.1 / 91.9 |
+| 1125 | 7 | 59–1042 | 1050 | 30.0 / 88.3 / 27.9 |
+| 1125 | 13 | 51–1150 | 1159 | 28.5 / 30.0 / 92.7 |
+| 1169 | 7 | 59–1047 | 1056 | 31.0 / 92.1 / 34.2 |
+| 1169 | 13 | 50–1159 | 1169 | 33.0 / 35.3 / 95.9 |
+
+All six default crossings cleared the breakers without dry coverage, gaps,
+stalls or residual force or glyphs. Both tips reversed at least 11 times.
+The largest tail step was 6.35 mm. The wider raw-depth box including
+offscreen travel stayed above 16 mm. The A, still, against and with captures
+also had continuous wet coverage, with minimum cell depths of 33.4, 28.0,
+26.0 and 30.6 mm. At each height, seed 7 replay matched all 25 pairs of
+PNG and water SHA-256 hashes through frame 1409. Full water reads were
+test instrumentation only.
+
+Solo manta, crab only and scripted combined matched 7fd837d and 8b99b16
+at all 11 original PNG and water checkpoints. The visit-only shader
+expression keeps the scripted force calculation byte-for-byte intact.
+
+Video Understanding showed both panels clear at the start and trailing
+light at 8.33 and 12.50 s. At 10 s the following current had carried the
+manta well beyond the opposing-current position. In the breaker clip a
+crest passed the crab at 10.71 s and the manta was gone by 17.86 s.
+In still water faint patches remained at 22.73 s. The five-second wake
+window shows fading, not complete extinction. The crab sees different
+water in the four tests, so its movements can diverge.
+
+ffprobe and framemd5 verified 60 fps with consecutive timestamps and
+unique decoded frames throughout. Comparison, still, against, with and
+breaker contain 1,383, 1,398, 1,631, 1,234 and 1,356 frames. The largest
+is 31,416,077 bytes. Capture used local files with no listening port.
+
+Live headless Chrome 159 on M5 Pro completed both default visits at
+1800 × 1169 and 60 fps. Median frame interval was 16.7 ms in both
+directions, p95 16.9 ms right and 17.5 ms left. Slower GPUs remain
+untested. Step 2 complete, awaiting director review.

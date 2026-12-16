@@ -56,6 +56,12 @@ const Q = new URLSearchParams(location.search);
 // the metres per point change, as between 2 and 5.
 // The combined preview keeps the same units and aspect, with walking room below the pass.
 const TOGETHER = Q.get('camera') === '3.4' && Q.get('manta') === '1';
+const VISITS = TOGETHER && Q.get('visits') === '1';
+// Matched visit tests. By default keep the seeded breakers. 'propel'
+// keeps those waves but disconnects the swimmer from ambient advection.
+const WATER = VISITS ? Q.get('water') : null;
+const CALM = ['still','east','west'].includes(WATER);
+const CURRENT = WATER==='east' ? .046 : WATER==='west' ? -.046 : 0;
 const CAMERA = TOGETHER ? 3.4 : Q.get('camera') === '5' ? 5 : parseFloat(Q.get('camera')) === 2.8 ? 2.8 : 2, ZOOM = CAMERA === 2.8 || TOGETHER;
 const PT_PER_M = 1800 / CAMERA;                       // the one number
 
@@ -282,6 +288,8 @@ void main() {
     v = sqrt(uG / d0) * (2.0 * etaIn(x, uT) - (sD.r - d0));
     u = 0.0;
   }
+  // Sustain the test current in the wet offshore strip, in both solves.
+  ${CURRENT ? `u += uDT * 0.8 * smoothstep(0.02,0.05,s.r) * (${CURRENT} - u);` : ''}
   if (p.y >= NY - 2) v = 0.0;
   o = vec4(s.r, u, v, 0.0);
 }`;
@@ -351,7 +359,7 @@ uniform sampler2D C; uniform float uVC;
 ${WAKE ? `
 uniform vec4 uEdge[${FIN_COUNT}], uMotion[${FIN_COUNT}];
 uniform vec2 uAxis, uCenter;
-uniform bool uForce;` : ''}
+uniform bool uForce;${VISITS ? ' uniform float uPush;' : ''}` : ''}
 out vec4 o;
 float w(ivec2 p) { return abs(texelFetch(C, W(p), 0).x); }
 void main() {
@@ -376,7 +384,7 @@ void main() {
       vec2 slip = motion.xy-water;
       float heave = abs(motion.z);
       float drive = heave * (0.45 + max(0.0,dot(slip,uAxis)));
-      o.xy += w*w*w*edge.z*( (0.28 + 5.0*heave)*slip - 5.2*drive*uAxis );
+      o.xy += w*w*w*edge.z*( (0.28 + 5.0*heave)*slip - ${VISITS ? '(5.2*drive + uPush)' : '5.2*drive'}*uAxis );
     }
   }` : ''}
 }`;
@@ -1020,30 +1028,54 @@ if (MANTA) {
     }
     // A separate coarse survey of the swept envelope, including the two
     // fully extended wings. Allow for low water even at the top of a surge.
-    const survey = compile(FS_SENSE), patch = target(SENSE_N,SENSE_N);
+    // Read live depth and undisturbed velocity together. The companion
+    // solve sees the same bed, waves and legs, but never a fin impulse.
+    const survey = compile(HEAD + `
+      uniform sampler2D Ambient;
+      uniform ivec2 uO, uStride;
+      out vec4 o;
+      void main() {
+        ivec2 p = uO + ivec2(gl_FragCoord.xy)*uStride;
+        vec4 a = texelFetch(Ambient,W(p),0);
+        o = vec4(st(p).r, a.gb, a.r);
+      }`), patch = target(SENSE_N,SENSE_N);
     const depths = new Float32Array(SENSE_N*SENSE_N*4);
+    let flowX = 0, flowY = 0, liveDepth;
     function clearance(x,y,heading) {
       const i0 = Math.floor((VIEW.x+x-dir*.29)/DX);
       const j0 = Math.floor((VIEW.y+y-.58)/DX);
-      run(survey,patch,{S:SA.t,B:BED.t,D:DA.t},u=>{
+      run(survey,patch,{S:SA.t,Ambient:control?.t ?? SA.t},u=>{
         gl.uniform2i(u.uO,i0,j0); gl.uniform2i(u.uStride,dir*6,6);
       });
       gl.readPixels(0,0,SENSE_N,SENSE_N,gl.RGBA,gl.FLOAT,depths);
-      let min = Infinity;
+      liveDepth = Infinity;
+      let min = Infinity, vx = 0, vy = 0, count = 0;
       for (let i=0;i<SENSE_N;i++) for (let j=0;j<SENSE_N;j++) {
         const ahead = i*6*DX-.29, across = j*6*DX-.58;
         if (Math.abs(across-Math.max(0,ahead)*heading)>.47) continue;
         const col = i0+dir*i*6;
         const row = j0+j*6;
         if (col<0 || col>=NX || row<0 || row>=NY) continue;
-        min = Math.min(min,depths[4*(j*SENSE_N+i)],-bedData[row*NX+col]-.003);
+        const k = 4*(j*SENSE_N+i);
+        liveDepth = Math.min(liveDepth,depths[k]);
+        min = Math.min(min,depths[k+3],-bedData[row*NX+col]-.003);
+        if (ahead>.32 && Math.abs(across-ahead*heading)<.19 && depths[k+3]>.02) {
+          vx += depths[k+1]; vy += depths[k+2]; count++;
+        }
+      }
+      // Average the forward strip, then low-pass at 5 Hz (0.9 s time
+      // constant). Limit how much of a breaking crest carries the disc.
+      if (count && WATER!=='propel') {
+        const blend = 1-exp(-12*DT_FRAME/.9);
+        flowX += blend*(Math.max(-.06,Math.min(.06,vx/count))-flowX);
+        flowY += blend*(.027*Math.tanh(vy/count/.027)-flowY);
       }
       return min;
     }
     let s = -.48, y = route(s), heading = Math.atan(slope(s)), bank = 0;
     const worldX = () => dir===1 ? s : CAMERA-s;
     let depth = clearance(worldX(),y,heading);
-    if (depth < .014) return { done:true };
+    if (Math.min(depth,liveDepth) < .014) return { done:true };
     const history = [];
     function snapshot(t) {
       const yaw = dir===1 ? heading : PI-heading;
@@ -1059,31 +1091,47 @@ if (MANTA) {
     history.push({x:worldX()-.66*cos(yaw),y:y-.66*sin(yaw),d:-.45});
     extend(0);
     const swim = {dir,history,now:snapshot(0),done:false};
-    let tick = 0;
+    // The outer fin is sweeping down and aft about a second after the
+    // inner fold. Raise speed over 0.4 s, then coast with linear drag.
+    const lag = .91, rise = .4, floor = .18;
+    let tick = 0, cycle = 0, bearing = heading;
     swim.step = () => {
       const t = ++tick*DT_FRAME;
       extend(t);
-      // Integrate the same thrust pulse as distance(), across one tick.
-      let ds = 31*DT_FRAME;
-      for (const start of strokes) {
-        const a = t-start-1.31;
-        ds += 21*(Math.tanh(a/.79)-Math.tanh((a-DT_FRAME)/.79));
-      }
-      ds *= unit;
+      while (t >= strokes[cycle+1]+lag) cycle++;
+      const age = t-strokes[cycle]-lag, period = strokes[cycle+1]-strokes[cycle];
+      const travel = (31*period+42)*unit;
+      // Integrate the half-cosine rise and exponential coast analytically
+      // to keep the original distance per beat, even with unequal glides.
+      const drag = .64/(period-rise), decay = exp(-.64);
+      const area = rise/2 + 1/drag - (period-rise)*decay/(1-decay);
+      const gain = (travel-floor*period)/area;
+      const f = Math.min(1,age/rise);
+      const pulse = age<rise ? .5*(1-cos(PI*f)) : (exp(-drag*(age-rise))-decay)/(1-decay);
+      const speed = floor+gain*pulse;
+      const ds = speed*DT_FRAME;
+      swim.push = age<rise ? 1.5*sin(PI*f) : 0;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
-      const avoid = Math.min(.14,2.4*(route(s)-lane),Math.max(0,(.029-depth)*9));
-      const goal = slope(s)+2.4*(route(s)-y)-avoid;
-      const turn = (Math.atan(goal)-heading)*2.6;
+      // Aim along the next chord during the beat. Hold that bearing
+      // through the coast unless the depth survey calls for avoidance.
+      if (age < DT_FRAME) {
+        const target = route(s+travel+dir*flowX*period);
+        const avoid = Math.min(.12,Math.max(0,(.024-depth)*8));
+        bearing = Math.atan2(target-y-flowY*period*.55,travel)-avoid;
+      }
+      const emergency = liveDepth<.015 ? Math.max(0,heading+.12) : 0;
+      const turn = (bearing-heading)*5*Math.max(0,1-age/.95) - emergency;
       heading += turn*DT_FRAME;
       bank += (dir*.16*Math.tanh(turn*10)-bank)*DT_FRAME*3;
-      s += ds*cos(heading); y += ds*sin(heading);
+      s += ds*cos(heading) + dir*flowX*DT_FRAME;
+      y += ds*sin(heading) + flowY*DT_FRAME;
       swim.prev = swim.now;
       swim.now = snapshot(t);
       swim.done = s > CAMERA+.66;
     };
     return swim;
   }
-  if (TOGETHER && Q.get('visits')==='1') submerged.start = crossing;
+  if (VISITS) submerged.start = crossing;
   // Scan projected strips at sub-row spacing, integrating horizontal
   // coverage exactly so the thin edges don't sparkle across the grid.
   function triangle(a,b,c,shade) {
@@ -1115,6 +1163,7 @@ if (MANTA) {
       for (let j=i; j<i+3; j++) motion[j] = (motion[j]-edge[j])/DT_FRAME;
       edge[i+2] = edge[i+3];
     }
+    if (visit) gl.uniform1f(u.uPush,visit.push);
     gl.uniform4fv(u.uEdge,edge); gl.uniform4fv(u.uMotion,motion);
     gl.uniform2fv(u.uAxis,axis); gl.uniform2fv(u.uCenter,center);
   };
@@ -1359,6 +1408,7 @@ function scheduleWaves(t) {
 const WA = new Float32Array(16), WB = new Float32Array(16);
 function packWaves() {
   WA.fill(0); WB.fill(0);
+  if (CALM) return;
   waves.slice(-4).forEach((w, k) => { WA.set([w.t0, w.amp, w.Td, w.D], k * 4); WB.set([w.p1, w.p2, w.p3, w.env], k * 4); });
 }
 
@@ -1456,7 +1506,7 @@ function stepFrame() {
   if (SCRIPT) { const [x, y] = scriptAt(simT - clipT0); fingerFeed(x, y); }
   fingerStep(simT);
   run(P.bed, BED, { B0: bedTex }, u => { gl.uniform1f(u.uT, simT); gl.uniform1f(u.uRag, K.runnel); });
-  if (control) advanceWater(control,false);
+  if (control && (FLOW || !visit.done)) advanceWater(control,false);
   if (visit && !visit.done) visit.step();
   advanceWater(SA,FORCE && ready && (visit ? !visit.done : simT-clipT0 < PASS_END));
   simT += DT_FRAME; frameN++;
@@ -1680,7 +1730,7 @@ async function start() {
   clipT0 = simT;
   ready = true;
   if (submerged.start) visit = submerged.start();
-  if (FLOW) {
+  if (FLOW || (visit && !visit.done && WATER!=='propel')) {
     control = target(NX,NY);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,SA.fb);
     gl.blitFramebuffer(0,0,NX,NY,0,0,NX,NY,gl.COLOR_BUFFER_BIT,gl.NEAREST);

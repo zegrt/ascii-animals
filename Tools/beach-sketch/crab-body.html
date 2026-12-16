@@ -1236,7 +1236,10 @@ for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm']) if (Q.has(k)) pass.s
 const together = CAM === 2.8 && Q.get('manta') === '1';
 if (together) {
   pass.set('manta', '1');
-  if (Q.get('visits') === '1') pass.set('visits', '1');
+  if (Q.get('visits') === '1') {
+    pass.set('visits', '1');
+    if (Q.has('water')) pass.set('water', Q.get('water'));
+  }
   pass.set('freeze', '1');  // Release the common clock once both layers are ready.
   pass.set('camera', '3.4');
   if (!Q.has('shore')) pass.set('shore', '0.69');
