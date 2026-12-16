@@ -78,7 +78,7 @@ const TIDE = Q.get('tide') === '1';
 const tideStart = Number(Q.get('tideStart')) % 1200 || 0;
 const tideRate = Math.max(1, Math.min(60, Number(Q.get('tideRate')) || 1));
 function level(seconds) {
-  return TIDE ? -.15*SLOPE*Math.cos((tideStart + seconds*tideRate)*Math.PI/600) : 0;
+  return TIDE ? -SLOPE*(.05 + .10*Math.cos((tideStart + seconds*tideRate)*Math.PI/600)) : 0;
 }
 const G = 9.81;
 // Pace (the director: "a bit slower the waves and water receeding especially", beach1d). WAVE scales the speed of the
@@ -733,6 +733,18 @@ void main() {
       float sp = d.b > 0.0 ? (d.b < 0.333 ? d.b / 0.333 : exp(-(d.b - 0.333) * 5.6)) : 0.0;   // up in 0.15 s, gone by 0.45 s
       a0 += w * vec4(wp, d.r * mask, d.g * (0.45 + 0.55 * mask), sp);
       float rg = ty < NY ? ridge(t, s.r, b) : 0.0;
+      ${TIDE ? `
+      // A broad swell has too little curvature for the wake light. Catch
+      // reflections on its advancing face, before it folds into a bore.
+      if (s.b > 0.0 && s.r > 0.01 && ty + 20 < NY) {
+        ivec2 ahead = t + ivec2(0, 20);  // 12.5 cm shoreward
+        float eta = s.r + b;
+        float drop = eta - (st(ahead).r + bed(ahead));
+        float face = smoothstep(0.0, 0.004, drop) * smoothstep(0.0, 0.09, s.b)
+                   * smoothstep(0.0, 0.012, eta) * smoothstep(0.01, 0.03, s.r);
+        // Broken glints below the tile threshold, no dye in the water.
+        rg = max(rg, face * (0.38 + 0.36 * hash(c, 17)));
+      }` : ''}
       a1 += w * vec4(d.a, s.r, smoothstep(0.0003, 0.004, s.r) * (1.0 - smoothstep(0.004, 0.02, s.r)), rg);
       wsum += w;
     }
