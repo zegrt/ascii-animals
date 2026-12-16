@@ -27,3 +27,16 @@ retreat and a drying example at original brightness. Label any time compression.
 Video Understanding. Report URLs, timings, measurements and limits. Commit
 locally only, no push, no private paths in commits. Stop for director review.
 End with report in: beach3c, status, commit, changed files and clip paths.
+
+## Correction 1 · black sand A
+
+Cyril chose “keep it a” from the low-tide preview. Apply A exactly on 5b7c19c,
+no warmth from B. In tide mode only, swash-test.html ground shader, RGB dry
+(23,21,21), wet (7,10,14). Replace the ground sheen mix with
+`ground = mix(ground, rgb(44., 66., 79.), (0.44 + 0.22*hash(c,6)) * sheen);`
+Keep FILM for sea unchanged. Grain cutoff 0.36 and grain opacity factor 0.36.
+Sheen contribution to lum 0.27. Preserve tide-off, wear, drying and motion.
+Verify against the supplied A captures at steps 175, 330 and 425. Same low URL
+as report with freeze=1, sense.wait=true, stepFrame and render every step, no
+immediate manta call. Check high tide, tide off parity and performance. Append
+measurements to reports/beach3c.md. No new clip required. Local commits only.
