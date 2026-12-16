@@ -95,7 +95,7 @@ class Fleas {
         f.u = Math.min(1, f.u + dt / f.dur);
         const e = f.st === F.FALL ? f.u * f.u : f.u;   // dropped: it falls; a hop: steady across, an arc up
         f.x = f.sx + (f.tx - f.sx) * e; f.y = f.sy + (f.ty - f.sy) * e;
-        f.z = f.st === F.FALL ? f.hz * (1 - f.u * f.u) : f.hz * Math.sin(Math.PI * f.u);
+        f.z = f.st === F.FALL ? f.hz * (1 - e) : f.hz * Math.sin(Math.PI * f.u);
         if (f.u < 1) continue;
         if (f.st === F.FALL && !f.ok && (f.timer += dt) < 0.3) continue;   // (its water not known yet: a moment more)
         f.z = 0;

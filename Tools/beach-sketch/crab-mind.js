@@ -505,13 +505,13 @@ class CrabMind {
     c.carry = st === S.THREAT || st === S.POUNCE ? 1 : 0.06;
     // After a flea: stop-start, a dash, then a freeze (only the eyes move), each its own length.
     if (st === S.STALK) {
-      const tx = this.prey[this.tgt * PREY], ty = this.prey[this.tgt * PREY + 1];
-      const G = GAIT, d = hyp(tx - this.x, ty - this.y), stop = G[6];
+      const o = this.tgt * PREY, dx = this.prey[o] - this.x, dy = this.prey[o + 1] - this.y;
+      const G = GAIT, d = hyp(dx, dy), stop = G[6];
       if (this.dash > 0) { this.dash -= dt; if (this.dash <= 0) this.halt = this.r(G[2], G[3]); }
       else if (this.halt > 0) this.halt -= dt;
-      else if (d > stop + 0.02 && this.prey[this.tgt * PREY + 2] !== 3) { this.dash = this.r(G[0], G[1]); this.dashV = this.r(G[4], G[5]); }
+      else if (d > stop + 0.02 && this.prey[o + 2] !== 3) { this.dash = this.r(G[0], G[1]); this.dashV = this.r(G[4], G[5]); }
       const k = Math.max(0, d - stop) / Math.max(d, 1e-3);
-      this.goTo(this.x + (tx - this.x) * k, this.y + (ty - this.y) * k, this.dash > 0 ? this.dashV : 0, false);
+      this.goTo(this.x + dx * k, this.y + dy * k, this.dash > 0 ? this.dashV : 0, false);
       if (this.dash <= 0) { this.moving = false; c.freeze = this.since > 0.5 ? 1 : 0; }
       else c.acc = 5;                                    // a dash: quick off the mark
     }

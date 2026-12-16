@@ -40,12 +40,6 @@
    a sparkle (one dinoflagellate flash)  0.45 s (up in 0.15)    -                  -
    sim grid                              6.25 mm                 5.6 pt (finer      2.25 pt
                                                                  than a cell)
-   measured in this sim (x 2.5 m, seed 7, at wave 1, drain 1): front 0.5 to 0.6 m/s at the shoreline (450 to
-   540 pt/s at camera 2), run-up 0.83 m in about 2.3 s, drain 2 to 2.5 s as a 1 mm film at about 0.3 m/s. Slower
-   than the sheet above; see the beach1c report.
-   at the pace kept (wave 0.8, drain 0.6, the director's "a bit slower"), 12 run-ups at x 2, 2.5 and 3 m against the
-   same waves at wave 1, drain 1: the run-up moves at 0.79 x the speed and reaches 0.9 x as far, the drain moves at
-   0.58 x the speed and takes 1.56 x as long. See the beach1d report.
    incoming waves: each skewed 5 to 15 degrees at the shoreline (either way), height varying along the crest.
    Sources and estimates: Tools/beach-sketch/reference.md, "Close up".
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -386,7 +380,7 @@ void main() {
   // edge entrains water, while both signs of heave shed an aft jet.
   vec2 xy = gl_FragCoord.xy * DX;
   // The breaker confinement gain can sustain grid-scale eddies
-  // in open water. Fade it out offshore in both arms of the experiment.
+  // in open water. Fade it out offshore in both the live and control water.
   o.xy *= smoothstep(0.95,1.32,xy.y);
   if (uForce && distance(xy,uCenter) < 0.59) {
     vec2 water = 0.5 * (st(p).gb + vec2(st(p-ivec2(1,0)).g, st(p-ivec2(0,1)).b));
@@ -1771,6 +1765,12 @@ function advanceWater(state,force) {
     }, t + DT);
   }
 }
+function breakUniforms(u) {
+  gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
+  gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi);
+  gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi);
+  gl.uniform1f(u.uBrkV, K.brkVary);
+}
 function stepFrame() {
   sensePick();
   if (HOOK.step) HOOK.step(simT - clipT0, DT_FRAME);
@@ -1787,7 +1787,7 @@ function stepFrame() {
   // Dye.
   run(P.curl, CURL, { S: SA.t, B: BED.t });
   if (ONS.on) {                          // debug: where the waves break (the same breaks the dye pass is about to see)
-    run(ONS.prog, ONS.B, { S: SA.t, B: BED.t, D: DA.t, A: ONS.A.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi); gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform1f(u.uBrkV, K.brkVary); gl.uniform1f(u.uT, simT); });
+    run(ONS.prog, ONS.B, { S: SA.t, B: BED.t, D: DA.t, A: ONS.A.t }, u => { gl.uniform1f(u.uDT, DT_FRAME); breakUniforms(u); gl.uniform1f(u.uT, simT); });
     [ONS.A, ONS.B] = [ONS.B, ONS.A];
   }
   run(P.dye1, DT1, { S: SA.t, B: BED.t, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
@@ -1798,8 +1798,8 @@ function stepFrame() {
       gl.uniform1i(u.uResetWash, resetWash); resetWash = false;
     }
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
-    gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
-    gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform1f(u.uBrkV, K.brkVary); gl.uniform1f(u.uFlash, K.flash); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
+    gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); breakUniforms(u);
+    gl.uniform1f(u.uFlash, K.flash); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
     gl.uniform2f(u.uPace, WAVE, DRAIN); gl.uniform2f(u.uFilm, K.foamLifeFilm, K.sheen);
     gl.uniform4f(u.uK2, K.sparkWet, K.sparkFinger, K.foamLifeWater, K.foamLifeSand);
     gl.uniform1f(u.uSparkWake, K.sparkWake); gl.uniform2f(u.uRidge, K.ridgeLo, K.ridgeHi);

@@ -20,41 +20,16 @@
 <script>
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-   One ghost crab living on the approved swash test. The body and its look are beach2b to beach2e (spec:
-   docs/plans/2026-12-12-crab-fundamentals.md); its life is beach2f (spec: docs/plans/2026-12-12-crab-life.md, step 1):
-   a small mind (crab-mind.js) instead of a script, the water reaching the crab (depth and flow read back from the
-   sim one frame late: it feels a run-up coming, is pushed or tumbled, stays wet a while), the live pointer, one speed
-   rule, and a still pose for settle(). beach2m (the page's 4c), for the 2.8 m frame: home is off screen just below
-   the bottom edge, no hole on screen; it digs itself into the sand where it is (eyes up) and heaves out again; what
-   it does to the sand is drawn as sand marks (a churned hump, the pit it leaves, prints that glow on wet sand, sand
-   balls where it fed), never black, gone in about 30 s; and the water both ways: its legs are posts the water flows
-   round in the sim (swash-test.html, legs()), with a wake of glow and flashes behind them. beach2n: digging in is a
-   sinking: the legs working and folding in while sand covers the body from the edges inward, cell by cell, over
-   1.7 s, never a frame where the body vanishes. beach2o: the claws drawn as the shell is (beach2m's tiles, shape and
-   poses), only in their own shade: bone, the director's pick. beach2q (the page's 4d), the gestures: a click drops
-   a sand flea (crab-flea.js) that a hungry crab stalks, pounces on and eats, and a full one watches; the pointer held
-   still about 3 s on the beach and a crab left alone a while edges over and stays beside it, until the pointer moves.
-
-   Built like the Web's spiders (Sources/OceanKit/Web/Spider.swift): one body the sim moves and the painter reads
-   every frame. Position, a sprung heading, body height, a rise into the threat stance, four legs a side with the
-   feet planted in the world (a foot moves only when it steps), two arms with claws (the big one on the crab's right),
-   two eye stalks. Drawn as the spiders are (WebPainter.swift, drawSpider), every cell one sharp thing:
-   - a solid lit tile with a dark glyph carved into it, where the body covers most of the cell;
-   - a bare pale glyph with no tile where it covers part of it (: ; for more, . ' , for less);
-   - a leg: a pale stroke glyph on a dim tile, one cell wide, each segment a stable line of cells from joint to joint
-     with the glyph its angle gives (/ \ |, and for a flat one ¯ - _ by where the leg crosses the cell, as the
-     spiders' lineGlyph, so a flat leg reads as a line at its angle rather than a row of -);
-   - each eye one whole cell, a dark bead on its pale stalk.
-   Lean (the page's section 8): nothing is allocated per frame (fixed pools and typed arrays); when only the eyes
-   move, only the cells around the eyes are sampled again.
+   The water simulation in swash-test.html drives both layers. Each step reads the previous water
+   sample, updates the crab and fleas, and puts the feet back into the flow. A click drops a flea.
+   The painter samples the body into carved tiles and bare edge glyphs. Planted feet stay in world
+   coordinates. When only the eyes move, only the cells around them need resampling.
 
    True size: a 15 cm shell at the 2 m camera (900 pt per metre), 21 cm at the 2.8 m camera it opens at (beach2l).
    Light from the top left.
    URL: ?seed (the waves and the crab), ?crab=1 brightness, ?screen, ?dpr, ?fps, ?freeze, ?warm as the swash test;
-   ?camera: 2.8 by default (beach2l, the director's framing: the still water line 1.05 m above the bottom), or 2 for
-   the beach2g framing: the crab the same size on screen (bigger in the world) at either;
-   ?manta=1 adds the submerged pass in a wider 3.4 m frame.
-   ?shore (metres of beach from the screen's bottom up to the still water line: 1.43 at camera 2, 1.05 zoomed out);
+   ?camera=2 or 2.8 (default). With the default camera, ?manta=1 selects the combined 3.4 m view.
+   ?shore sets metres from the bottom to still water (1.43 at 2 m, 1.05 at 2.8 m, 0.69 combined).
    ?ui=0 hides the slider; ?test=1 loads crab-test.js (clips, scenes, measures, and the old clip script).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 
@@ -159,7 +134,6 @@ class Crab {
   update(cmd, water) {
     const dt = this.dt;
     this.t += dt;
-    const wasFrozen = this.frozen;
     this.frozen = !!cmd.freeze; this.skid = !!cmd.skid;
     const tumbling = cmd.tumble > 0;
     this.tumble += ((tumbling ? 1 : 0) - this.tumble) * (1 - Math.exp(-dt / 0.08));
@@ -869,7 +843,7 @@ function printStep(C, t) {
 // water it sends out a ring of glow (the sim stirs the plankton in a widening ring, swash-test.html uRing); landing on
 // wet sand, or tumbling, it stirs a little glow as a foot does (the sim's stir slots 8 to 10). A fixed pool of 3.
 const FLEA_TONE = [206, 188, 148], FLEA_LV = 0.92, NFLEA = 3;
-const FLC = new Int32Array(NFLEA).fill(-1), FLS = new Float64Array(NFLEA), FLT = new Float64Array(NFLEA);   // its cell last frame; since it moved; since taken
+const FLC = new Int32Array(NFLEA), FLS = new Float64Array(NFLEA), FLT = new Float64Array(NFLEA);   // its cell last frame; since it moved; since taken
 const RING = { on: false, x: 0, y: 0, t: 0 };
 let FLEAS = null;
 // A click: a flea lands where it was (the oldest goes if there are three).
@@ -971,9 +945,10 @@ function coverMark(i) {
 // ─── The painter: every cell the crab may touch, sampled at 12 points (no motion blur) ─────────────────────────
 let S = null, COLS = 0, ROWS = 0, CW = 0, CHh = 0, VIEW = null, VX = 0, VY = 0, PT = 900, GI = {};
 const BR = { v: clamp(parseFloat(Q.get('crab')) || 1, 0.3, 2) };
-const NF = 8, ACC = new Float32Array(64 * 64 * NF), BB = new Float64Array(15 * 4), ROWL = new Int32Array(16), CELL = new Int32Array(16);
+// Each cell consumes its eight float sums before the next cell starts.
+const ACC = new Float32Array(8), ROWL = new Int32Array(16), CELL = new Int32Array(16);
 const RAMP8 = [':', ';', 't', '%', 'S', 'X', '8', '#'];
-let RAMPI = new Uint8Array(8);
+let RAMPI;
 const SX = 3, SY = 4, NS = SX * SY;
 // What each cell is, the last frame painted: 0 empty, 1 tile, 2 bare glyph, 3 leg, 4 eye; and its glyph.
 // The claws in their own shade (beach2o): drawn exactly as the shell is, only their colour differs. A cell takes the
@@ -1090,12 +1065,11 @@ function paint(C) {
   hasPE = hasE; if (hasE) PEBOX.set(EBOX);
 }
 function paintBody(c0, c1, r0, r1, shadow) {
-  const cw = CW / PT, ch = CHh / PT, sd = SHADOW, B = BR.v * GEO.tone, bw = c1 - c0 + 1;
-  if (bw <= 0 || r1 < r0) return;
-  ACC.fill(0, 0, bw * (r1 - r0 + 1) * NF);
+  const cw = CW / PT, ch = CHh / PT, sd = SHADOW, B = BR.v * GEO.tone;
+  if (c1 < c0 || r1 < r0) return;
   for (let r = r0; r <= r1; r++) {
     const ya = VY + r * ch, yb = ya + ch;
-    let nr = 0; for (let m = 0; m < NORD; m++) { const q = PR[ORDER[m]]; if (q.k !== 3 && q.y0 < yb && q.y1 > ya) ROWL[nr++] = m; }
+    let nr = 0; for (let m = 0; m < NORD; m++) { const q = PR[ORDER[m]]; if (q.k !== 3 && q.y0 < yb && q.y1 > ya) ROWL[nr++] = ORDER[m]; }
     for (let c = c0; c <= c1; c++) {
       const i = r * COLS + c, i4 = i * 4, wx = VX + (c + 0.5) * cw, wy = VY + (r + 0.5) * ch;
       // The shadow: a soft patch the shape of the shell, cast down and right.
@@ -1105,23 +1079,22 @@ function paintBody(c0, c1, r0, r1, shadow) {
       }
       if (!nr) continue;
       const xa = VX + c * cw, xb = xa + cw;
-      let n = 0; for (let m = 0; m < nr; m++) { const q = PR[ORDER[ROWL[m]]]; if (q.x0 < xb && q.x1 > xa) CELL[n++] = ORDER[ROWL[m]]; }
+      let n = 0; for (let m = 0; m < nr; m++) { const q = PR[ROWL[m]]; if (q.x0 < xb && q.x1 > xa) CELL[n++] = ROWL[m]; }
       if (!n) continue;
-      // hitAt reads CELL as pool indices through PR: give it an identity view of this cell's list.
-      const o = ((r - r0) * bw + (c - c0)) * NF;
+      ACC.fill(0);
       for (let j = 0; j < SY; j++) for (let s = 0; s < SX; s++) {
         const fy = (j + 0.5) / SY, h = (HXY[0] = VX + (c + (s + 0.5) / SX) * cw, HXY[1] = VY + (r + fy) * ch, hitAt(CELL, n - 1));
         if (!h) continue;
         const w = h[6];
-        ACC[o] += w; ACC[o + 1] += h[0] * w; ACC[o + 2] += h[2] * w; ACC[o + 3] += fy * w;
-        if (h[5] >= 0) { ACC[o + 4] += w; ACC[o + 5] = h[5]; }
-        if (h[1] === PART.shell) ACC[o + 7] += w; else if (h[1] <= PART.finger) ACC[o + 6] += w;   // the shell; a claw (arm, palm, finger)
+        ACC[0] += w; ACC[1] += h[0] * w; ACC[2] += h[2] * w; ACC[3] += fy * w;
+        if (h[5] >= 0) { ACC[4] += w; ACC[5] = h[5]; }
+        if (h[1] === PART.shell) ACC[7] += w; else if (h[1] <= PART.finger) ACC[6] += w;   // the shell; a claw (arm, palm, finger)
       }
-      const hits = ACC[o]; if (!hits) continue;
-      const was = LAST[i], cov = hits / NS, level = ACC[o + 1] / hits;
+      const hits = ACC[0]; if (!hits) continue;
+      const was = LAST[i], cov = hits / NS, level = ACC[1] / hits;
       // How much of it is claw rather than shell (beach2o), in 16ths, as the ink's tens (swash-test.html, uOvTint2).
-      const cs = ACC[o + 6] + ACC[o + 7], tens = ACC[o + 6] > 0 ? 10 * Math.round(16 * smooth(0.2, 0.8, ACC[o + 6] / cs)) : 0;
-      if (ACC[o + 6] + ACC[o + 7] >= 0.5 * hits && coverAt(i)) {   // sinking in: sand over it (not the stalks)
+      const cs = ACC[6] + ACC[7], tens = ACC[6] > 0 ? 10 * Math.round(16 * smooth(0.2, 0.8, ACC[6] / cs)) : 0;
+      if (cs >= 0.5 * hits && coverAt(i)) {   // sinking in: sand over it (not the stalks)
         const sh = ov[0][i4 + 2]; coverMark(i); LEGF[i] = 0; baseCell(i); ov[0][i4 + 2] = sh; continue;
       }
       HXY[0] = wx; HXY[1] = wy;
@@ -1130,13 +1103,13 @@ function paintBody(c0, c1, r0, r1, shadow) {
       // beach2e), and the raised arms' spine.
       if ((centre && cov >= (was === 1 ? 0.5 : was === 2 ? 0.68 : 0.6)) || cov >= (was === 1 ? 0.72 : 0.8) || SPF[i] === FRAME) {
         // A solid lit tile with a glyph carved from the ramp (the family's carve ink).
-        const kc = clamp(ACC[o + 2] / hits, 0, 7.99), j = RAMPI.indexOf(LASTG[i]);
+        const kc = clamp(ACC[2] / hits, 0, 7.99), j = RAMPI.indexOf(LASTG[i]);
         const glyph = RAMPI[was === 1 && j >= 0 && Math.abs(kc - (j + 0.5)) < 0.7 ? j : Math.floor(kc)];
-        const accent = ACC[o + 4] / NS >= 0.3 ? 2 + ACC[o + 5] + 0.99 : 0;
+        const accent = ACC[4] / NS >= 0.3 ? 2 + ACC[5] + 0.99 : 0;
         SV[0] = level * B; SV[1] = 1; SV[2] = accent + tens; setCell(i, 1, -1, glyph);
       } else if (cov >= (was === 1 || was === 2 ? 0.06 : 0.14)) {
         // A bare edge glyph, no tile: : ; where the body covers more, . ' , where less; placed by where it sits.
-        const m = ACC[o + 3] / hits, heavyBefore = was === 1 || (was === 2 && (LASTG[i] === GI[':'] || LASTG[i] === GI[';']));
+        const m = ACC[3] / hits, heavyBefore = was === 1 || (was === 2 && (LASTG[i] === GI[':'] || LASTG[i] === GI[';']));
         const glyph = cov >= (heavyBefore ? 0.32 : 0.46) ? (m > 0.6 ? GI[';'] : GI[':']) : (m < 0.42 ? GI["'"] : m > 0.72 ? GI[','] : GI['.']);
         SV[0] = level * (0.72 + 0.3 * cov) * B; SV[1] = 0; SV[2] = tens; setCell(i, 2, glyph, -1);
       }
@@ -1264,9 +1237,6 @@ const L = window.crabLife = { think, paint, settle, pointerAt, PTR, geometry, HO
 
 // ─── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const frame = document.getElementById('sw');
-// At camera 2, framed lower than the swash test's own default (beach2g): 1.43 m of beach from the screen's bottom edge
-// up to the still water line, so the highest run-up in 4 minutes (both seeds) stops about 30 cm above the bottom: the
-// dry band. Zoomed out (the default since beach2l), the swash test's own framing: 1.05 m (swash-test.html, ZOOM_SHORE).
 const pass = new URLSearchParams({ debug: '1', camera: String(CAM), seed: String(SEED), shore: Q.get('shore') || '1.43' });
 if (CAM !== 2 && !Q.has('shore')) pass.delete('shore');   // the zoomed-out camera's own framing (swash-test.html)
 for (const k of ['screen', 'dpr', 'fps', 'freeze', 'warm', 'tide', 'tideStart', 'tideRate']) if (Q.has(k)) pass.set(k, Q.get(k));
@@ -1298,7 +1268,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   const N = COLS * ROWS;
   KIND = new Uint8Array(N); LAST = new Uint8Array(N); LASTG = new Uint8Array(N); GLY = new Uint8Array(N);
   LEGF = new Int32Array(N); LEGG = new Uint8Array(N); LEGT = new Uint8Array(N); LEGLV = new Float32Array(N); SPF = new Int32Array(N);
-  MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N).fill(NEVER); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N).fill(NEVER);
+  MKL = new Float32Array(N); MKA = new Float32Array(N); MKT = new Float32Array(N); MKG = new Uint8Array(N); MKI = new Uint8Array(N); MKW = new Float32Array(N);
   if (S.callManta) L.callManta = S.callManta;
   S.hook.tint = [1.08, 1.02, 0.9];
   S.hook.tint2 = CLAW_TINT;
