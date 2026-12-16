@@ -1058,8 +1058,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Pre-break glyph weight down 40%, lead 1.52 s. Raw foam identical, slight overlap shading difference.
     [Correction 3](briefs/beach3b.md#correction-3--thinner-swell-with-depth) built from 48a2e72
     with Codex gpt-6.3-astra. Slightly thinner, less flat incoming reflection.
-    beach3b @ b8ed90b, pending director review. Manager checked high-c3 with Video Understanding.
+    beach3b @ b8ed90b, revision requested. Manager checked high-c3 with Video Understanding.
     Width down 9%, peak within 1%, lead 1.52 s. Slight overlap shading difference persists.
+    [Correction 4](briefs/beach3b.md#correction-4--broken-light-on-the-approaching-crest) building
+    from b8ed90b with Codex gpt-6.3-astra. Night aerial reviewed. Thin irregular glints and a darker back.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

@@ -66,3 +66,23 @@ quiet dark water. Avoid a hard outline, shimmer, extra foam or changes to physic
 Repeat correction 2 comparison and checks against 48a2e72, measure visible band
 width and profile before foam. Inspect both videos with 6.3 Video Understanding.
 Deliver high-c3 old left, new right, append report. Same local handoff.
+
+## Correction 4 · broken light on the approaching crest
+
+Cyril on b8ed90b, "still a bit to think and in general not there ye", then "ok go"
+to a fresh pass from nighttime footage. Much thinner irregular leading edge, faint darkening
+behind, sections catching light and fading independently, barely visible offshore, building
+into the break. Preserve a readable approach. Current high-c3 right side is still too broad.
+
+Manager watched [Juan Camilo Trujillo Botero's nighttime aerial](https://www.pexels.com/video/aerial-view-of-waves-crashing-on-beach-at-night-37757498/)
+with 6.3 Video Understanding. Watch it before editing, local review copy /tmp/beach-ref.OcVS9Q/ref.mp4
+or download from https://www.pexels.com/download/video/37757498/ . Shore at top. At 5–9 s the next
+wave shows through the dark water in separate advancing patches. Use the variation and timing.
+This is larger surf, already breaking in places. Keep our quiet scale. No reference assets in commits.
+
+Replace the broad reflection treatment in swash-test.html. Use local crest geometry and coherent
+motion to vary the edge. Avoid flickering dots, a uniform outline, fake shadow stripes or dimming
+animals, glow and foam. Keep tide, physics, camera and animals. Compare to b8ed90b as for correction 3,
+include a second wave or seed to verify variation. Check width, lead, continuity, water and foam parity,
+tide off and live performance. Inspect original and delivery with 6.3 Video Understanding. Append report.
+Same file limits and local handoff. No push.
