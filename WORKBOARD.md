@@ -1035,6 +1035,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     tested separately. Live 60 fps on M5 Pro. Complete encodes, one comparison playback drop.
     Director on 28a3767: "the intraction is bad". Pointer response held. The swipe triggers a timed
     offshore dodge regardless of approach direction. Asked which part feels off. No change to visits.
+    Director: "2 and 3" (scripted reaction and unnatural escape), then "ok go". Building
+    [directional avoidance](briefs/beach3a.md#correction-1--directional-avoidance) with Codex gpt-6.3-astra
+    from 28a3767. Let approach and clearance drive steering, stroke effort and recovery. No merge.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
