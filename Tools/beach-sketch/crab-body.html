@@ -779,6 +779,35 @@ function stampPrint(x, y, t) {
   mark(c, r, q < 0.55 ? '·' : q < 0.8 ? '.' : ',', 0, 0.75 + 0.25 * hash3(c, r, 15), t, true, true);
   groundBox(c, c, r, r);
 }
+// In tide mode sample only occupied cells. A stamp must span the whole
+// integration interval and still be the same stamp when the GPU replies.
+function trackWash(n) {
+  const cells = new Int32Array(n * 2), stamps = new Float32Array(n), data = new Float32Array(n * 4);
+  let since = NEVER;
+  return { cells, data,
+    collect() {
+      let count = 0;
+      for (let r = MBOX[2]; r <= MBOX[3]; r++) for (let c = MBOX[0]; c <= MBOX[1]; c++) {
+        const t = MKT[r * COLS + c];
+        if (t <= NEVER || t > since) continue;
+        cells[count * 2] = c; cells[count * 2 + 1] = r; stamps[count++] = t;
+      }
+      since = Math.fround(crab.t);
+      return count;
+    },
+    apply(count) {
+      for (let k = 0; k < count; k++) {
+        const c = cells[k * 2], r = cells[k * 2 + 1], i = r * COLS + c;
+        const dose = data[k * 4];
+        if (dose <= 0 || MKT[i] !== stamps[k]) continue;
+        // Reduce the stored strength itself so every redraw and keep test agrees.
+        MKA[i] = Math.max(0, MKA[i] - dose);
+        if (MKA[i] <= 0.01) MKT[i] = NEVER;
+        groundBox(c, c, r, r);
+      }
+    }
+  };
+}
 // The sand the water covers now (from the window read back): marks there are smoothed away.
 function wetMap(win, n, x0, y0, dx, dy, t) {
   const cw = CW / PT, ch = CHh / PT;
@@ -789,7 +818,7 @@ function wetMap(win, n, x0, y0, dx, dy, t) {
       const h = win[(j * n + k) * 4]; if (h < 0.0006) continue;
       const c = Math.floor((x0 + (k + 0.5) * dx - VX) / cw); if (c < 0 || c >= COLS) continue;
       const i = r * COLS + c; MKW[i] = t;
-      if (h > 0.002 && MKT[i] > NEVER && t - MKT[i] > 0.5) { MKT[i] = NEVER; if (!KIND[i]) { const sh = ov[0][i * 4 + 2]; baseCell(i); ov[0][i * 4 + 2] = sh; } lo = Math.min(lo, r); hi = Math.max(hi, r); }
+      if (!TIDE && h > 0.002 && MKT[i] > NEVER && t - MKT[i] > 0.5) { MKT[i] = NEVER; if (!KIND[i]) { const sh = ov[0][i * 4 + 2]; baseCell(i); ov[0][i * 4 + 2] = sh; } lo = Math.min(lo, r); hi = Math.max(hi, r); }
     }
   }
   rowsDirty(lo, hi);
@@ -1280,6 +1309,7 @@ br.addEventListener('input', () => { BR.v = +br.value; brv.textContent = BR.v.to
   S.hook.stirK = [2.2, 150]; S.hook.legK = [6, 1500];
   senseQ = S.hook.sense = { wx: 0, wy: 0, sx: SENSE_SX, sy: SENSE_SY, every: SENSE_EVERY, data: new Float32Array((SENSE_N * SENSE_N + 4) * 4), x0: 0, y0: 0, n: 0, wait: false,
     pts: new Float32Array(8), np: 0, npRead: 0 };   // (after the window: the fleas' texels, beach2q)
+  if (TIDE) senseQ.wash = trackWash(N);
   ov = S.hook.ov;
   HOME.edge = VY + S.SCR.h / PT; HOME.y = HOME.edge + 0.25;
   // It starts hanging out on the strip, facing the sea.

@@ -533,7 +533,11 @@ uniform vec4 uRing;                 // a hosted thing landing in the water (beac
                                     // its strength 0..1; it stirs as the feet do, in a thin ring (0 unless hosted)
 uniform vec4 uLegA[8], uLegB[8], uLegBox;   // its legs in the water (as the velocity pass)
 uniform vec2 uLegK;                 // water running past a leg: glow per second and flashes per m² per s, per m/s
-out vec4 o;
+layout(location=0) out vec4 o;
+${TIDE ? `
+uniform sampler2D History, FixedBed;
+uniform bool uResetWash;
+layout(location=1) out vec4 history;` : ''}
 vec4 dye(ivec2 p) { return texelFetch(D, W(p), 0); }
 ` + BREAK_GLSL + `
 vec4 fwd(ivec2 p) { return texelFetch(F, W(p), 0); }
@@ -666,12 +670,27 @@ void main() {
     }
     if (hash(p, int(uFrame) * 3 + 1) < rate * area * uDT) spark = 1e-3;
   }
-  // Wet sand: wets at once, dries over a minute or two (τ 80 s since beach2l, was 120: the director's "slight faster").
+  // Wet sand: wets at once, dries over a minute or two.
   // Above 1 is the sheen of sand the water has just left: up to 2 under
   // water on the beach face, back down to 1 over a few seconds once it's gone.
   float wetTop = 1.0 + smoothstep(0.0, 0.006, bed(p));   // the sheen is for the sand above the still water line
   wet = wp > 0.0 ? wet + (wetTop - wet) * min(1.0, uDT / 0.15) * wp : wet;
+${TIDE ? `
+  // Stationary sand memory. Brief contact leaves a sheen, successive waves
+  // fill the slower reservoir. Use fixed relief, never the drifting runnels.
+  vec2 prev = texelFetch(History, p, 0).rg;
+  float soak = prev.r + uDT * (wp * (1.0 - prev.r) / 5.0 - (1.0 - wp) * prev.r / 65.0);
+  float z = texelFetch(FixedBed, p, 0).r;
+  float relief = z - (xy.y - ${Y_SHORE.toFixed(3)}) * ${SLOPE.toFixed(3)};
+  float drain = smoothstep(-0.008, 0.008, relief);
+  float dryLife = mix(84.0, 48.0, drain) + 38.0 * soak;
+  wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / dryLife * smoothstep(0.0, 0.01, z - uLevel));
+  // Integrate every step, including while the last asynchronous read is pending.
+  float wear = wp * mix(0.35, 3.5, smoothstep(0.001, 0.006, h));
+  history = vec4(soak, (uResetWash ? 0.0 : prev.g) + uDT * wear, 0., 0.);
+` : `
   wet -= uDT * (wet > 1.0 ? 1.0 / uFilm.y : wet / 80.0 * smoothstep(0.0, 0.01, bed(p)));
+`}
   if (p.y == 0) { foam = 0.0; glow = 0.0; }   // the inflow edge: the swell comes in unbroken, dark
   o = vec4(clamp(foam, 0.0, 2.0), clamp(glow, 0.0, 2.0), spark, clamp(wet, 0.0, 2.0));
 }`;
@@ -998,7 +1017,7 @@ const bedData = new Float32Array(NX * NY), stateData = new Float32Array(NX * NY 
 const bedTex = tex(NX, NY, gl.R32F, gl.RED, gl.FLOAT, bedData);   // the fixed beach; BED adds the drifting runnels
 const BED = target(NX, NY);
 let SA = target(NX, NY, stateData), SB = target(NX, NY, stateData);
-let DA = target(NX, NY, dyeData), DB = target(NX, NY, dyeData);
+let DA = target(NX, NY, dyeData, TIDE ? 2 : 1), DB = target(NX, NY, dyeData, TIDE ? 2 : 1);
 const uvData = new Float32Array(NX * NY * 4);
 for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const o = (j * NX + i) * 4; uvData[o] = uvData[o + 2] = (i + 0.5) * DX; uvData[o + 1] = uvData[o + 3] = (j + 0.5) * DX; }
 let UA = target(NX, NY, uvData), UB = target(NX, NY, uvData);
@@ -1452,11 +1471,34 @@ void main() {
   vec4 s = st(p);
   o = vec4(s.r, 0.5 * (s.g + st(p - ivec2(1, 0)).g), 0.5 * (s.b + st(p - ivec2(0, 1)).b), texelFetch(D, W(p), 0).a);
 }`;
-let SENSE = null;
+// Sparse batches share the sensing fence. Four quarter-cell samples
+// represent each glyph, including those far outside the moving window.
+const WASH_BATCH = 128;
+const FS_WASH = HEAD + `
+uniform sampler2D History;
+uniform ivec2 uCells[${WASH_BATCH}];
+uniform vec2 uView, uCell;
+out vec4 o;
+void main() {
+  vec2 origin = uView + vec2(uCells[int(gl_FragCoord.x)]) * uCell;
+  float dose = 0.;
+  for (int j=0; j<2; j++) for (int i=0; i<2; i++) {
+    ivec2 p = ivec2(floor((origin + (vec2(i,j)*0.5 + 0.25)*uCell) / DX));
+    if (p.y >= 0 && p.y < NY) dose += 0.25 * texelFetch(History, W(p), 0).g;
+  }
+  o = vec4(dose, 0., 0., 0.);
+}`;
+let SENSE = null, resetWash = true;
+const senseBytes = (SENSE_N * SENSE_N + SENSE_P) * 16;
 function sensePick() {               // at the start of a frame: the last read, if the GPU has done it
   const q = HOOK.sense, g = SENSE; if (!q || !g || !g.sync) return;
   if (!q.wait && gl.getSyncParameter(g.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return;
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, q.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, g.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, q.data);
+  if (g.count) {
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, senseBytes, q.wash.data, 0, g.count * 4);
+    q.wash.apply(g.count);
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   gl.deleteSync(g.sync); g.sync = null; q.x0 = g.x0; q.y0 = g.y0; q.npRead = g.np; q.n++;
 }
 function senseIssue() {              // at the end of a frame: the next read, unless one is still in flight
@@ -1465,7 +1507,7 @@ function senseIssue() {              // at the end of a frame: the next read, un
     SENSE = { prog: compile(FS_SENSE), tgt: target(SENSE_N, SENSE_N), pbo: gl.createBuffer(), sync: null, x0: 0, y0: 0,
       progP: compile(FS_SENSEP), tgtP: target(SENSE_P, 1), ij: new Int32Array(SENSE_P * 2) };
     for (const pr of [SENSE.prog, SENSE.progP]) { const u = pr.u; gl.useProgram(pr.p); gl.uniform1i(u.S, 0); gl.uniform1i(u.B, 1); gl.uniform1i(u.D, 2); }
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, (SENSE_N * SENSE_N + SENSE_P) * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, senseBytes + (q.wash ? q.wash.data.byteLength : 0), gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
   const g = SENSE; if (g.sync || frameN % (q.every || 1)) return;
   const i0 = Math.floor(q.wx / DX), j0 = Math.floor(q.wy / DX);
@@ -1480,6 +1522,24 @@ function senseIssue() {              // at the end of a frame: the next read, un
     gl.useProgram(g.progP.p); gl.bindFramebuffer(gl.FRAMEBUFFER, g.tgtP.fb); gl.viewport(0, 0, SENSE_P, 1);
     gl.uniform2iv(g.progP.u.uP, g.ij); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.readPixels(0, 0, SENSE_P, 1, gl.RGBA, gl.FLOAT, SENSE_N * SENSE_N * 16);
+  }
+  if (q.wash) {
+    const w = q.wash;
+    g.count = w.collect();
+    resetWash = true;
+    if (g.count) {
+      if (!g.wash) g.wash = { prog: compile(FS_WASH), tgt: target(WASH_BATCH, 1) };
+      const { prog, tgt } = g.wash, u = prog.u;
+      gl.useProgram(prog.p); gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.fb);
+      bindTex(0, DA.ts[1]); gl.uniform1i(u.History, 0);
+      gl.uniform2f(u.uView, VIEW.x, VIEW.y); gl.uniform2f(u.uCell, CELL_W / PT_PER_M, CELL_H / PT_PER_M);
+      for (let k = 0; k < g.count; k += WASH_BATCH) {
+        const n = Math.min(WASH_BATCH, g.count - k);
+        gl.viewport(0, 0, n, 1); gl.uniform2iv(u.uCells, w.cells, 2*k, 2*n);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.readPixels(0, 0, n, 1, gl.RGBA, gl.FLOAT, senseBytes + k*16);
+      }
+    }
   }
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   g.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
@@ -1679,6 +1739,11 @@ function stepFrame() {
   }
   run(P.dye1, DT1, { S: SA.t, B: BED.t, D: DA.t }, u => gl.uniform1f(u.uDT, DT_FRAME));
   run(P.dye2, DB, { S: SA.t, B: BED.t, D: DA.t, F: DT1.t, C: CURL.t }, u => {
+    if (TIDE) {
+      bindTex(5, DA.ts[1]); gl.uniform1i(u.History, 5);
+      bindTex(6, bedTex); gl.uniform1i(u.FixedBed, 6);
+      gl.uniform1i(u.uResetWash, resetWash); resetWash = false;
+    }
     gl.uniform1f(u.uDT, DT_FRAME); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uFrame, frameN);
     gl.uniform4f(u.uK, K.foamFront, K.foamBreak, K.glowGain, K.sparkWater); gl.uniform2f(u.uBrk, K.brkLo, K.brkHi);
     gl.uniform2f(u.uBrkH, K.brkHLo, K.brkHHi); gl.uniform2f(u.uBrkD, K.brkDLo, K.brkDHi); gl.uniform1f(u.uBrkV, K.brkVary); gl.uniform1f(u.uFlash, K.flash); gl.uniform4f(u.uBrkL, K.onsetFoam, K.glowBreak, K.onsetGlow, K.swellLit);
