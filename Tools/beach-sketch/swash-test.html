@@ -789,6 +789,27 @@ void main() {
     }
   }
   a0 /= wsum; a1 /= wsum;
+  ${TIDE ? `
+  // A grazing reflection per glyph. Measure the free surface across 7.5 cm,
+  // cancelling the beach grade. Fade out over the shoal before the swash.
+  vec2 mid = 0.5 * (lo + hi);
+  ivec2 p = ivec2(mid);
+  float offshore = smoothstep(0.024, 0.045, -bed(p));
+  if (offshore > 0.0) {
+    ivec2 x = ivec2(6, 0), y = x.yx;
+    vec2 tilt = vec2((st(p+x).r + bed(p+x)) - (st(p-x).r + bed(p-x)),
+                     (st(p+y).r + bed(p+y)) - (st(p-y).r + bed(p-y))) / (12.0 * DX);
+    vec2 flow = st(p).gb;
+    // Two scales of reflected sky. The normal bends the view and local
+    // current trails the finer ripples through the broad pools of light.
+    vec2 q = mid * DX - clamp(tilt * 0.85, -0.045, 0.045);
+    float pool = vnoise(q * vec2(2.6, 5.0) + uT * vec2(0.18, -0.23), 13);
+    float ripple = vnoise((q - 0.18 * flow) * vec2(6.6, 15.0) + uT * vec2(-0.31, -0.74), 33);
+    float gleam = smoothstep(0.36, 0.79, mix(pool, ripple, 0.58));
+    // Count foam and glow toward the same light budget (twice drawn luminance).
+    float reflected = offshore * 0.52 * gleam - 0.70 * a0.y - 2.60 * a0.z;
+    a1.w = max(a1.w, reflected);
+  }` : ''}
   a0.w = min(1.5, a0.w * uSparkE);   // mean flash light over the cell × a flash's light: farther cameras see dimmer cells
   o0 = a0; o1 = a1;
 }`;
