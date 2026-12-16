@@ -1085,9 +1085,11 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Same high tide, seed 7, 4–10 s, 360 frames at 60 fps. Live cost of smoothing unmeasured.
     Seed 7 unattended 600 s from high tide, 59.99 fps average, two opposite visits.
     Crab fled or tumbled in 62 of 73 wave intervals. Director prioritized empty upper water.
-  - [beach3e](briefs/beach3e.md), building with Codex gpt-6.3-astra from beach3d @ 136b221.
+  - [beach3e](briefs/beach3e.md), built with Codex gpt-6.3-astra from beach3d @ 136b221.
     Director “the top of the screen is extremely empty”, then “ok go” to open water first.
     Review quiet surface reflections and a crossing. Hold animal changes.
+    beach3e @ fbda640, pending director review. Manager checked both clips with Video Understanding.
+    Faint upper reflections visible at 2–6 s. Shore and animal paths matched. Short live tests only.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
