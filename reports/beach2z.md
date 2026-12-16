@@ -191,3 +191,29 @@ Live headless Chrome 159 on M5 Pro completed both default visits at
 1800 × 1169 and 60 fps. Median frame interval was 16.7 ms in both
 directions, p95 16.9 ms right and 17.5 ms left. Slower GPUs remain
 untested. Step 2 complete, awaiting director review.
+
+## Step 2, correction 1
+
+The [comparison](../Tools/beach-sketch/clips/beach2z-propel.mp4) and
+[plot](../Tools/beach-sketch/clips/beach2z-speed.png) replace the earlier
+Step 2A pair. Both panels use seed 7 with drift disabled, 474b5f6 on the
+left and the correction on the right. Video Understanding showed both
+crossings and clear water after exit. All 1,398 decoded frames were unique
+and consecutive at 60 fps, true brightness, 35,921,974 bytes.
+
+Speed rises for 1.50 s from the outer fins’ reversal, peaking as their
+downward motion slows. The coast sheds speed early and a small upstroke
+push softens the slowdown. Acceleration reaches zero at both joins.
+Five peaks measured 0.288–0.307 m/s, 1.35–1.44× the 0.214 m/s minimum.
+Distance per beat and cadence are unchanged. Four complete beats differed
+from 474b5f6 by at most 0.00020 m/s in sampled mean speed. Steering timing,
+drift, appearance, framing and crab code are unchanged.
+
+At 1800 × 1169 with drift, seeds 7 and 13 cleared at frames 1056 and 1169.
+Minimum glyph and two tip depths were 30.8 / 94.9 / 36.6 mm and
+33.0 / 35.8 / 104.1 mm. Each tip reversed at least 11 times. Maximum tail
+step was 5.92 mm. No dry overlap, gaps, stalls or residual glyphs or force.
+Both replays matched all 25 image and water hash pairs. Solo manta, crab
+only and scripted combined matched 7fd837d and 474b5f6 at all 11 checkpoints.
+Live headless Chrome 159 on M5 Pro completed both crossings at 60 fps,
+median 16.7 ms and p95 17.3 / 17.4 ms. Other GPUs remain untested.

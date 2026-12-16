@@ -1091,9 +1091,8 @@ if (MANTA) {
     history.push({x:worldX()-.66*cos(yaw),y:y-.66*sin(yaw),d:-.45});
     extend(0);
     const swim = {dir,history,now:snapshot(0),done:false};
-    // The outer fin is sweeping down and aft about a second after the
-    // inner fold. Raise speed over 0.4 s, then coast with linear drag.
-    const lag = .91, rise = .4, floor = .18;
+    // The outer fins start descending half a second after the inner fold.
+    const lag = .5, rise = 1.5, floor = .214, recovery = .08;
     let tick = 0, cycle = 0, bearing = heading;
     swim.step = () => {
       const t = ++tick*DT_FRAME;
@@ -1101,26 +1100,28 @@ if (MANTA) {
       while (t >= strokes[cycle+1]+lag) cycle++;
       const age = t-strokes[cycle]-lag, period = strokes[cycle+1]-strokes[cycle];
       const travel = (31*period+42)*unit;
-      // Integrate the half-cosine rise and exponential coast analytically
-      // to keep the original distance per beat, even with unequal glides.
-      const drag = .64/(period-rise), decay = exp(-.64);
-      const area = rise/2 + 1/drag - (period-rise)*decay/(1-decay);
+      // Both lobes meet at zero slope. The coast (1-x)^4 (1+4x)
+      // sheds speed early, with a small lift from the returning fins.
+      // Its integral is 1/3, and the squared sine averages 1/2.
+      const coast = period-rise;
+      const area = rise/2 + coast*(1/3 + recovery/2);
       const gain = (travel-floor*period)/area;
-      const f = Math.min(1,age/rise);
-      const pulse = age<rise ? .5*(1-cos(PI*f)) : (exp(-drag*(age-rise))-decay)/(1-decay);
-      const speed = floor+gain*pulse;
-      const ds = speed*DT_FRAME;
-      swim.push = age<rise ? 1.5*sin(PI*f) : 0;
+      const x = Math.max(0,(age-rise)/coast);
+      const up = sin(PI*x)**2;
+      const pulse = age<rise ? .5*(1-cos(PI*age/rise)) : (1-x)**4*(1+4*x)+recovery*up;
+      const ds = (floor+gain*pulse)*DT_FRAME;
+      swim.push = age<rise ? .4*sin(PI*age/rise) : .4*recovery*up;
       if (tick%12===0) depth = clearance(worldX(),y,heading);
       // Aim along the next chord during the beat. Hold that bearing
       // through the coast unless the depth survey calls for avoidance.
-      if (age < DT_FRAME) {
+      const turnAge = age-(.91-lag);  // Keep the original steering phase.
+      if (turnAge >= 0 && turnAge < DT_FRAME) {
         const target = route(s+travel+dir*flowX*period);
         const avoid = Math.min(.12,Math.max(0,(.024-depth)*8));
         bearing = Math.atan2(target-y-flowY*period*.55,travel)-avoid;
       }
       const emergency = liveDepth<.015 ? Math.max(0,heading+.12) : 0;
-      const turn = (bearing-heading)*5*Math.max(0,1-age/.95) - emergency;
+      const turn = (bearing-heading)*5*(turnAge<0 ? 0 : Math.max(0,1-turnAge/.95)) - emergency;
       heading += turn*DT_FRAME;
       bank += (dir*.16*Math.tanh(turn*10)-bank)*DT_FRAME*3;
       s += ds*cos(heading) + dir*flowX*DT_FRAME;
