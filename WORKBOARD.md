@@ -991,6 +991,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     early in the pass, the rest stays in view above the crab. Shown to the director.
     The director: "ok whats next" (2026-12-16): correction 1 accepted on the branch. Next per the visits plan:
     step 2, the water changes the visit (`docs/plans/2026-12-15-manta-visits.md`); plan shown, waiting on a go.
+    The director: "ok goalso its notion is like linear and dont feel propelled" (2026-12-16). Step 2
+    (`briefs/beach2z.md`): A, speed from the strokes (quick surge on the downstroke, coast under drag; today a constant
+    base plus a symmetric bump), then B, the water changes the visit. Building (Codex gpt-6.3-astra, own checkout),
+    branch `beach2z` from 8b99b16.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with

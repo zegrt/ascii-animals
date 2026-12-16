@@ -31,3 +31,26 @@ Cause: the 3.4 m frame keeps its width and 0.69 m of beach, so at 1800 × 1012 o
 - Frame, crab, light, stroke, speed and the 1800 × 1169 crossings unchanged (same seeds, hashes match cffc98e).
 Show: a crossing at 1800 × 1012 (`clips/beach2z-169.mp4`, 60 fps, true brightness), each way if both differ;
 checks as in step 1 at 1012, 1125 and 1169. Branch `beach2z`, from cffc98e. Then report in and stop.
+
+## Step 2 (2026-12-16): propelled, then the water changes the visit
+The director: "ok go" to step 2 of the visits plan, and "also its motion is like linear and dont feel propelled"
+(2026-12-16).
+Manager's read of the code at 8b99b16: forward speed is a constant base (31 units/s) plus a symmetric bump per stroke
+(tanh, 0.79 s): it rises and falls the same way and never coasts down, so the manta drifts at a steady speed with a
+soft swell; nothing reads as a push.
+
+Part A, propelled (first, its own clip):
+- Speed comes from the strokes: the downstroke drives a quick surge (most of it within about 0.4 s of the wings
+  sweeping down and back), then the glide coasts down under drag (decaying, not symmetric), slowest just before the
+  next stroke. Same average speed and stroke cadence as now; the surge clearly visible (a guide: peak about 1.6 to 2
+  times the slowest glide speed). Measure the speed against wing phase and say where the peak falls.
+- The push shows in the water too: each power stroke sheds its wake backward.
+- The path isn't ruler-straight or constant-curvature: small heading changes come with strokes, and a glide holds
+  its line. Shape, size, light, bend and framing unchanged.
+Part B, step 2 of `docs/plans/2026-12-15-manta-visits.md` (on top of A): sample ambient flow ahead without a full
+readback or the crab's sensing slots; filter short flicker and its own wake; sustained flow gently changes ground
+speed and heading; propulsion stays relative to the water; it can't speed up from its own wake.
+Show: A as one crossing at 1800 × 1169 beside 8b99b16 (`clips/beach2z-propel.mp4`, plus a speed-over-time plot);
+B as matched clips of the same seed in still water, a current against, a current with, and through a breaker.
+Checks as in step 1 (no dry glyph, depth, replay, old modes, 60 fps live); the crab untouched. Branch `beach2z`
+from 8b99b16. Then report in and stop.
