@@ -54,3 +54,15 @@ old left, revised right. Use 6.3 Video Understanding on reference and delivery.
 Measure pre-break brightness, visible coverage and lead time, verify unchanged water,
 foam and tide-off output, continuity and live fps. No new cycle clip needed. Append
 report and preserve prior files. Same local handoff.
+
+## Correction 3 · thinner swell with depth
+
+Cyril on 48a2e72, "also a bit thinner and less falt". Interpret as less flat.
+Reference high-c2 right side at 1–3 s. Refine only the incoming reflection in
+swash-test.html. Slightly narrow the visible band across the wave face. Give it
+a subtle rounded profile with a soft falloff and variation along the crest driven
+by the actual surface. Keep the faint brightness, early readable movement and
+quiet dark water. Avoid a hard outline, shimmer, extra foam or changes to physics.
+Repeat correction 2 comparison and checks against 48a2e72, measure visible band
+width and profile before foam. Inspect both videos with 6.3 Video Understanding.
+Deliver high-c3 old left, new right, append report. Same local handoff.

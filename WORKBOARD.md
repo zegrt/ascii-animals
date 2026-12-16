@@ -1054,8 +1054,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     Swell visible at 1 s before foam at 2.5 s. Travel 20.64 cm, eight wet crossings. No merge.
     [Correction 2](briefs/beach3b.md#correction-2--quieter-incoming-swell) built from acd0981
     with Codex gpt-6.3-astra. Dim only the incoming swell, keep the approach visible.
-    beach3b @ 48a2e72, pending director review. Manager checked high-c2 with Video Understanding.
+    beach3b @ 48a2e72, revision requested. Manager checked high-c2 with Video Understanding.
     Pre-break glyph weight down 40%, lead 1.52 s. Raw foam identical, slight overlap shading difference.
+    [Correction 3](briefs/beach3b.md#correction-3--thinner-swell-with-depth) building from 48a2e72
+    with Codex gpt-6.3-astra. Slightly thinner, less flat incoming reflection.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
