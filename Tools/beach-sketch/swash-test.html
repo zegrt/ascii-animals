@@ -742,8 +742,8 @@ void main() {
         float drop = eta - (st(ahead).r + bed(ahead));
         float face = smoothstep(0.0, 0.004, drop) * smoothstep(0.0, 0.09, s.b)
                    * smoothstep(0.0, 0.012, eta) * smoothstep(0.01, 0.03, s.r);
-        // Broken glints below the tile threshold, no dye in the water.
-        rg = max(rg, face * (0.38 + 0.36 * hash(c, 17)));
+        // Keep faint glints near their original onset, trim the brightest ones.
+        rg = max(rg, face * (0.37 + 0.26 * hash(c, 17)));
       }` : ''}
       a1 += w * vec4(d.a, s.r, smoothstep(0.0003, 0.004, s.r) * (1.0 - smoothstep(0.004, 0.02, s.r)), rg);
       wsum += w;

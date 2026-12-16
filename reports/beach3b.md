@@ -33,3 +33,15 @@ Still water over 72,000 steps with the original protocol gave 1.4260/1.6324/1.42
 All eight crossings above repeated cleanly, 17.10–20.03 s. Minimum rendered depths low/high 23.45/25.73 mm at 1169 and 23.04/22.32 mm at 1012. Tide-off water and canvas hashes matched 25a6f08 at all six checkpoints through step 600.
 
 Chrome 159 headless on M5 Pro Metal, same live protocol, about 60 fps both sizes. Median 16.7 ms, idle/active p95 17.3/17.4 ms at 1169 high and 16.8/17.3 ms at 1012 low. Other GPUs untested. Done locally, no push, original archive files left untracked. Awaiting director review.
+
+## Correction 2 · quieter incoming swell
+
+Board 404a74d, source acd0981, work 4a54f1e. Transplant swash-test.html, this report and [matched high water](../Tools/beach-sketch/clips/beach3b-high-c2.mp4). Old left, revised right. Same high-water URL, immediate call and normal-speed capture as correction 1. Original brightness, 3600×1170, 10 s, 60 fps, 25.39 MB. FFmpeg decoded 600 consecutive frames with zero adjacent repeats.
+
+Before editing I replayed acd0981 in Chrome and used 6.3 Video Understanding on high-c1. The right panel showed a broad dotted arc at 1–2 s. Only the tide face multiplier changed, from 0.38–0.74 to 0.37–0.63. Video Understanding on high-c2 showed a fainter arc still advancing at 1.5–2 s and meeting the bright break at 2.5–3 s.
+
+In 612 cells at x=3.3–3.7 m from the top to y=1.35 m, frames 60–109 before foam, peak shader light fell from 0.370 to 0.315. Mean glyph brightness weight (lace alpha × shader intensity before glyph masking) fell 40% from 0.0633 to 0.0378. Coverage above 5% lace alpha fell from 25.0% to 21.9%. Five visible cells first registered at frame 18 vs 19 and held without gaps until foam exceeded 0.001 at frame 110 in both. Lead time was 1.53 vs 1.52 s.
+
+Water state hashes every 30 frames matched, as did raw cell water, foam, glow and sparkle hashes over all 600 frames. The existing shared light limiter eases channels together, so displayed foam can differ slightly during overlap (local maximum 0.0198 vs 0.0201 at 2.25 s). Tide-off canvas and water matched at all six checkpoints through step 600.
+
+Chrome 159 headless, M5 Pro Metal, same live protocol. Both sizes sustained 60 fps, median 16.7 ms. Idle/active p95 was 17.7/17.6 ms at 1169 high and 16.8/16.8 ms at 1012 low. Done locally pending director review. No push. Unchanged archive files remain untracked.
