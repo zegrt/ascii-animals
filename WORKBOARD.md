@@ -3,19 +3,22 @@
 ## Beach
 
 Feature work is paused for housekeeping. [Code cleanup](briefs/beach3f.md) is
-underway with Codex gpt-6.3-astra from fbda640. Keep behaviour changes separate.
+complete on `beach3f` at `6dbd9b5`. All 40 comparisons against fbda640 matched
+with fallback fonts. A 12-second live crossing sample averaged 60 fps.
 
-The working sketch is on `beach3e` at `fbda640`. The director liked the open water
+The working sketch is on `beach3f` at `6dbd9b5`. The director liked the open water
 reflections. The beach remains separate from the released app. No merge requested.
 
 - [Run the sketch and check the baseline](handoffs/manager.md)
 - [Beach concept](docs/plans/2026-12-11-black-beach.md) and [manta visits](docs/plans/2026-12-15-manta-visits.md)
-- [Latest brief](briefs/beach3e.md) and [test report](https://github.com/zegrt/ascii-animals/blob/fbda6406916d49643a77dcc945e2a12977a72f19/reports/beach3e.md)
+- [Latest brief](briefs/beach3f.md) and [test report](https://github.com/zegrt/ascii-animals/blob/6dbd9b5e289c650aeee35bae71d82fbfa062c871/reports/beach3f.md)
 
 ### Still open
 
 - The crab fled or tumbled during 62 of 73 wave cycles in one unattended run.
-  The director prioritised the open water first. Crab behaviour changes are on hold.
+  The retreat planner chooses a diagonal before clipping the inland target.
+  Wave freezes lead straight to flight. Wandering begins only on return from
+  offscreen. No behaviour change has been approved.
 - The ten-minute test preceded the reflection change. Only short live checks
   cover the latest shader. The earlier drainage build slowed under load.
 - Fish, the manta shadow and the native port are parked.

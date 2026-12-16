@@ -1,6 +1,6 @@
 # Beach handoff
 
-Use `beach3e` at `fbda640` for the web sketch. The [board](../WORKBOARD.md)
+Use `beach3f` at `6dbd9b5` for the web sketch. The [board](../WORKBOARD.md)
 tracks open work. The earlier fish question is closed. No build is queued.
 
 ## Run the current beach
@@ -10,7 +10,7 @@ This leaves the current checkout alone and skips the review media.
 
 ```sh
 dest=$(mktemp -d)
-git archive fbda640:Tools/beach-sketch crab-body.html swash-test.html crab-mind.js crab-flea.js crab-test.js reference.md | tar -x -C "$dest"
+git archive 6dbd9b5:Tools/beach-sketch crab-body.html swash-test.html crab-mind.js crab-flea.js crab-test.js reference.md | tar -x -C "$dest"
 ```
 
 Serve that folder over local HTTP. Open this path for the combined scene.
@@ -38,8 +38,8 @@ The first visitor takes a few minutes. For a quick visual check only,
 On the sketch branch, `crab-body.html` hosts the scene and `swash-test.html`
 runs the water, manta and rendering. `crab-mind.js` controls behaviour,
 `crab-flea.js` handles fleas and `crab-test.js` contains the test harness.
-Read `reports/beach3a.md` through `reports/beach3e.md` on that branch for
-visits, tides, sand, drainage and reflections respectively. Some older clips
+Read `reports/beach3a.md` through `reports/beach3f.md` on that branch for
+visits, tides, sand, drainage, reflections and code cleanup respectively. Some older clips
 show superseded palettes.
 
 For complex builds use Codex gpt-6.3-astra in a separate worktree. Keep the
