@@ -1021,7 +1021,9 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
     gpt-6.3-astra on beach2z-turn from e5411cd. Wing and bank lead, then eased rotation and tail follow.
     Preserve forward propulsion. No other behaviour changes or merge.
     beach2z-turn @ 7477bb4. Director said "ok better whats next". Keep as the base for step 3.
-    Visits and disturbances proposed, awaiting go. Manager checked both turns with Video Understanding.
+    Manager checked both turns with Video Understanding.
+    Director: "dblchk plan prep and chek again". [Step 3 preparation](docs/plans/2026-12-15-manta-visits.md#step-3-preparation--16-dec-2026)
+    from 7477bb4. Return visits first, then a nearby swipe. Plan only, no builder dispatched.
     Compare 12.35–14.50 s in beach2z-turn.mp4 and 9.30–11.45 s in beach2z-turn-left.mp4.
     Bank leads heading change by 0.25 s. Forward speed matched without drift. Seeds 7 and 13 cleared
     at both heights, live 60 fps on M5 Pro. No merge.

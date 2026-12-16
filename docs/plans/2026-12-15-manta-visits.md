@@ -66,3 +66,57 @@ No repeated panic from a parked pointer. Preserve the crab's pointer behavior.
 Check a long unattended run for spacing, repeat paths, stalls, wet clearance, old wake artifacts and
 frame cost. Show one uncut visit with quiet time on both sides and a separate slow/fast pointer comparison.
 All suggested timings are starting points for review. No merge without the director.
+
+## Step 3 preparation · 16 Dec 2026
+
+Director request “dblchk plan prep and chek again”. Proposed only. Updated base `beach2z-turn` at
+`7477bb4`. The first two steps above are historical. Preserve the current 3.4 m composition, eased bank,
+stroke, current response, dim skin, drifting patches and crab. Keep the shadow off. Retain 16:9 cropping.
+
+### 3A · Return visits first
+
+Use an opt-in `repeat=1` alongside `manta=1&visits=1` in crab-body.html. Keep the current one-pass URL
+for comparison. Let the first visitor arrive after a quiet interval. Start each subsequent 2–6 minute
+wait when the entire tail has cleared. Use elapsed simulation time so pause or sleep cannot queue arrivals.
+A test call skips the remaining wait only. Ignore it during a crossing. Never queue a second animal.
+
+- Own a separate seeded sequence for waits and derive a distinct route seed per visit. Preserve the first
+  route for comparison. Allow consecutive visits from the same side. Keep crab and wave randomness independent.
+- Explicitly idle during warm-up and waiting. A null visit currently selects the scripted pass in both draw
+  and force. Clear the previous body once, stop fin impulses and leave the water and fading glow running.
+- Allocate the survey program, patch and companion water buffers once. Before the first clearance sample
+  of every visit, refresh the companion from the current live grid. Advance it only during a crossing in
+  normal mode. Reset stroke times, local clock, tail history, current filter and avoidance. Keep the diagnostic
+  comparison valid. Check startup cost separately from steady frame rate.
+- If depth blocks entry, stay offscreen and try again later with a bounded retry interval. If the viewport
+  cannot support a visit, wait for a viable viewport. Never retry every frame or force a shallow crossing.
+
+### 3B · A single response to a nearby swipe
+
+Use read-only pointer samples from the crab host, including presence and timestamps. A new contact,
+re-entry or long sample gap resets the previous position. Test the swept pointer segment against the
+moving disc and wings so a quick pass between frames registers. Ignore motion over sand and far away.
+Tune near distance and speed in world units using slow and fast passes along the same path.
+
+One close fast pass prompts a smooth bank toward open water and a stronger stroke. Blend into the
+current stroke without resetting its phase. Keep depth and simulation boundaries authoritative, including
+when a wing is above the screen. If there is no turning room, use a small forward surge. Ease back to
+cruising. Rearm only after recovery and separation. Preserve the crab's click, hover and flee responses.
+Compare against the same pointer disturbance with the startle disabled, since the pointer already moves water.
+
+### Double-checks and delivery
+
+I ran the route initialization from 7477bb4 twice for seeds 7 and 13. Each seed repeated its direction,
+phase and frequency exactly. At 1800 × 1012 the nominal centre band is only 6 cm wide, versus 18.8 cm
+at 1169. At 651 both skip. These checks cover initialization only. The following are future runtime tests.
+
+1. Replay identical seeds and inputs with synchronous sensing. Check at least three consecutive visits
+   at real intervals, then accelerated waits for resource growth, overlap, skipped starts and stale wakes.
+   Record wait lengths, sides, route differences, exit, idle GPU work and frame timing on re-entry.
+2. Test both directions at 1169 and 1012, plus the 651 skip. Include a breaker, pause/resume and an
+   immediate test call after exit. Check no dry coverage, ghost glyphs, leftover force or self-acceleration.
+3. Compare slow, fast, distant, parked, repeated and re-entering pointers, including a swipe during a turn.
+   Verify at most one response per encounter. Check old modes against 7477bb4. Water interactions can
+   change the crab's path, so compare exact traces only where inputs and water are identical.
+4. Show one uncut visit with quiet time on both sides, then a matched slow/fast comparison at normal
+   brightness and speed. Review using Video Understanding. No app work or merge.
