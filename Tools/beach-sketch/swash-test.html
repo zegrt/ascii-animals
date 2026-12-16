@@ -757,6 +757,16 @@ void main() {
       a0 += w * vec4(wp, d.r * mask, d.g * (0.45 + 0.55 * mask), sp);
       float rg = ty < NY ? ridge(t, s.r, b) : 0.0;
       ${TIDE ? `
+      // A returning ribbon stands above its thinning banks. Sample across
+      // the flow at 4 cm, before averaging to glyphs. Still pools stay dark.
+      if (b > 0.0 && s.b < 0.0 && s.r > 0.0003 && s.r < 0.007) {
+        ivec2 bank = ivec2(6, 0);
+        float flank = 0.5 * (st(t - bank).r + st(t + bank).r);
+        float thread = wp * smoothstep(0.0, 0.003, b) * (1.0 - smoothstep(0.003, 0.007, s.r))
+                     * smoothstep(0.025, 0.12, -s.b) * smoothstep(0.0001, 0.0013, s.r - flank);
+        a0.y += w * 0.80 * thread;
+        a0.z += w * 0.14 * thread * smoothstep(0.15, 0.24, -s.b);
+      }
       // Fit the local crest over 25 cm. Position is measured shoreward
       // from the vertex in half-window units, independent of wave height.
       if (s.b > 0.0 && s.r > 0.02 && ty + 20 < NY) {
@@ -1009,6 +1019,13 @@ const bedData = new Float32Array(NX * NY), stateData = new Float32Array(NX * NY 
     b += 0.0009 * rr / Math.sqrt(rip.length);
     let bump = 0; for (let k = 0; k < bumps.length; k++) { const [kx, p, ky, q] = bumps[k]; bump += Math.sin(kx * X + p + 0.8 * Math.sin(ky * 0.37 * y + q)) * Math.sin(ky * y + q); }
     b += 0.0035 * bump / Math.sqrt(bumps.length);       // sand undulations 25 to 60 cm across, a few mm high
+    // Deepen only the hollows of the fixed relief above the tidal strip.
+    // Short lips across the slope hold a little of the sheet until it infiltrates.
+    if (TIDE && y > Y_SHORE + 0.10) {
+      const face = Math.min(1, (y - Y_SHORE - 0.10) / 0.18);
+      const low = Math.max(0, -bump / Math.sqrt(bumps.length) - 0.25);
+      b -= face * face * (3 - 2 * face) * 0.005 * low * low / (0.5 + low);
+    }
     const o = j * NX + i;
     bedData[o] = b;
     stateData[o * 4] = Math.max(0, initialLevel - b);
