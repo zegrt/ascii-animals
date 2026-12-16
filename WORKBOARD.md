@@ -2,7 +2,8 @@
 
 ## Beach
 
-Feature work is paused for housekeeping. No builder is running.
+Feature work is paused for housekeeping. [Code cleanup](briefs/beach3f.md) is
+underway with Codex gpt-6.3-astra from fbda640. Keep behaviour changes separate.
 
 The working sketch is on `beach3e` at `fbda640`. The director liked the open water
 reflections. The beach remains separate from the released app. No merge requested.
@@ -14,7 +15,7 @@ reflections. The beach remains separate from the released app. No merge requeste
 ### Still open
 
 - The crab fled or tumbled during 62 of 73 wave cycles in one unattended run.
-  The director prioritised the open water first. Crab changes are on hold.
+  The director prioritised the open water first. Crab behaviour changes are on hold.
 - The ten-minute test preceded the reflection change. Only short live checks
   cover the latest shader. The earlier drainage build slowed under load.
 - Fish, the manta shadow and the native port are parked.
