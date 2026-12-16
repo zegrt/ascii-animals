@@ -24,3 +24,20 @@ accelerated full cycle (identify acceleration method) and normal-speed footage, 
 brightness, 60 fps, under 50 MB each. Check continuity and use Video Understanding on both.
 Commit only changed files locally. No push. Stop for director review.
 End with report in: beach3b, status, commit, files and clip paths.
+
+## Correction 1 · lower high water and show incoming swell
+
+Cyril on 25a6f08, "not this night and the waves appear our of no where now", then "ok go"
+to lower high water, keep low unchanged and investigate why waves appear abruptly.
+Use beach3b @ 25a6f08. Inspect beach3b-normal.mp4 with 6.3 Video Understanding first.
+Trace actual crest, steepening, foam onset and glyph response against identical waves at
+old high, mean and low. Fix the abrupt appearance. Make the advancing swell readable before
+breakup using actual wave motion. Preserve the dark water and local foam and glow. Avoid a
+bright stripe or a whole-scene brightness lift. Hold low at -12 mm. Try +4 mm high
+(20 cm total nominal travel) and tune against wave reach. Keep 1200 s, fixed view, prior
+tide-off mode and animals. No unrelated track changes.
+
+Repeat checks above, including measured low/high reach, wave lead-in at normal brightness,
+eight crossings and performance. Append report. Preserve prior clips. Deliver matched
+old/new high tide with breakers at normal speed and a revised accelerated cycle, 60 fps,
+under 50 MB each, inspect both using Video Understanding. Same file limits and local handoff.

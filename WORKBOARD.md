@@ -1046,8 +1046,10 @@ All four parts approved 2026-11-27. Go for the join: the director's "ok", 2026-1
   - [beach3b](briefs/beach3b.md), built with Codex gpt-6.3-astra from beach3a @ eb86775.
     Cyril on 16 Dec 2026, "ok lets start with the tide", then "ok go". Approved 20-minute
     tide, 30 cm shoreline travel, fixed camera. Accelerated cycle and normal speed for review.
-    beach3b @ 25a6f08, pending director review. Video Understanding checked both clips. 30.5 cm
+    beach3b @ 25a6f08, revision requested. Video Understanding checked both clips. 30.5 cm
     measured travel, eight wet crossings. Distant tracks may reappear on retreat. No merge.
+    [Correction 1](briefs/beach3b.md#correction-1--lower-high-water-and-show-incoming-swell)
+    building from 25a6f08 with Codex gpt-6.3-astra. Lower high water, hold low and fix abrupt wave onset.
   - Next: the behaviour and life round (skittishness, critter life, uneven timing, the beach and the water), plan in
     words to the director first.
     Queued for the next round (behaviour and life), the director: "also crab interaction with the beach and with
