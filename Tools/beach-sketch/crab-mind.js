@@ -60,6 +60,7 @@ class CrabMind {
     // Hunger: 0 full, 1 starving. It comes back at its own pace after each meal (hRate, per second); food: eaten this feed.
     this.hunger = 0.5 + 0.35 * this.rand(); this.hRate = 1 / 90; this.food = 0; this.meal = 1; this.full = 0; this.picks = 0;
     this.task = S.REST; this.why = DUG_SIT; this.clean = 0.1; this.homeW = 0.1;
+    this.heldWave = false;
     this.cause = -1; this.surf = 0; this.caution = 0; this.appetite = 0; this.braces = 0; this.meals = 0; this.wasWet = 0; this.dryT = 0; this.heave = 0;
     this.state = S.REST; this.timer = 2; this.t = 0; this.since = 0;
     this.plantedUntil = 0; this.nerve = 0.2; this.resume = S.REST; this.resumeT = 2;
@@ -103,8 +104,10 @@ class CrabMind {
   }
   // Retreat to a safe depth on a reachable diagonal without waiting to turn.
   strand(y, offset, speed, run) {
+    y = clamp(y, this.bounds[2], this.bounds[3]);
     const dy = y - this.y, x = Math.cos(this.attnH), z = Math.sin(this.attnH);
-    let dx = offset, cost = Infinity;
+    if (dy <= 0) return false;
+    let dx = 0, cost = Infinity;
     for (let sign = -1; sign <= 1; sign += 2) {
       const slope = sign * 0.64, across = x + slope * z;
       if (Math.abs(across) < 0.2) continue;
@@ -113,7 +116,10 @@ class CrabMind {
       const score = Math.abs(step - offset) + (this.moving && (this.gx - this.x) * step < 0 ? 0.12 : 0);
       if (score < cost) { cost = score; dx = step; }
     }
+    // Arrival is measured along the diagonal, not just its inland component.
+    if (hyp(dx, dy) < 0.02) return false;
     this.goTo(this.x + dx, y, speed, run);
+    return true;
   }
   top() { return this.fps <= 15 ? TOP15 : TOP; }
   // Where it hangs out: on the strip, about a body's length above the bottom edge.
@@ -189,13 +195,26 @@ class CrabMind {
       this.scares++; this.caution = 1; this.nerve = Math.min(1, this.nerve + 0.4);
       this.cause = E.WATER; this.set(S.TUMBLE); this.moving = false; return;
     }
-    if (st === S.FLEE || st === S.STEPBACK || (st === S.FREEZE && this.cause === E.WAVE)) return;
-    if (!caught && risk < 0.4 + 0.32 * this.hunger + 0.15 * this.pickOn - 0.2 * this.caution) return;
+    const frozen = st === S.FREEZE && this.cause === E.WAVE;
+    if (st === S.FLEE || st === S.STEPBACK || (frozen && this.timer > 0)) return;
+    // At expiry use the same fresh front/contact test. A clear wave falls
+    // through to rest in step(), discarding any interrupted destination.
+    if (!caught && risk < 0.4 + 0.32 * this.hunger + 0.15 * this.pickOn - 0.2 * this.caution) { this.heldWave = false; return; }
     this.cause = caught ? E.WATER : E.WAVE;
     if (st === S.FORAGE && !caught && this.arrive > 0.45 && this.hunger - this.caution > 0.7 && !this.moving) {
       this.digIn(DUG_BRACE); return;
     }
-    if (this.arrive < 0.32 && !caught && this.y < this.edge0 - 0.18) { this.startles++; this.set(S.FREEZE, this.r(0.15, 0.3)); return; }
+    if (frozen) {
+      this.heldWave = true;
+      const strip = this.stripY();
+      const y = strip - this.y < 0.02 ? this.bounds[3] : strip;
+      if (this.strand(y, this.r(-0.1, 0.1), this.top(), this.fps > 15)) this.set(S.FLEE);
+      else this.rest();
+      return;
+    }
+    // After a hold or flight, skip another freeze on the same front. The normal
+    // step back below still handles renewed space or contact.
+    if (!this.heldWave && this.arrive < 0.32 && !caught && this.y < this.edge0 - 0.18) { this.startles++; this.set(S.FREEZE, this.r(0.15, 0.3)); return; }
     // Already clear of a weak front? Watch it pass without shuffling on the spot.
     const uphill = Math.min(this.bounds[3], this.y + 0.12 + 0.21 * risk,
       caught ? this.bounds[3] : this.edge0 - 0.30 + 0.18 * risk);
@@ -357,7 +376,7 @@ class CrabMind {
         break;
       case S.FREEZE:
         if (!done) break;
-        if (this.cause === E.WAVE) { this.set(S.FLEE); this.strand(this.stripY(), this.r(-0.1, 0.1), this.top(), this.fps > 15); }
+        if (this.cause === E.WAVE) this.rest();
         else this.carryOn();
         break;
       case S.STEPBACK:
