@@ -2,8 +2,11 @@
 
 ## Beach
 
-[Crab retreats](briefs/beach3g.md) in progress with Codex gpt-6.3-astra from 6dbd9b5.
-The director approved reachable wave retreats and a fresh danger check after freezing.
+[Crab retreats](briefs/beach3g.md) held for review on `beach3g` at `ab4073e`.
+Four matched runs showed 18 flights before and 5 after. Both clips checked.
+The stepped seed 7 high run stalled offscreen after 62 s. Manager reproduced
+TUMBLE to REST at 62.93 s, 9 cm beyond the edge, bypassing AWAY. Base also
+stalled. Keep beach3f as baseline. No exploration change.
 
 [Code cleanup](briefs/beach3f.md) is
 complete on `beach3f` at `6dbd9b5`. All 40 comparisons against fbda640 matched
