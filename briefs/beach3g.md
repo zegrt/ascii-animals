@@ -37,3 +37,24 @@ Files only Tools/beach-sketch/crab-mind.js, new beach3g clips under
 Tools/beach-sketch/clips and reports/beach3g.md. Preserve all checks.
 No separate review risk. No app, merge, private paths or push. Commit locally.
 End with report in: beach3g, status, commit, changed files and clip paths.
+
+## Correction 1 · Return after a tumble
+
+17 Dec 2026. Director "continue your work" after proposed reuse of the existing
+return behaviour. Base beach3g @ ab4073e. Preserve the current retreat changes.
+The crab's visual polish is a separate pass after this fix. No drawing changes.
+
+Reproduce the high seed 7 unattended failure. After the tumble at 62.93 s the
+crab rests 9 cm below the edge. Route offscreen recovery through the existing
+away and return logic. Preserve ordinary on-screen recovery, physical drift,
+temporary exits and the home and pointer paths. No snapping, forced recentering,
+new exploration, timer systems or movement redesign. Check boundary cases and
+whether a subsequent push or interrupted return can strand it again.
+
+Repeat the four matched checks and a full seeded 10-minute unattended high to
+low simulation. Verify actual visible returns, count exits, time offscreen,
+tumbles and flights. Check both heights, normal home, pointer, flea and existing
+drive checks. Report stepped versus live timing. Show the natural exit, absence
+and return at normal speed in one uncut clip. Verify with 6.3 Video Understanding
+and check encoded continuity. Same file limits, append report, preserve prior
+clips and tests. Commit locally only. Stop for director review.
