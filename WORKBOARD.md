@@ -2,7 +2,10 @@
 
 ## Beach
 
-Feature work is paused for housekeeping. [Code cleanup](briefs/beach3f.md) is
+[Crab retreats](briefs/beach3g.md) in progress with Codex gpt-6.3-astra from 6dbd9b5.
+The director approved reachable wave retreats and a fresh danger check after freezing.
+
+[Code cleanup](briefs/beach3f.md) is
 complete on `beach3f` at `6dbd9b5`. All 40 comparisons against fbda640 matched
 with fallback fonts. A 12-second live crossing sample averaged 60 fps.
 
@@ -18,7 +21,7 @@ reflections. The beach remains separate from the released app. No merge requeste
 - The crab fled or tumbled during 62 of 73 wave cycles in one unattended run.
   The retreat planner chooses a diagonal before clipping the inland target.
   Wave freezes lead straight to flight. Wandering begins only on return from
-  offscreen. No behaviour change has been approved.
+  offscreen. Exploration remains on hold.
 - The ten-minute test preceded the reflection change. Only short live checks
   cover the latest shader. The earlier drainage build slowed under load.
 - Fish, the manta shadow and the native port are parked.
