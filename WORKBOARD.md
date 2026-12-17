@@ -2,12 +2,11 @@
 
 ## Beach
 
-[Crab retreats](briefs/beach3g.md) first pass on `beach3g` at `ab4073e`.
-Four matched runs showed 18 flights before and 5 after. Both clips checked.
-The stepped seed 7 high run stalled offscreen after 62 s. Manager reproduced
-TUMBLE to REST at 62.93 s, 9 cm beyond the edge, bypassing AWAY. Base also
-stalled. [Offscreen recovery](briefs/beach3g.md#correction-1--return-after-a-tumble)
-in progress with Codex gpt-6.3-astra from ab4073e. No exploration change.
+[Crab retreats and recovery](briefs/beach3g.md) built on `beach3g` at `eda8aec`.
+Four matched runs showed 18 flights before and 5 after. In ten simulated
+minutes all three exits returned. Part of the crab stayed visible during
+the first wait. The manager checked the uncut return with Video Understanding.
+No exploration change. Pending director review.
 
 Before the app port, the director wants a visual pass on the crab. "it looks
 like a jumble of shapes". Review the silhouette and separation of shell,
