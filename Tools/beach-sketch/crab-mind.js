@@ -243,6 +243,9 @@ class CrabMind {
     }
     this.attend(dt);
     this.step();
+    // A tumble, residual drift or an interrupted return can leave us resting
+    // beyond the edge. Wait there as at home, then walk back normally.
+    if (this.state === S.REST && !this.onScreen()) { this.set(S.AWAY); this.homeW = 0; }
     this.attnH = body.h;
     this.plan(body);
     this.life();
